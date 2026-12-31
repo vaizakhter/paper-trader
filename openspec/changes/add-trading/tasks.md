@@ -1,0 +1,63 @@
+# Tasks
+
+Each numbered group is one small pull request on `part/add-trading/<number>-<name>`. The way of working is in `CLAUDE.md`. Rows such as `LT-1` are the tests listed at the end. If a group needs more than 600 lines of app code, split it by behaviour into 2a and 2b before starting. A separate test writer does the first task of each group (V-2). 
+
+## 1. ticket
+
+The order ticket: amounts, units, percentages and when the button works.
+
+- [ ] 1.1 Write the tests for "Order ticket layout", F-10, F-12, F-46, F-47, F-48, F-49, F-50, F-51, F-52, F-54, X-14. Verify: each one fails for the right reason before the code exists.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
+
+## 2. order-states
+
+The order state machine and the engine.
+
+- [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2. Verify: each one fails for the right reason before the code exists.
+- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 2.3 Make MT-4, T-9 pass. Verify: paste the real output into the pull request.
+
+## 3. confirm-and-result
+
+Confirm, receipt, failures and their exact words.
+
+- [ ] 3.1 Write the tests for F-28, F-19, F-53, F-55, F-56, F-57, F-58, "Words for every order state", "Motion". Verify: each one fails for the right reason before the code exists.
+- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 3.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
+- [ ] 3.4 Make MT-9, T-11, T-12 pass. Verify: paste the real output into the pull request.
+
+## 4. banner
+
+The banner when the sheet is closed.
+
+- [ ] 4.1 Write the tests for F-62, F-63, "Banner words and times". Verify: each one fails for the right reason before the code exists.
+- [ ] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 4.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
+- [ ] 4.4 Make T-20 pass. Verify: paste the real output into the pull request.
+
+## 5. Whole feature
+
+- [ ] 5.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
+- [ ] 5.2 A verifier in a new session checks every ID. Verify: `proof/add-trading.md` has no Fail, and every Not proven has a reason.
+
+## Workflow follow-up
+
+- Archive this change in the last small pull request, together with the proof.
+- Open the pull request to `main` for the owner.
+
+## Tests
+
+"Covers" lists every requirement a test will cover in the end. In this feature, cover those that exist by now.
+
+| ID | Test | How | Covers |
+|---|---|---|---|
+| MT-4 | State fuzz | Random price moves, dropped connection, background, double tap, cancel, Confirm and Hide, with the engine taking 0 to 5 s, failing or giving an unknown result, in any order, against SM-5 | F-17 F-18 F-28 X-13 M-6 M-7 M-9 F-51 F-52 F-56 F-59 F-60 F-61 F-62 F-67 |
+| MT-9 | Screen against database | After each UI flow, compare the receipt, history and balances on screen with the database | F-19 F-23 M-11 F-73 F-76 |
+
+| ID | Test | Proves | Covers |
+|---|---|---|---|
+| T-9 | Trade while HTTP and socket sends are set to fail the test | Trade makes no request | B-6 L-2 |
+| T-11 | UI flows: a database that will not open, then Try again, Cancel and Start fresh; first open, buy, sell, 100%, reject, background, restart | Buttons are wired to the logic | B-1 B-3 B-4 B-5 B-7 B-8 B-9 F-10 F-12 F-19 F-26 X-8 X-13 X-14 F-31 F-32 F-47 F-48 F-50 F-53 F-57 F-61 F-62 F-63 F-64 F-70 F-73 F-80 F-81 F-82 F-83 F-85 N-19 F-94 F-95 N-22 |
+| T-12 | VoiceOver audit and one manual VoiceOver trade | Usable without sight or colour | N-15 F-55 |
+| T-20 | Outside check: a separate script, sharing no code with the app, reads the app's saved database after T-11, MT-6 and the 30-minute run. It recalculates every order and both balances from the ledger. | The app did not only agree with itself | M-1 M-2 M-3 M-4 |

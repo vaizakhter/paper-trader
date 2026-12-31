@@ -1,0 +1,13 @@
+schema: spec-driven
+
+context: |
+  Read CLAUDE.md first. Its table says which files in docs/ each job must read.
+  The repository is public. Write only about the app (rule R-14).
+  Requirement names start with their ID, such as "L-3". Keep the IDs.
+  State tables and tables of exact words stay in one piece.
+
+rules:
+  specs:
+    - Every requirement has at least one scenario with real values
+  tasks:
+    - Each numbered group is one pull request of at most 600 lines of app code

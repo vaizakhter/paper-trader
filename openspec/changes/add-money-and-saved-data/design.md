@@ -1,0 +1,75 @@
+# Design
+
+## Context
+
+Nothing saves data yet except the sample row from setup, which this feature removes.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Sums that cannot use floating point by accident.
+- One function that saves an order, used by the app, the tests and the fakes.
+
+**Non-Goals:**
+- The order state machine and screens (`add-trading`).
+- Fees, several coins or cloud backup.
+
+## Decisions
+
+1. **Names for the test writer (R-3).** Tests for this feature are written against these names before the code exists.
+
+```kotlin
+value class Cents(val value: Long)
+value class Satoshis(val value: Long)
+value class Price(val cents: Long)            // USD cents for 1 BTC
+enum class Side { Buy, Sell }
+sealed interface Amount {                     // what the user asked for, always exact
+    data class Usd(val cents: Cents) : Amount
+    data class Btc(val satoshis: Satoshis) : Amount
+}
+
+// money
+sealed interface Quote {
+    data class Ok(val usd: Cents, val btc: Satoshis) : Quote
+    data object TooSmall : Quote              // one side would be 0
+    data object Overflow : Quote
+}
+fun quote(side: Side, amount: Amount, price: Price): Quote
+
+// storage
+data class OrderRequest(
+    val id: String, val side: Side, val amount: Amount,
+    val wholeBalance: Boolean,                // true only for 100%
+)
+enum class Reason { price_moved, under_minimum, too_small, price_lost, save_failed }
+sealed interface SaveResult {
+    data class Filled(val order: SavedOrder) : SaveResult
+    data class NotFilled(val reason: Reason) : SaveResult
+    data object Unknown : SaveResult          // the database could not be read again
+}
+sealed interface OpenResult { data object Ready : OpenResult; data object CannotOpen : OpenResult; data object DoesNotMatch : OpenResult }
+interface Ledger {                            // an interface because the fakes replace it (K-2)
+    suspend fun open(): OpenResult
+    suspend fun startFresh(): OpenResult
+    suspend fun save(order: OrderRequest, price: Price): SaveResult
+    suspend fun find(id: String): SavedOrder?
+}
+```
+
+2. **Multiply first, divide last, on whole numbers.** BTC = cents x 100,000,000 / price. The remainder decides rounding up. Overflow is checked before multiplying.
+3. **The rules are also in the database.** Checks on the tables refuse negative balances, empty amounts and repeated keys, so wrong code cannot save them.
+4. **Balances are saved and also replayed.** Reading only the balance is fast, and the replay at opening proves it. Working balances out from the ledger every time was rejected, because it gets slower with each order.
+5. **There is no upgrade code.** This is the first version of the database, so there is nothing to upgrade from.
+
+Every example must fail for at least one planted bug. "Sell $100" catches normal rounding, which "Sell $200" lets pass. "Buy 0.2 BTC" catches floating point, which the other rows let pass.
+
+Bugs to plant for MT-10: round in the user's favour; use normal rounding; always round up; always round down; use floating point; skip the minimum; skip the balance recheck; allow a repeated order ID; use an old balance from memory; use the popup's opening price; save without a transaction; count a not filled order in the replay; save an unknown result as not filled; check the key last; check the key outside the transaction; accept a repeated key with a changed amount.
+
+**Database settings in tests:** MT-2, MT-3, MT-4 and T-17 use `synchronous=OFF`, because they test sums and order, not power loss. At about 4 ms per safe save, 50,000 orders would take over 3 minutes and 1,000,000 over an hour, which does not fit the gates. MT-5, MT-6, MT-7 and T-6 use the real settings (F-39).
+
+When a fuzz test fails, it prints its seed. Rerun with that seed, fix the cause, and keep that case as a permanent test.
+
+## Risks / Trade-offs
+
+- [Floating point slips in through a helper] → `tools/rules.sh` searches for it, and the example "Buy 0.2 BTC" fails.
+- [`fullfsync` cannot be proven without cutting power] → Say so, and never claim it is proven.
