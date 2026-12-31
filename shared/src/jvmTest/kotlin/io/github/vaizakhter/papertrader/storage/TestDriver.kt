@@ -65,7 +65,16 @@ internal class TestDriver(
     override fun Connection.beginTransaction() =
         step(endsUse = false) { runSql("BEGIN TRANSACTION") }
 
-    override fun Connection.endTransaction() = step(endsUse = true) { runSql("END TRANSACTION") }
+    override fun Connection.endTransaction() {
+        try {
+            step(endsUse = true) { runSql("END TRANSACTION") }
+        } catch (error: SQLException) {
+            // SQLDelight keeps a transaction open when its end fails, and joins the next one to it.
+            rollbackTransaction()
+            transaction = null
+            throw error
+        }
+    }
 
     override fun Connection.rollbackTransaction() {
         runSql("ROLLBACK TRANSACTION")

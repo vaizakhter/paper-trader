@@ -3,13 +3,20 @@ package io.github.vaizakhter.papertrader.storage
 import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Satoshis
+import org.junit.Rule
+import org.junit.rules.Timeout
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 internal abstract class SavedDataTest {
+    // The limit of runTest cannot stop a loop that never suspends.
+    @get:Rule
+    val timeLimit: Timeout = Timeout.seconds(30)
+
     // B-3: $10,000.00 and 0 BTC.
     protected val newUser = Wallet(usd = Cents(1_000_000), btc = Satoshis(0), lastPrice = null)
     protected val lastPrice =
@@ -30,7 +37,7 @@ internal abstract class SavedDataTest {
         val phone = newPhone()
         val ledger = testLedger(phone)
         assertEquals(OpenResult.Ready, ledger.open())
-        ledger.saveLastPrice(lastPrice)
+        assertTrue(ledger.saveLastPrice(lastPrice))
         phone.closeApp()
         return phone
     }

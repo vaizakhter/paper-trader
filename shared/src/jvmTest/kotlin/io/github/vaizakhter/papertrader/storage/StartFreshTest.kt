@@ -7,8 +7,10 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class StartFreshTest : SavedDataTest() {
     @Test
@@ -104,6 +106,34 @@ internal class StartFreshTest : SavedDataTest() {
             assertEquals(opened.map { true }, opened.map { it.closedInPlace })
         }
 
+    // After ReadFailed (SM-1) the ledger can still have the database open.
+    @Test
+    fun `F-35 a database that is still open is closed before its files move`() =
+        runTest {
+            val phone = phoneWithLastPrice()
+            val ledger = testLedger(phone)
+            assertEquals(OpenResult.Ready, ledger.open())
+            val opened = phone.drivers.toList()
+
+            assertEquals(OpenResult.Ready, ledger.startFresh())
+
+            assertEquals(opened.map { true }, opened.map { it.closedInPlace })
+            assertEquals(newUser, ledger.wallet.value)
+        }
+
+    @Test
+    fun `F-35 a database that was open shows no balances when its files cannot move`() =
+        runTest {
+            val phone = phoneWithLastPrice()
+            val ledger = testLedger(phone)
+            assertEquals(OpenResult.Ready, ledger.open())
+            phone.movesBeforeFailure = 0
+
+            assertEquals(OpenResult.CannotOpen, ledger.startFresh())
+
+            assertEquals(null, ledger.wallet.value)
+        }
+
     @Test
     fun `F-27 nothing is lost when the old files cannot move`() =
         runTest {
@@ -161,23 +191,122 @@ internal class StartFreshTest : SavedDataTest() {
             }
         }
 
+    // F-35 gives the form 2026-12-31T14-32-08Z and the endings -2 and -3.
     @Test
-    fun `F-35 each Start fresh has its own folder`() =
+    fun `F-35 the folder has the UTC time, and -2 and -3 in the same second`() =
         runTest {
             val phone = damagedPhone()
-            startFreshAfterDamage(phone)
-            phone.time += 1.hours
-            damage(phone.database)
+            val names = mutableListOf<String>()
+            val contents = mutableListOf<ByteArray>()
+            for (wait in listOf(0.milliseconds, 999.milliseconds, 0.milliseconds, 1.hours)) {
+                phone.time += wait
+                phone.database.writeText("Damaged, number ${names.size}. ".repeat(1_000))
+                contents += phone.database.readBytes()
+                startFreshAfterDamage(phone)
+                names += phone.oldFolders().single { it !in names }
+            }
 
-            startFreshAfterDamage(phone)
+            val second = "2026-12-31T14-32-08Z"
+            assertEquals(listOf(second, "$second-2", "$second-3", "2026-12-31T15-32-08Z"), names)
+            names.zip(contents).forEach { (name, content) ->
+                val old = File(phone.oldData, "$name/paper-trader.db")
+                assertContentEquals(content, old.readBytes(), name)
+            }
+        }
 
-            assertEquals(
-                2,
-                phone.oldData
-                    .listFiles()
-                    .orEmpty()
-                    .size,
-            )
+    @Test
+    fun `F-35 Start fresh without any file starts a new user`() =
+        runTest {
+            val phone = newPhone()
+            phone.opensDatabase = false
+            val ledger = testLedger(phone)
+            assertEquals(OpenResult.CannotOpen, ledger.open())
+            phone.opensDatabase = true
+
+            assertEquals(OpenResult.Ready, ledger.startFresh())
+
+            assertEquals(newUser, ledger.wallet.value)
+        }
+
+    @Test
+    fun `F-35 the app killed at any move finishes it at the next opening`() =
+        runTest {
+            val phone = killedPhoneWithWal()
+            val contents = contentsOf(phone)
+            val ledger = failedByOpening(phone)
+            val killed = mutableListOf<TestPhone>()
+            phone.beforeEachMove = { killed += phone.killedNow() }
+            assertEquals(OpenResult.Ready, ledger.startFresh())
+
+            // Three files, and then the rename of the folder.
+            assertEquals(4, killed.size)
+            // Before the first move, nothing shows that Start fresh began (decision 6).
+            val untouched = testLedger(killed.first())
+            assertEquals(OpenResult.Ready, untouched.open())
+            assertEquals(newUser.copy(lastPrice = lastPrice), untouched.wallet.value)
+            killed.drop(1).forEachIndexed { index, image ->
+                val moved = "Killed after ${index + 1} moves"
+                assertMoveIsUnfinished(image, moved)
+                image.beforeOpen = { assertMoveIsFinished(image, moved) }
+                val restarted = testLedger(image)
+                assertEquals(OpenResult.Ready, restarted.open(), moved)
+                assertEquals(newUser, restarted.wallet.value, moved)
+                assertOldFilesTogether(image, contents, moved)
+            }
+        }
+
+    @Test
+    fun `F-35 a move that fails is finished by Try again, Start fresh or a restart`() =
+        runTest {
+            val waysBack =
+                mapOf<String, suspend (Ledger, TestPhone) -> OpenResult>(
+                    "Try again" to { ledger, _ -> ledger.open() },
+                    "Start fresh" to { ledger, _ -> ledger.startFresh() },
+                    "Restart" to { _, phone -> testLedger(phone).open() },
+                )
+            for (moves in 1..3) {
+                for ((name, goBack) in waysBack) {
+                    val case = "$name after $moves moves"
+                    val phone = killedPhoneWithWal()
+                    val contents = contentsOf(phone)
+                    val ledger = failedByOpening(phone)
+                    phone.movesBeforeFailure = moves
+
+                    assertEquals(OpenResult.CannotOpen, ledger.startFresh(), case)
+                    assertEquals(null, ledger.wallet.value, case)
+                    assertMoveIsUnfinished(phone, case)
+
+                    phone.movesBeforeFailure = Int.MAX_VALUE
+                    assertEquals(OpenResult.Ready, goBack(ledger, phone), case)
+                    assertOldFilesTogether(phone, contents, case)
+                    phone.closeApp()
+                    val restarted = testLedger(phone)
+                    restarted.open()
+                    assertEquals(newUser, restarted.wallet.value, case)
+                }
+            }
+        }
+
+    @Test
+    fun `F-35 nothing new is created while the move still cannot finish`() =
+        runTest {
+            for (moves in 1..3) {
+                val phone = killedPhoneWithWal()
+                val contents = contentsOf(phone)
+                val ledger = failedByOpening(phone)
+                phone.movesBeforeFailure = moves
+                ledger.startFresh()
+                val left = phone.databaseFiles().map { it.name }.toSet()
+                phone.movesBeforeFailure = 0
+
+                assertEquals(OpenResult.CannotOpen, ledger.open(), "After $moves moves")
+
+                assertEquals(null, ledger.wallet.value)
+                assertEquals(left, phone.databaseFiles().map { it.name }.toSet())
+                phone.movesBeforeFailure = Int.MAX_VALUE
+                assertEquals(OpenResult.Ready, ledger.open(), "After $moves moves")
+                assertOldFilesTogether(phone, contents, "After $moves moves")
+            }
         }
 
     @Test
@@ -208,6 +337,51 @@ internal class StartFreshTest : SavedDataTest() {
             assertTrue(phone.keeps(content))
             assertEquals(newUser, ledger.wallet.value)
         }
+
+    private fun TestPhone.oldFolders(): List<String> = oldData.list().orEmpty().toList()
+
+    private fun contentsOf(phone: TestPhone): Map<String, ByteArray> {
+        val contents = phone.databaseFiles().associate { it.name to it.readBytes() }
+        val names = setOf("paper-trader.db", "paper-trader.db-wal", "paper-trader.db-shm")
+        assertEquals(names, contents.keys)
+        return contents
+    }
+
+    private fun assertMoveIsUnfinished(
+        phone: TestPhone,
+        case: String,
+    ) = assertEquals(listOf("unfinished"), phone.oldFolders(), case)
+
+    private fun assertMoveIsFinished(
+        phone: TestPhone,
+        case: String,
+    ) {
+        assertEquals(emptyList(), phone.databaseFiles(), case)
+        assertFalse("unfinished" in phone.oldFolders(), case)
+    }
+
+    private fun assertOldFilesTogether(
+        phone: TestPhone,
+        contents: Map<String, ByteArray>,
+        case: String,
+    ) {
+        assertEquals(listOf("2026-12-31T14-32-08Z"), phone.oldFolders(), case)
+        val folder = File(phone.oldData, "2026-12-31T14-32-08Z")
+        assertEquals(contents.keys, folder.list().orEmpty().toSet(), case)
+        for ((name, content) in contents) {
+            assertContentEquals(content, File(folder, name).readBytes(), "$case: $name")
+        }
+        val saved = walletRows(File(folder, "paper-trader.db")).single()
+        assertEquals(lastPrice.price.cents, saved[2], case)
+    }
+
+    private suspend fun failedByOpening(phone: TestPhone): Ledger {
+        val ledger = testLedger(phone)
+        phone.opensDatabase = false
+        assertEquals(OpenResult.CannotOpen, ledger.open())
+        phone.opensDatabase = true
+        return ledger
+    }
 
     private suspend fun startFreshAfterDamage(phone: TestPhone) {
         val ledger = testLedger(phone)

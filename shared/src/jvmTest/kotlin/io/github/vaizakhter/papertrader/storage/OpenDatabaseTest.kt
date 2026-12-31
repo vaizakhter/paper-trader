@@ -3,8 +3,6 @@ package io.github.vaizakhter.papertrader.storage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
-import java.io.File
-import java.sql.DriverManager
 import java.sql.SQLException
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -113,7 +111,7 @@ internal class OpenDatabaseTest : SavedDataTest() {
             assertEquals(List(20) { OpenResult.Ready }, results)
             assertEquals(newUser, ledger.wallet.value)
             phone.closeApp()
-            assertEquals(1, readCells(phone.database).count { isStartingUsd(it) })
+            assertEquals(listOf(listOf(1_000_000L, 0L, null, null)), walletRows(phone.database))
         }
 
     @Test
@@ -212,21 +210,76 @@ internal class OpenDatabaseTest : SavedDataTest() {
         }
 
     @Test
-    fun `F-22 the database refuses a balance of -1 and allows 0`() =
+    fun `F-22 the wallet table refuses a balance of -1 or none and allows 0`() =
         runTest {
             val phone = newPhone()
             testLedger(phone).open()
             phone.closeApp()
-            val usd = readCells(phone.database).single { isStartingUsd(it) }
-            val btc = readCells(phone.database).filter { it.table == usd.table && isZero(it) }
-            assertFalse(btc.isEmpty(), "No BTC balance of 0 beside the USD balance")
 
-            for (balance in btc + usd) {
+            for (balance in listOf("usd = -1", "btc = -1", "usd = NULL", "btc = NULL")) {
                 val error =
-                    assertFailsWith<SQLException>("$balance") { write(phone.database, balance, -1) }
+                    assertFailsWith<SQLException>(balance) {
+                        withDatabase(phone.database) {
+                            it.executeUpdate("UPDATE wallet SET $balance")
+                        }
+                    }
                 assertContains(error.message.orEmpty(), "constraint", ignoreCase = true)
             }
-            write(phone.database, usd, 0)
+            withDatabase(phone.database) {
+                assertEquals(1, it.executeUpdate("UPDATE wallet SET usd = 0, btc = 0"))
+            }
+        }
+
+    // The tables in design.md: one row in wallet, and version 1.
+    @Test
+    fun `B-3 the first open saves version 1 and one wallet with 10000 dollars`() =
+        runTest {
+            val phone = newPhone()
+            testLedger(phone).open()
+            phone.closeApp()
+
+            withDatabase(phone.database) {
+                assertEquals(1, it.executeQuery("PRAGMA user_version").getInt(1))
+            }
+            assertEquals(listOf(listOf(1_000_000L, 0L, null, null)), walletRows(phone.database))
+        }
+
+    @Test
+    fun `X-12 a file from a newer version is not changed`() =
+        runTest {
+            val phone = phoneWithLastPrice()
+            withDatabase(phone.database) { it.execute("PRAGMA user_version = 2") }
+
+            assertCannotOpenAndKeeps(phone)
+        }
+
+    // Setting journal_mode=WAL (F-39) writes to the file, so the version has to be read first.
+    @Test
+    fun `X-12 a file from a newer version with another journal mode is not changed`() =
+        runTest {
+            val phone = phoneWithLastPrice()
+            withDatabase(phone.database) {
+                it.execute("PRAGMA journal_mode = DELETE")
+                it.execute("PRAGMA user_version = 2")
+            }
+
+            assertCannotOpenAndKeeps(phone)
+        }
+
+    // SQLite opens such a file without an error and fails only at the first write.
+    @Test
+    fun `X-12 a read-only file is not changed and opens when it can be written again`() =
+        runTest {
+            val phone = phoneWithLastPrice()
+            phone.database.setWritable(false)
+
+            assertCannotOpenAndKeeps(phone)
+
+            // SQLite gives the wal and shm files it makes the permissions of the main file.
+            phone.databaseFiles().forEach { it.setWritable(true) }
+            val ledger = testLedger(phone)
+            assertEquals(OpenResult.Ready, ledger.open())
+            assertEquals(newUser.copy(lastPrice = lastPrice), ledger.wallet.value)
         }
 
     private suspend fun assertCannotOpenAndKeeps(phone: TestPhone) {
@@ -244,20 +297,4 @@ internal class OpenDatabaseTest : SavedDataTest() {
     // Bytes 16 and 17 of the SQLite file format are the page size.
     private fun pageSize(content: ByteArray): Int =
         (content[16].toUByte().toInt() shl 8) + content[17].toUByte().toInt()
-
-    private fun isStartingUsd(cell: Cell): Boolean = (cell.value as? Number)?.toLong() == 1_000_000L
-
-    private fun isZero(cell: Cell): Boolean = (cell.value as? Number)?.toLong() == 0L
-
-    private fun write(
-        database: File,
-        cell: Cell,
-        value: Long,
-    ) {
-        DriverManager.getConnection("jdbc:sqlite:${database.path}").use { connection ->
-            connection.createStatement().use {
-                it.executeUpdate("UPDATE \"${cell.table}\" SET \"${cell.column}\" = $value")
-            }
-        }
-    }
 }
