@@ -72,4 +72,4 @@ iPhone 17e simulator, iOS 27.2, Release build, on a Mac. 150 candles and 4 updat
 
 ## Open Questions
 
-The final CPU limit (N-18), from the iPhone test. How many price lines to show when 3 or 4 is not possible (C-19): group 2 waits for this answer.
+The final CPU limit (N-18), from the iPhone test.
