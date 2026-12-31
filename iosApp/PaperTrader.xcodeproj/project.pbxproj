@@ -29,6 +29,11 @@
 			path = Home;
 			sourceTree = "<group>";
 		};
+		0000000000000000A0000020 /* Style */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Style;
+			sourceTree = "<group>";
+		};
 		0000000000000000A0000008 /* Config */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Config;
@@ -44,6 +49,7 @@
 			children = (
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
+				0000000000000000A0000020 /* Style */,
 				0000000000000000A0000008 /* Config */,
 				0000000000000000A0000009 /* UITests */,
 				0000000000000000A000000B /* Products */,
@@ -128,6 +134,7 @@
 			fileSystemSynchronizedGroups = (
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
+				0000000000000000A0000020 /* Style */,
 			);
 			name = PaperTrader;
 			productName = PaperTrader;
@@ -149,6 +156,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0000000000000000A0000009,
+				0000000000000000A0000020 /* Style */,
 			);
 			name = iosAppUITests;
 			productName = iosAppUITests;

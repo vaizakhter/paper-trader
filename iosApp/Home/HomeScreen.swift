@@ -8,7 +8,12 @@ struct HomeScreen: View {
 
   var body: some View {
     Text(text)
+      .textSize(.row)
+      .foregroundStyle(Color.mainText)
       .accessibilityIdentifier("sample")
+      .contentWidth()
+      .frame(maxHeight: .infinity)
+      .background(Color.chartBackground)
       .task {
         paperTrader.open()
         for await newState in paperTrader.state {
