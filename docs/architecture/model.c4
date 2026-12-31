@@ -1,0 +1,190 @@
+model {
+  trader = person 'Trader' {
+    summary 'Practises buying and selling BTC with play money'
+  }
+  ios = external 'iOS' {
+    summary 'Network status, background and foreground, region and clock settings'
+  }
+  binance = external 'Binance main host' {
+    summary 'Public market data. No account and no key'
+    rest = external 'REST' {
+      technology 'HTTPS, JSON'
+      summary 'Past candles, up to 300 in a request'
+      description 'data-api.binance.vision'
+    }
+    stream = external 'Stream' {
+      technology 'WSS, JSON'
+      summary 'Live trades and live candles on one connection'
+      description 'data-stream.binance.vision'
+    }
+  }
+  backup = external 'Binance backup host' {
+    summary 'The same data at another address'
+    description 'api.binance.com and stream.binance.com:9443. Used after 3 failures in a row. Never used to escape a 429 or 418.'
+  }
+
+  app = system 'Paper Trader' {
+    summary 'Shows the live BTC/USD price and chart, fills market orders on the phone, keeps the wallet and history'
+    description 'There is no server of our own, no account, no real money and no tracking.'
+
+    ui = container 'Screens' {
+      technology 'SwiftUI, iosApp/'
+      summary 'Show state and send taps. No trading rules here'
+      home = screen 'Home' { summary 'Total, profit since start, both balances, price card' }
+      bitcoin = screen 'Bitcoin' { summary 'Live price, five intervals, Buy and Sell' }
+      ticket = screen 'Order sheet' { summary 'Ticket, confirm, receipt or failure' }
+      history = screen 'Order history' { summary 'Running, filled and not filled orders, 50 a page' }
+      chartview = screen 'Chart drawing' {
+        #conditional
+        summary 'The one Swift file that draws candles. Tool not chosen yet (C-35)'
+      }
+      debug = screen 'Debug page' {
+        #debugOnly
+        summary 'Every screen state, and every failure on demand. Not in Release'
+      }
+    }
+
+    shared = container 'Shared logic' {
+      technology 'Kotlin Multiplatform, shared/'
+      summary 'Makes every decision and gives screens finished text'
+
+      join = component 'app/' {
+        summary 'Joins the parts, and gives each screen its state as text'
+      }
+      price = component 'price/' {
+        technology 'Ktor WebSocket'
+        summary 'One connection, one queue, the newest good price'
+        description 'Must not know about wallets, orders, the database or screens. Live means connected, valid, from this connection and under 10 s old.'
+        livePrice = code 'LivePrice' {
+          technology 'class'
+          summary 'state, candles, takePrice(), enterForeground(), enterBackground()'
+        }
+        messages = code 'Message file' { summary "The only place with Binance's addresses and field names (L-22)" }
+        edges = code 'Socket, Clock, Network, Random' {
+          technology 'interfaces'
+          summary 'Real in the app, fake in tests and Scenarios'
+        }
+      }
+      chart = component 'chart/' {
+        technology 'Ktor HTTP'
+        summary 'Loads and joins candles, older pages, ruler sums'
+        description 'Must not know about wallets, orders or screens. A broken chart never pauses trading.'
+      }
+      orders = component 'orders/' {
+        summary 'Checks and runs one order at a time'
+        description 'Must not know about Binance, the chart or screens. The order belongs to the app, so closing the sheet never stops it (F-61).'
+        engine = code 'OrderEngine' {
+          technology 'class'
+          summary 'state, execute(order): filled, not filled or unknown'
+        }
+        next = code 'nextOrderState' {
+          technology 'pure function'
+          summary 'Old state and event in, new state out'
+        }
+        ids = code 'Ids' {
+          technology 'interface'
+          summary 'A random UUID for each order'
+        }
+      }
+      money = component 'money/' {
+        summary 'Whole cents and satoshis, rounding, amounts as text'
+        quote = code 'quote' {
+          technology 'pure function'
+          summary 'Side, amount and price in. Ok, TooSmall or Overflow out'
+        }
+      }
+      storage = component 'storage/' {
+        technology 'SQLDelight'
+        summary 'The only reader and writer of the database'
+        description 'Must not know about Binance or screens. One writer, never on the main thread.'
+        ledger = code 'Ledger' {
+          technology 'interface'
+          summary 'open(), startFresh(), save(order, price), find(id)'
+        }
+      }
+    }
+
+    db = database 'Money database' {
+      technology 'SQLite, WAL, synchronous=FULL, fullfsync=ON'
+      summary 'In Application Support, on the phone'
+      ordersTable = table 'Orders' {
+        summary 'Filled and not filled. Never edited, never deleted'
+        description '''
+          Order number (always increases), order ID (unique UUID), status, reason, side,
+          amount asked for, USD in cents, BTC in satoshis, price used, UTC time,
+          and both balances after the trade.
+        '''
+      }
+      balances = table 'Balances' { summary 'USD in cents, BTC in satoshis, never below zero' }
+      lastPrice = table 'Last price' { summary 'Price, value and time, for "as of 14:32"' }
+      candles = table 'Saved candles' {
+        summary 'Newest 300 for each interval, with fetch time'
+        description 'Assumed to share this file. The specs do not say (C-3).'
+      }
+    }
+
+    drawings = database 'Drawings store' {
+      #conditional
+      summary "The chart library's own storage. Never money"
+      description 'Exists only if TradingChart wins the chart test (C-53).'
+      style { border dashed }
+    }
+    fakes = container 'Fakes' {
+      #debugOnly
+      technology 'Kotlin, fakes/'
+      summary 'Fake network, clock, prices and saves'
+      style { color gray border dashed }
+    }
+  }
+
+  // Context
+  trader -> app.ui.home 'Looks at balances'
+  trader -> app.ui.bitcoin 'Watches the price'
+  trader -> app.ui.ticket 'Buys and sells'
+  trader -> app.ui.history 'Reads past orders'
+  ios -> app.shared.price.edges 'Network status'
+
+  // Screens
+  app.shared.join -> app.ui.home 'State as text'
+  app.shared.join -> app.ui.bitcoin 'State as text'
+  app.shared.join -> app.ui.ticket 'State as text'
+  app.shared.join -> app.ui.history 'State as text'
+  app.ui.home -> app.ui.bitcoin 'Opens'
+  app.ui.home -> app.ui.history 'Opens'
+  app.ui.home -> app.ui.debug 'Opens, not in Release'
+  app.ui.bitcoin -> app.ui.ticket 'Buy or Sell'
+  app.ui.bitcoin -> app.ui.chartview 'Contains'
+  app.ui.chartview -> app.drawings 'Saves lines'
+  app.fakes -> app.shared.price.edges 'Replaces'
+  app.fakes -> app.shared.storage.ledger 'Replaces'
+  app.ui.debug -> app.fakes 'Switches on'
+
+  // Parts
+  app.shared.join -> app.shared.price 'Starts and stops, reads status'
+  app.shared.join -> app.shared.chart 'Reads chart state'
+  app.shared.join -> app.shared.orders 'Sends taps, reads order state'
+  app.shared.join -> app.shared.storage 'Opens, reads balances and history'
+  app.shared.orders.engine -> app.shared.price.livePrice 'takePrice(), in the queue'
+  app.shared.orders.engine -> app.shared.storage.ledger 'save(order, price)'
+  app.shared.orders.engine -> app.shared.orders.next 'Next state'
+  app.shared.orders.engine -> app.shared.orders.ids 'New order ID'
+  app.shared.orders.engine -> app.shared.money.quote 'Estimates and checks'
+  app.shared.storage.ledger -> app.shared.money.quote 'Final sums'
+  app.shared.price.livePrice -> app.shared.price.messages 'Reads messages with'
+  app.shared.price.livePrice -> app.shared.price.edges 'Uses'
+  app.shared.price.livePrice -> app.shared.chart 'Candle updates, at most 64 waiting'
+  app.shared.chart -> app.shared.storage 'Newest 300 candles'
+
+  // Outside
+  app.shared.price -[network]-> binance.stream 'Trades and candles, one WebSocket'
+  app.shared.chart -[network]-> binance.rest 'GET klines'
+  app.shared.price -[network]-> backup 'After 3 failures in a row'
+  app.shared.chart -[network]-> backup 'After 3 failures in a row'
+
+  // Data
+  app.shared.storage.ledger -> app.db.ordersTable 'Adds'
+  app.shared.storage.ledger -> app.db.balances 'Updates'
+  app.shared.storage.ledger -> app.db.lastPrice 'Updates'
+  app.shared.storage -> app.db.candles 'Replaces as a whole'
+  app.db.ordersTable -> app.db.balances 'Replay must equal'
+}
