@@ -16,7 +16,6 @@ class RandomMessageTest {
         println("LT-5 seed: $seed")
     }
 
-    /** Reads [text], and fails with the seed if that throws or gives a value that 2.8 or L-6 forbids. */
     private fun read(text: String): PriceMessage {
         val message =
             try {
@@ -166,7 +165,6 @@ class RandomMessageTest {
         }
     }
 
-    /** Correct JSON that uses Binance's names, but with any value in any place. */
     private fun randomJson(
         random: Random,
         depth: Int,

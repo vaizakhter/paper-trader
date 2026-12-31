@@ -10,7 +10,6 @@ import kotlin.time.Instant
 class CandleMessageTest {
     private fun read(text: String) = readPriceMessage(text, SYMBOL)
 
-    /** Reads a candle in which the raw JSON of [field] is [value], or missing if it is null. */
     private fun readWith(
         field: String,
         value: String?,
@@ -115,7 +114,6 @@ class CandleMessageTest {
         }
     }
 
-    /** A candle with the same [price] four times, but with [value] in [field]. */
     private fun flat(
         price: String,
         field: String = "o",

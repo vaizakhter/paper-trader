@@ -2,11 +2,9 @@ package io.github.vaizakhter.papertrader.price
 
 // Real messages, recorded on 31 December 2026 from
 // wss://data-stream.binance.vision/stream?streams=btcusdt@aggTrade/btcusdt@kline_15m
-// The tests change one field of them at a time.
 
 internal const val SYMBOL = "btcusdt"
 
-/** A trade. [price] and [id] are the raw JSON of the fields `p` and `a`. */
 internal fun trade(
     price: String = "\"51020.36000000\"",
     id: String = "4188242299",
@@ -16,7 +14,6 @@ internal fun trade(
         """"s":"${symbol.uppercase()}","a":$id,"p":$price,"q":"0.03811000",""" +
         """"f":7098380687,"l":7098380714,"T":1798727529932,"m":true,"M":true}}"""
 
-/** A candle. [changes] replaces the raw JSON of fields of `k`, and null removes the field. */
 internal fun candle(
     interval: String = "15m",
     symbol: String = SYMBOL,

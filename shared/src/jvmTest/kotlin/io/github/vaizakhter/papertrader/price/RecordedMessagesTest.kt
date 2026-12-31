@@ -21,7 +21,7 @@ class RecordedMessagesTest {
         field: String,
     ) = assertNotNull(Regex(""""$field":"?([^",}]*)""").find(line), line).groupValues[1]
 
-    /** The number in [field] without its point. Binance always sends eight digits after it. */
+    // Binance always sends eight digits after the point.
     private fun digitsOf(
         line: String,
         field: String,

@@ -10,7 +10,6 @@ import kotlin.test.assertTrue
 class PriceMessageTest {
     private fun read(text: String) = readPriceMessage(text, SYMBOL)
 
-    /** Reads a trade whose price is [price], written as text. */
     private fun readPrice(price: String) = read(trade(price = "\"$price\""))
 
     private fun good(cents: Long) = PriceMessage.GoodPrice(Price(cents), tradeId = 4188242299)
