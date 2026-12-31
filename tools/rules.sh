@@ -1,6 +1,7 @@
 #!/bin/bash
 # Usage: tools/rules.sh [folder to check]
 cd "${1:-"$(dirname "$0")/.."}" || exit 1
+shopt -s extglob
 failed=0
 
 forbid() {
@@ -25,7 +26,7 @@ forbid B-11 "screens are SwiftUI only" \
 forbid N-17 "no UI library in Kotlin" \
   'androidx\.compose|org\.jetbrains\.compose|platform\.(UIKit|SwiftUI|WebKit)' kt shared fakes
 forbid N-17 "no sums or rounding in Swift" \
-  '\.rounded\(|\b(round|floor|ceil|trunc)\(|\bDecimal\b|NumberFormatter' swift iosApp
+  '\.rounded\(|\b(round|floor|ceil|trunc)\(|\b(NSDecimalNumber|Decimal)\b|NumberFormatter|\bString\(format:|\.formatted\(' swift iosApp
 forbid B-10 "the currency is USD, never USDT" 'USDT' swift iosApp
 forbid N-22 "one iPad window that can be resized" \
   'SupportsMultipleScenes|SceneManifest_Generation|UIRequiresFullScreen' \
@@ -71,6 +72,13 @@ may_not_use price 'orders|storage|app'
 may_not_use chart 'orders|storage|app'
 may_not_use orders 'chart|app'
 may_not_use storage 'price|app'
+parts=kotlin/io/github/vaizakhter/papertrader
+forbid K-1 "only the live price and the chart use the network" '\bio\.ktor\.' \
+  kt shared/src/*Main/$parts/!(price|chart|app)
+sql='\bapp\.cash\.sqldelight\.|\bPaperTraderDatabase\b'
+forbid K-1 "only storage uses the database" "$sql" kt shared/src/commonMain/$parts/!(storage)
+# The driver of iOS is created in app/.
+forbid K-1 "only storage uses the database" "$sql" kt shared/src/!(common)Main/$parts/!(storage|app)
 forbid N-23 "shared never uses the fakes" 'papertrader\.fakes|projects\.fakes' 'kt kts' shared
 
 while IFS= read -r file; do
@@ -84,7 +92,7 @@ done < <(find iosApp/Debug -name '*.swift' 2> /dev/null)
 
 # grep cannot leave out comments or search over several lines, so perl does these.
 if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
-  \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -e '
+  \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' -o -name '*.sqm' \) -print0 | xargs -0 perl -0777 -e '
   sub found {
     my ($id, $what, $file, $text, $at) = @_;
     my $line = 1 + (substr($text, 0, $at) =~ tr/\n//);
@@ -94,9 +102,9 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
   # What a string calculates in ${ } is code, so it stays.
   sub without_comments {
     my ($text, $file, $strings) = @_;
-    my $string = $file =~ /\.sq$/ ? qr/\x27[^\x27]*\x27/ :
+    my $string = $file =~ /\.sqm?$/ ? qr/\x27[^\x27]*\x27/ :
       qr/""".*?"""|"(?:\\.|[^"\\\n])*"|\x27(?:\\.[0-9a-fA-F]*|[^\x27\\\n])\x27/s;
-    my $comment = $file =~ /\.sq$/ ? qr/--[^\n]*|\/\*.*?\*\//s : qr/\/\/[^\n]*|\/\*.*?\*\//s;
+    my $comment = $file =~ /\.sqm?$/ ? qr/--[^\n]*|\/\*.*?\*\//s : qr/\/\/[^\n]*|\/\*.*?\*\//s;
     $text =~ s{($string)|($comment)}{
       my ($kept, $gone) = ($1, $2);
       if (defined $gone) { $gone =~ tr/\n//cd; " $gone" }
@@ -111,7 +119,7 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
   for my $file (@ARGV) {
     open(my $in, "<", $file) or die "$file: $!";
     my $text = <$in>;
-    $sql{$file} = without_comments($text, $file, 0);
+    $with_strings{$file} = without_comments($text, $file, 0);
     $code{$file} = without_comments($text, $file, 1);
   }
 
@@ -154,23 +162,43 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
 
   for my $file (@ARGV) {
     for ($code{$file}) {
-      if ($file =~ m{^shared/src/\w+Main/.*\.kt$} && $file !~ m{/papertrader/chart/}) {
+      if ($file =~ m{^(?:shared|fakes)/src/\w+Main/.*\.kt$} && $file !~ m{/papertrader/chart/}) {
         while (/\b(?:to|is)?(?:Double|Float)(?:Array|OrNull)?\b|\b\d[\d_]*(?:\.\d|[eE][-+]?\d|[fF]\b)|(?<![\w.)\]])\.\d/g) {
           found("F-13", "money is never floating point", $file, $_, $-[0]);
         }
       }
-      if ($file =~ /^shared\/.*\.sq$/) {
-        while (/\b(?:REAL|FLOAT|DOUBLE|NUMERIC)\b/g) {
+      if ($file =~ /^shared\/.*\.sqm?$/) {
+        while (/\b(?:REAL|FLOAT|DOUBLE|NUMERIC)\b/gi) {
           found("F-13", "money is never floating point", $file, $_, $-[0]);
         }
       }
+      if ($file =~ m{^shared/src/\w+Main/.*\.kt$}) {
+        # In the parts that talk to Binance, its symbol BTCUSDT is allowed.
+        my $usdt = $file =~ m{/papertrader/(?:price|chart)/} ? qr/(?<!BTC)USDT/i : qr/USDT/i;
+        for ($with_strings{$file}) {
+          while (/(""".*?"""|"(?:\\.|[^"\\\n])*")/gs) {
+            my ($text, $at) = ($1, $-[0]);
+            found("B-10", "the currency is USD, never USDT", $file, $_, $at) if $text =~ $usdt;
+          }
+        }
+      }
       # The lookahead does not use up the text, so a `when` inside another one is found too.
-      while ($file =~ /\.kt$/ && /\bwhen\s*(?=$round\s*$curly)/g) {
-        my ($at, $body) = ($-[0], substr($2, 1, -1));
+      while ($file =~ /\.kt$/ && /\bwhen\s*(?=(?:$round\s*)?$curly)/g) {
+        my ($at, $subject, $body) = ($-[0], $1, substr($2, 1, -1));
         1 while $body =~ s/\{[^{}]*\}|\([^()]*\)//g;
         next unless $body =~ /\belse\s*->/;
         my @branches = split(/->/, $body);
         pop @branches;
+        unless (defined $subject) {
+          my @conditions = @branches[0 .. $#branches - 1];
+          # A branch about something else, such as an amount, makes the else necessary.
+          next if grep {
+            my ($condition) = /([^\n;]*?)\s*$/;
+            !($condition =~ /(?:\bis|==)\s+([\w.]+)/ && is_ours($1));
+          } @conditions;
+          found("K-5", "no else in a when over our states", $file, $code{$file}, $at);
+          next;
+        }
         for (@branches) {
           s/\sif\b[^\n;]*$//;
           next unless /((?:(?:!?is\s+)?[\w.]+(?:<[^<>]*>)?\s*,\s*)*(?:!?is\s+)?[\w.]+(?:<[^<>]*>)?)\s*,?\s*$/;
@@ -183,7 +211,7 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
         found("K-6", "never ignore an error", $file, $_, $-[0]);
       }
     }
-    for ($sql{$file}) {
+    for ($with_strings{$file}) {
       my $orders = qr/\s+["`\w.]*(?:order|trade|ledger)/i;
       while (/\b(?:(?:UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|DROP\s+TABLE(?:\s+IF\s+EXISTS)?|ALTER\s+TABLE)$orders|INSERT\s+(?:OR\s+\w+\s+)?INTO$orders[^;]*?\bDO\s+UPDATE\b)/gi) {
         found("F-30", "saved orders are never changed or deleted", $file, $_, $-[0]);
