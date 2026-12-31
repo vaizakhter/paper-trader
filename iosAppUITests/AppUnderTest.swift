@@ -11,14 +11,18 @@ extension XCTestCase {
       app.launchArguments += ["-\(DebugScreen.launchArgument)", screen.rawValue]
     }
     app.launch()
-    XCTAssertTrue(app.staticTexts["sample"].waitForExistence(timeout: 20))
+    // A wait takes a second even when the text is there already, so look first.
+    let sample = app.staticTexts["sample"]
+    XCTAssertTrue(sample.exists || sample.waitForExistence(timeout: 20))
     return app
   }
 
   func openings(in app: XCUIApplication) throws -> Int {
     let text = app.staticTexts["sample"]
-    let opened = NSPredicate(format: "label BEGINSWITH 'Opened: '")
-    wait(for: [expectation(for: opened, evaluatedWith: text)], timeout: 20)
+    if !text.label.hasPrefix("Opened: ") {
+      let opened = NSPredicate(format: "label BEGINSWITH 'Opened: '")
+      wait(for: [expectation(for: opened, evaluatedWith: text)], timeout: 20)
+    }
     return try XCTUnwrap(Int(text.label.dropFirst("Opened: ".count)))
   }
 

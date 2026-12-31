@@ -6,19 +6,25 @@ final class ScreenTests: XCTestCase {
     XCUIDevice.shared.orientation = .portrait
   }
 
-  func testN14N15ScreensHaveTheirColoursAndPassTheAudit() throws {
+  // One test for all of them, because opening the app takes most of the time.
+  func testB10F90N14N15EveryScreenInEverySizeAndDirection() throws {
     let mode = try XCTUnwrap(
       ProcessInfo.processInfo.environment["APPEARANCE"], "tools/full.sh gives the mode")
     let expected = try XCTUnwrap(["dark": "0B0C0E", "light": "F2F3F5"][mode])
+    let normalSize = "UICTContentSizeCategoryL"
     let realApp: DebugScreen? = nil
     for screen in [realApp] + DebugScreen.allCases {
-      for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+      for size in [normalSize, "UICTContentSizeCategoryAccessibilityXXXL"] {
         XCUIDevice.shared.orientation = .portrait
         let app = openedApp(showing: screen, textSize: size)
+        checkNoUSDT(in: app)
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
           XCUIDevice.shared.orientation = orientation
           waitUntilSettled(app, landscape: orientation == .landscapeLeft)
           let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
+          if let screen, size == normalSize, orientation == .portrait {
+            takePicture(of: screen, in: app)
+          }
           XCTAssertEqual(try edgeColours(), [expected], name)
           for text in app.staticTexts.allElementsBoundByIndex {
             XCTAssertTrue(
@@ -30,23 +36,17 @@ final class ScreenTests: XCTestCase {
     }
   }
 
-  func testB10NoScreenSaysUSDT() {
-    for screen in DebugScreen.allCases {
-      let app = openedApp(showing: screen)
-      let texts = app.descendants(matching: .any)
-        .matching(NSPredicate(format: "label CONTAINS[c] 'USDT' OR value CONTAINS[c] 'USDT'"))
-      XCTAssertEqual(texts.count, 0, screen.rawValue)
-    }
+  private func checkNoUSDT(in app: XCUIApplication) {
+    let texts = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS[c] 'USDT' OR value CONTAINS[c] 'USDT'"))
+    XCTAssertEqual(texts.count, 0)
   }
 
-  func testF90PicturesOfEveryState() {
-    for screen in DebugScreen.allCases {
-      let app = openedApp(showing: screen)
-      XCTAssertEqual(app.buttons.count, 0, screen.rawValue)
-      let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      picture.name = screen.rawValue
-      picture.lifetime = .keepAlways
-      add(picture)
-    }
+  private func takePicture(of screen: DebugScreen, in app: XCUIApplication) {
+    XCTAssertEqual(app.buttons.count, 0, screen.rawValue)
+    let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    picture.name = screen.rawValue
+    picture.lifetime = .keepAlways
+    add(picture)
   }
 }

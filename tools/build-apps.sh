@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: tools/build-apps.sh Profile Release [Debug]
+# Usage: tools/build-apps.sh Profile Release
 set -e -o pipefail
 cd "$(dirname "$0")/.."
 products=build/apps/Build/Products

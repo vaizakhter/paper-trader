@@ -1,7 +1,12 @@
 #!/bin/bash
-# Usage: tools/full.sh [simulator name]
+# Usage: tools/full.sh [--all-builds] [simulator name]
 set -e -o pipefail
 cd "$(dirname "$0")/.."
+ran="for a part, without Profile and Release"
+if [ "$1" = --all-builds ]; then
+  ran="with all builds"
+  shift
+fi
 simulator=${1:-iPhone 17e}
 SECONDS=0
 
@@ -11,23 +16,30 @@ device=$(xcrun simctl list devices available | grep "^ *$simulator (" | tail -1 
   { echo "There is no simulator with the name '$simulator'"; exit 1; }
 
 tools/fast.sh
-tools/build-apps.sh Debug Profile Release
+[ "$ran" != "with all builds" ] || tools/build-apps.sh Profile Release
 ./gradlew -q :shared:iosSimulatorArm64Test --rerun :fakes:iosSimulatorArm64Test --rerun
 
-xcrun simctl bootstatus "$device" -b > /dev/null
+debug_app() {
+  local action=$1 log=$2
+  shift 2
+  mkdir -p build/apps
+  xcodebuild "$action" -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
+    -destination "id=$device" -derivedDataPath build/apps "$@" \
+    > "build/apps/$log.log" 2>&1 || { tail -60 "build/apps/$log.log"; exit 1; }
+}
 ui_tests() {
-  local mode=$1 only=${2:-} summary
-  local log=build/apps/ui-tests-$mode.log
+  local mode=$1 summary
+  shift
   xcrun simctl ui "$device" appearance "$mode"
   # xcodebuild takes TEST_RUNNER_ off the name before the tests get it.
-  TEST_RUNNER_APPEARANCE=$mode xcodebuild test \
-    -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader -destination "id=$device" \
-    -derivedDataPath build/apps ${only:+"-only-testing:$only"} \
-    > "$log" 2>&1 || { tail -60 "$log"; exit 1; }
+  TEST_RUNNER_APPEARANCE=$mode debug_app test-without-building "ui-tests-$mode" "$@"
   # xcodebuild also passes when it ran no test.
-  summary=$(grep -E 'Executed [1-9][0-9]* tests?' "$log" | tail -1)
+  summary=$(grep -E 'Executed [1-9][0-9]* tests?' "build/apps/ui-tests-$mode.log" | tail -1)
   echo "Screen tests, $mode:$summary"
 }
-ui_tests dark iosAppUITests/ScreenTests
+debug_app build-for-testing Debug
+echo "Debug: built"
+xcrun simctl bootstatus "$device" -b > /dev/null
+ui_tests dark -only-testing:iosAppUITests/ScreenTests
 ui_tests light
-echo "Full gate: passed in $((SECONDS / 60)) min $((SECONDS % 60)) s"
+echo "Full gate $ran: passed in $((SECONDS / 60)) min $((SECONDS % 60)) s"
