@@ -1,0 +1,43 @@
+# Runs the same scripts as a computer does. It has no secrets and can only read the code (R-12).
+# The checks that need Xcode run on a local Mac: tools/full.sh.
+name: checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.konan
+          key: linux-${{ hashFiles('gradle/**', '**/*.gradle.kts') }}
+      - name: Pull request rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.head_ref }}
+          INTO: ${{ github.base_ref }}
+        # The base branch's copy of the script, so that a pull request cannot weaken its own check.
+        run: |
+          script="$RUNNER_TEMP/pr-check.sh"
+          git show "$BASE:tools/pr-check.sh" > "$script" 2> /dev/null || cp tools/pr-check.sh "$script"
+          bash "$script" "$BASE" "$BRANCH" "$INTO"
+      - name: Fast gate
+        run: JAVA_HOME="$JAVA_HOME_17_X64" tools/fast.sh

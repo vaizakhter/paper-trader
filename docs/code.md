@@ -56,7 +56,7 @@ No rule makes code free of bugs. These make bugs harder to write and easier to s
 
 | ID | Rule | How it is checked |
 |---|---|---|
-| K-15 | Use exactly these versions. The first pull request must prove that they build together, in a small app that saves one row and shows it in SwiftUI. If any pair does not fit, stop and ask. Do not try other versions. | CI |
+| K-15 | Use exactly these versions. The first pull request must prove that they build together, in a small app that saves one row and shows it in SwiftUI. If any pair does not fit, stop and ask. Do not try other versions. | CI, `tools/full.sh` |
 | K-16 | Kotlin turns every amount, price and time into text, using the separators and clock setting that iOS gives it. Swift only shows that text. | MT-1, T-15 |
 | K-17 | The Apple team ID stays in a local file that is never committed. The README says how to add your own. | T-15, T-16 |
 
