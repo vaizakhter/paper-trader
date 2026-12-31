@@ -35,6 +35,28 @@ class LivePrice(socket: Socket, clock: Clock, network: Network, random: Random, 
 }
 ```
 
+   Names for part 1, `price-messages`. This one file knows Binance's format (L-22), and it decides nothing about trading.
+
+```kotlin
+sealed interface PriceMessage {
+    data class GoodPrice(val price: Price, val tradeId: Long) : PriceMessage
+    data object BadPrice : PriceMessage       // L-6, also a message that cannot be read at all
+    data class Candle(val update: CandleUpdate) : PriceMessage
+    data object BrokenCandle : PriceMessage   // a candle with a field that cannot be read (L-6)
+    data object Lost : PriceMessage           // a reply with an error, or serverShutdown
+    data object Reply : PriceMessage          // a successful reply, ignored
+}
+data class CandleUpdate(
+    val interval: String, val start: Instant,
+    val open: Price, val high: Price, val low: Price, val close: Price,
+    val volume: Satoshis, val trades: Long, val finished: Boolean,
+)
+fun readPriceMessage(text: String, symbol: String): PriceMessage
+fun isNewer(tradeId: Long, last: Long?): Boolean   // L-7. `last` is null on a new connection
+```
+
+   `Price` and `Satoshis` come from `money/` (K-4). The names for parts 2 and 3 are added before their tests are written.
+
 2. **One queue handles everything (L-11).** `takePrice` goes through the same queue as prices and disconnects, so it cannot return a price that has just died.
 3. **The live price, not a locked quote.** A market order fills at the live price, so no quote with a countdown is offered.
 
