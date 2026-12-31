@@ -70,6 +70,20 @@ class BackupHostTest {
         }
     }
 
+    @Test
+    fun `L-21 a bad price starts the 30 s of Live for the count again`() =
+        connectionTest {
+            livePrice.enterForeground()
+            fail(times = 2)
+            val connection = nextOpened().connection
+            connection.stayLive(20.seconds)
+            connection.deliver("abc")
+            connection.stayLive(20.seconds)
+            connection.deliver(SocketEvent.Closed)
+
+            assertEquals(listOf(BACKUP), addressesOfFailures(times = 1))
+        }
+
     // "How failures are counted", Not counted. The next failure is then the third one.
     @Test
     fun `L-21 no network and background and 429 and 418 are not counted`() {

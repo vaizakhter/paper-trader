@@ -86,6 +86,65 @@ class RetryTest {
         }
     }
 
+    // L-18: 20 s and 20 s are not 30 s without a break, so the 4th wait is still up to 8 s.
+    @Test
+    fun `L-18 a bad price starts the 30 s of Live again`() {
+        val waits =
+            List(SEEDS) { seed ->
+                connectionTest(seed) {
+                    livePrice.enterForeground()
+                    fail(times = 3)
+                    val connection = nextOpened().connection
+                    connection.stayLive(20.seconds)
+                    connection.deliver("abc")
+                    connection.stayLive(20.seconds)
+                    connection.deliver(SocketEvent.Closed)
+                    val failedAt = now
+                    nextOpened().at - failedAt
+                }
+            }
+
+        assertRandomUpTo(8.seconds, waits, "After a break")
+    }
+
+    // L-17: after 3 failures the next wait is up to 8 s, with or without a 429 or 418 in between.
+    @Test
+    fun `L-17 a 429 or 418 does not change the next wait`() {
+        for (status in listOf(429, 418)) {
+            val waits =
+                List(SEEDS) { seed ->
+                    connectionTest(seed) {
+                        livePrice.enterForeground()
+                        fail(times = 3)
+                        nextOpened().connection.deliver(SocketEvent.Refused(status, 5.seconds))
+                        nextOpened().connection.deliver(SocketEvent.Closed)
+                        val failedAt = now
+                        nextOpened().at - failedAt
+                    }
+                }
+
+            assertRandomUpTo(8.seconds, waits, "After $status")
+        }
+    }
+
+    @Test
+    fun `L-5 every way to lose a connection blocks at once and ends in a Live one`() {
+        for ((name, failure) in failures) {
+            connectionTest {
+                livePrice.enterForeground()
+                val connection = nextOpened().connection
+                connection.stayLive(1.seconds)
+                assertNotNull(livePrice.takePrice(), name)
+
+                failure(connection)
+                assertNull(livePrice.takePrice(), name)
+
+                nextOpened(within = 1.seconds).connection.stayLive(1.seconds)
+                assertNotNull(livePrice.takePrice(), name)
+            }
+        }
+    }
+
     @Test
     fun `L-4 the app is Live again after 10 s without a price`() =
         connectionTest<Unit> {

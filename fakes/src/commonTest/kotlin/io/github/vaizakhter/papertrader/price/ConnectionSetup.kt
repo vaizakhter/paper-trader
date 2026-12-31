@@ -4,6 +4,7 @@ import io.github.vaizakhter.papertrader.fakes.FakeConnection
 import io.github.vaizakhter.papertrader.fakes.FakeNetwork
 import io.github.vaizakhter.papertrader.fakes.FakeSocket
 import io.github.vaizakhter.papertrader.money.Price
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -30,7 +31,8 @@ internal val PRICE = Price(5_107_505)
 
 internal typealias Failure = suspend ConnectionSetup.(FakeConnection) -> Unit
 
-// L-17 and L-21: each `Lost` and `Timeout`, and 403, 451 and 5xx replies.
+// L-17 and L-21: each `Lost` and `Timeout`, and 403, 451 and 5xx replies. The last three are a
+// broken `Socket`: a library can also throw a cancellation of its own, which is not the app's.
 internal val failures: Map<String, Failure> =
     mapOf(
         "closed" to { it.deliver(SocketEvent.Closed) },
@@ -49,6 +51,9 @@ internal val failures: Map<String, Failure> =
             it.deliver(SocketEvent.Open)
             it.deliver("""{"error":{"code":2,"msg":"Invalid request"},"id":1}""")
         },
+        "ends" to { it.breakOff(null) },
+        "throws" to { it.breakOff(IllegalStateException("Broken socket")) },
+        "throws a cancellation" to { it.breakOff(CancellationException("Broken socket")) },
     )
 
 internal class Opened(
@@ -131,6 +136,11 @@ internal class ConnectionSetup(
             deliverTrade()
             pass(minOf(5.seconds, end - now))
         }
+    }
+
+    fun FakeConnection.breakOff(error: Throwable?) {
+        endWithoutClosed(error)
+        test.runCurrent()
     }
 
     fun loseNetwork() {

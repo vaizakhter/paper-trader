@@ -6,11 +6,15 @@ import io.github.vaizakhter.papertrader.price.SocketEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class FakeNetwork : Network {
@@ -32,14 +36,20 @@ class FakeSocket : Socket {
             openConnections.update { it + 1 }
             connections.send(connection)
             try {
-                for (delivery in connection.deliveries) {
-                    try {
-                        emit(delivery.event)
-                        delivery.taken.complete(true)
-                    } finally {
-                        delivery.taken.complete(false)
+                coroutineScope {
+                    for (delivery in connection.deliveries) {
+                        try {
+                            emit(delivery.event)
+                            delivery.taken.complete(true)
+                        } finally {
+                            delivery.taken.complete(false)
+                        }
+                        if (delivery.event == SocketEvent.Closed) break
+                        if (delivery.event == SocketEvent.Open) {
+                            launch { send.collect { connection.sent += it } }
+                        }
                     }
-                    if (delivery.event == SocketEvent.Closed) break
+                    currentCoroutineContext().cancelChildren()
                 }
             } finally {
                 connection.deliveries.cancel()
@@ -64,6 +74,10 @@ class FakeConnection internal constructor(
 
     internal val deliveries =
         Channel<Delivery>(Channel.UNLIMITED) { it.taken.complete(false) }
+
+    val sent = mutableListOf<String>()
+
+    fun endWithoutClosed(error: Throwable? = null) = deliveries.close(error)
 
     suspend fun deliver(event: SocketEvent): Boolean {
         val delivery = Delivery(event)

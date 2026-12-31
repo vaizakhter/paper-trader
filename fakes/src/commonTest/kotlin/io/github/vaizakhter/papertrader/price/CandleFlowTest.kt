@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class CandleFlowTest {
@@ -34,7 +35,7 @@ class CandleFlowTest {
     @Test
     fun `L-14 the chart gets every candle in order and also after a reconnect`() =
         connectionTest {
-            val taken = mutableListOf<CandleUpdate>()
+            val taken = mutableListOf<CandleEvent>()
             test.backgroundScope.launch { livePrice.candles.collect { taken += it } }
             livePrice.enterForeground()
 
@@ -47,19 +48,24 @@ class CandleFlowTest {
             }
             openedNow()
 
-            val expected = listOf(update, update.copy(trades = 25_251), update)
-            assertEquals(expected + update.copy(trades = 25_252), taken)
+            val trades = listOf(25_250L, 25_251L, 25_250L, 25_252L)
+            val expected: List<CandleEvent> =
+                trades.map { CandleEvent.Update(update.copy(trades = it)) }
+            assertEquals(expected, taken)
         }
 
-    // 2.8: the buffer holds 64 updates. The first one is with the chart, so it does not wait.
-    @Test
-    fun `L-14 64 updates wait for a busy chart and none is lost`() =
+    // The first update is with the chart, so it does not wait. `null` is `Reload`.
+    private fun takenByABusyChart(updates: Int): List<Long?> =
         connectionTest {
-            val taken = mutableListOf<Long>()
+            val taken = mutableListOf<Long?>()
             val chartIsReady = CompletableDeferred<Unit>()
             test.backgroundScope.launch {
                 livePrice.candles.collect {
-                    taken += it.trades
+                    taken +=
+                        when (it) {
+                            is CandleEvent.Update -> it.update.trades
+                            CandleEvent.Reload -> null
+                        }
                     chartIsReady.await()
                 }
             }
@@ -68,13 +74,49 @@ class CandleFlowTest {
             connection.deliver(SocketEvent.Open)
             connection.deliverCandle(trades = 0)
             openedNow()
-            assertEquals(listOf(0L), taken)
 
-            for (trades in 1..64) connection.deliverCandle(trades)
+            for (trades in 1..updates) connection.deliverCandle(trades)
             chartIsReady.complete(Unit)
             openedNow()
+            connection.deliverCandle(trades = 1_000)
+            openedNow()
+            taken
+        }
 
-            assertEquals((0L..64L).toList(), taken)
+    // 2.8: the buffer holds 64 updates.
+    @Test
+    fun `L-14 64 updates wait for a busy chart and none is lost`() =
+        assertEquals((0L..64L).toList<Long?>() + 1_000L, takenByABusyChart(updates = 64))
+
+    // L-14: the chart may get the waiting updates or not, but never one after a missing one.
+    @Test
+    fun `L-14 update 65 reloads the chart and later updates still arrive`() {
+        for (updates in listOf(65, 200)) {
+            val taken = takenByABusyChart(updates)
+
+            val beforeReload = taken.takeWhile { it != null }
+            assertTrue(null in taken, "$taken")
+            assertEquals(beforeReload.indices.map { it.toLong() }, beforeReload)
+            assertTrue(taken.size <= 1 + 64 + 1 + 1, "More than the buffer: $taken")
+            assertEquals(1_000L, taken.last())
+        }
+    }
+
+    // 2.8: the high is below the low.
+    @Test
+    fun `2_8 a broken candle reloads the chart and the price stays Live`() =
+        connectionTest {
+            val taken = mutableListOf<CandleEvent>()
+            test.backgroundScope.launch { livePrice.candles.collect { taken += it } }
+            livePrice.enterForeground()
+            val connection = nextOpened().connection
+            connection.stayLive(1.seconds)
+
+            connection.deliver(CANDLE.replace("51099.66", "50749.99"))
+            openedNow()
+
+            assertEquals(listOf<CandleEvent>(CandleEvent.Reload), taken)
+            assertEquals(PRICE, livePrice.takePrice())
         }
 
     // 2.8 and L-14: a broken chart never pauses trading.
