@@ -23,6 +23,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.shared)
+            implementation(libs.coroutines.core)
         }
         iosMain.dependencies {
             implementation(libs.sqldelight.native)
