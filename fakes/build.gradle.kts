@@ -24,6 +24,9 @@ kotlin {
         commonMain.dependencies {
             api(projects.shared)
         }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

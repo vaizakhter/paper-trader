@@ -146,6 +146,11 @@ add N-16 iosApp/App/Info.plist '<key>Home</key><string>http://example.com</strin
 add N-16 gradle/libs.versions.toml 'firebase = "1.0"'
 add N-16 $swift 'import AdSupport'
 add N-23 $kotlin "$use.fakes.FakeClock"
+add F-87 iosApp/Debug/New.swift 'struct New {}'
+add F-87 iosApp/Debug/New.swift "$(printf '#if DEBUG_TOOLS\n#else\nstruct New {}\n#endif')"
+add F-87 iosApp/Debug/DebugPage.swift 'struct New {}'
+add F-90 $main/app/New.kt "$(printf 'sealed interface NewState {\n    data object Off : NewState\n}')"
+change F-90 $kotlin 's/data object Failed/data object Broken/'
 
 # good <file> <line>: correct code that must pass.
 good() {
@@ -155,12 +160,12 @@ good() {
   restore "$1"
 }
 good $kotlin "$(printf 'val a = when (count) {\n    0 -> 1\n    else -> 0\n}')"
-good $kotlin "$ours$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
-good $kotlin "$ours"'val a = when (code) { HttpStatusCode.TooManyRequests -> 1; else -> 0 }'
-good $kotlin "$ours"'val a = when (code) { HttpStatusCode.TooSmall -> 1; else -> 0 }'
-good $kotlin "$ours$(printf 'object Other : Closeable\nobject Low : PriceState\nval a = when (b) { Other -> 1; else -> 0 }')"
-good $kotlin "$ours"'val a = when (error) { is IOException -> 1; else -> 0 }'
-good $kotlin "$ours"'val a = when (size) { MAX_SIZE -> TooSmall; else -> Off }'
+good $main/orders/New.kt "$ours$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
+good $main/orders/New.kt "$ours"'val a = when (code) { HttpStatusCode.TooManyRequests -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours"'val a = when (code) { HttpStatusCode.TooSmall -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours$(printf 'object Other : Closeable\nobject Low : PriceState\nval a = when (b) { Other -> 1; else -> 0 }')"
+good $main/orders/New.kt "$ours"'val a = when (error) { is IOException -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours"'val a = when (size) { MAX_SIZE -> TooSmall; else -> Off }'
 # Xcode writes the scheme like this when it saves.
 perl -0pi -e 's/<(\w+Action) buildConfiguration="(\w+)"/<$1\n      buildConfiguration = "$2"/g' "$copy/$scheme"
 cmp -s "$scheme" "$copy/$scheme" && echo "The scheme did not change"
@@ -199,24 +204,26 @@ change N-23 fakes/build.gradle.kts 's/^skie {/kotlin.compilerOptions.freeCompile
 &/'
 change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
 
-# scan <pass or fail> <text in Release> <text in Debug> <what is tried>: small apps for
+# scan <pass or fail> <text in Release> <text in Profile> <what is tried>: small apps for
 # scan-release.sh. A text of - means that this app does not exist.
 scan() {
   local answer=pass
   planted=$((planted + 1))
   rm -rf "${copy:?}"/*
-  [ "$2" = - ] || { mkdir -p "$copy/Release/A.app"; echo "$2" > "$copy/Release/A.app/A"; }
-  [ "$3" = - ] || { mkdir -p "$copy/Debug/A.app"; echo "$3" > "$copy/Debug/A.app/A"; }
-  tools/scan-release.sh "$copy/Release" "$copy/Debug" > /dev/null 2>&1 || answer=fail
+  [ "$2" = - ] || { mkdir -p "$copy/Release/A.app"; printf '%b' "$2" > "$copy/Release/A.app/A"; }
+  [ "$3" = - ] || { mkdir -p "$copy/Profile/A.app"; printf '%b' "$3" > "$copy/Profile/A.app/A"; }
+  tools/scan-release.sh "$copy/Release" "$copy/Profile" > /dev/null 2>&1 || answer=fail
   if [ $answer = "$1" ]; then found=$((found + 1)); else echo "Wrong answer for: $4"; fi
 }
-names=$(find fakes/src/commonMain iosApp/Debug \( -name '*.kt' -o -name '*.swift' \) \
-  -exec basename {} \; 2> /dev/null)
-scan pass nothing "$names" "a clean Release app"
-scan fail "$names" "$names" "F-87: debug names in Release"
-scan fail nothing nothing "F-87: no debug names in Debug"
-scan fail - "$names" "F-87: no Release app"
-scan fail nothing - "F-87: no Debug app"
+words=$(tools/scan-release.sh words)
+scan pass nothing "$words" "a clean Release app"
+scan fail FakeClock "$words" "F-87: a fake in Release"
+scan fail DebugPage "$words" "F-87: a view of the debug page in Release"
+scan fail 'Sample, could not open' "$words" "F-87: a text of the debug page in Release"
+scan fail 'F\0a\0k\0e\0C\0l\0o\0c\0k\0' "$words" "F-87: text as Kotlin keeps it in Release"
+scan fail nothing "${words/DebugPage/}" "F-87: one name is not in Profile"
+scan fail - "$words" "F-87: no Release app"
+scan fail nothing - "F-87: no Profile app"
 
 # final <number> <file> <sed command>: plants a change that Release must not get.
 # Each one has its own copy, because Xcode is slow and they run at the same time.

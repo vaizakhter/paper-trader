@@ -1,6 +1,7 @@
 import XCTest
 
-/// Rules that hold on every screen. Later features add their screens here.
+/// Rules that hold on every screen. The screens come from the list of the debug page, so a new
+/// state in that list is tested here by itself (F-90).
 @MainActor
 final class ScreenTests: XCTestCase {
   override func tearDown() async throws {
@@ -13,45 +14,39 @@ final class ScreenTests: XCTestCase {
   // iOS 27.2 an app keeps the setting that the simulator had when the test started.
   func testN14N15ScreensHaveTheirColoursAndPassTheAudit() throws {
     let expected = XCUIDevice.shared.appearance == .dark ? "0B0C0E" : "F2F3F5"
-    for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
-      XCUIDevice.shared.orientation = .portrait
-      let app = opened(textSize: size)
-      XCTAssertEqual(try cornerColour(of: app), expected)
-      for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-        XCUIDevice.shared.orientation = orientation
-        try app.performAccessibilityAudit()
+    // No name is the real app, where Home has the Debug row.
+    for screen in [nil] + DebugScreen.allCases {
+      for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+        XCUIDevice.shared.orientation = .portrait
+        let app = openedApp(showing: screen, textSize: size)
+        XCTAssertEqual(try edgeColour(of: app), expected, screen?.rawValue ?? "Home")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+          XCUIDevice.shared.orientation = orientation
+          try app.performAccessibilityAudit()
+        }
       }
     }
   }
 
   // B-10
   func testB10NoScreenSaysUSDT() {
-    let app = opened()
-    let texts = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label CONTAINS[c] 'USDT' OR value CONTAINS[c] 'USDT'"))
-    XCTAssertEqual(texts.count, 0)
+    for screen in DebugScreen.allCases {
+      let app = openedApp(showing: screen)
+      let texts = app.descendants(matching: .any)
+        .matching(NSPredicate(format: "label CONTAINS[c] 'USDT' OR value CONTAINS[c] 'USDT'"))
+      XCTAssertEqual(texts.count, 0, screen.rawValue)
+    }
   }
 
-  private func opened(textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
-    let app = XCUIApplication()
-    app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
-    app.launch()
-    XCTAssertTrue(app.staticTexts["sample"].waitForExistence(timeout: 20))
-    return app
-  }
-
-  /// The colour of one point at the edge of the screen, inside the side margin.
-  private func cornerColour(of app: XCUIApplication) throws -> String {
-    let image = try XCTUnwrap(app.screenshot().image.cgImage)
-    let spot = CGRect(x: 4, y: image.height / 3, width: 1, height: 1)
-    let pixel = try XCTUnwrap(image.cropping(to: spot))
-    var bytes = [UInt8](repeating: 0, count: 4)
-    let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-    let context = try XCTUnwrap(
-      CGContext(
-        data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-    context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    return bytes.prefix(3).map { String(format: "%02X", $0) }.joined()
+  // F-90: the pictures are taken by name, without the "Debug" row and "Close debug".
+  func testF90PicturesOfEveryState() {
+    for screen in DebugScreen.allCases {
+      let app = openedApp(showing: screen)
+      XCTAssertEqual(app.buttons.count, 0, screen.rawValue)
+      let picture = XCTAttachment(screenshot: app.screenshot())
+      picture.name = screen.rawValue
+      picture.lifetime = .keepAlways
+      add(picture)
+    }
   }
 }

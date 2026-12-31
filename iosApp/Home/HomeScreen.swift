@@ -3,23 +3,21 @@ import SwiftUI
 
 /// Shows the saved row that proves the versions (K-15), until `add-home` builds the real screen.
 struct HomeScreen: View {
-  let paperTrader: PaperTrader
-  @State private var state: SampleState = SampleStateLoading.shared
+  let state: SampleState
 
   var body: some View {
-    Text(text)
-      .textSize(.row)
-      .foregroundStyle(Color.mainText)
-      .accessibilityIdentifier("sample")
-      .contentWidth()
-      .frame(maxHeight: .infinity)
-      .background(Color.chartBackground)
-      .task {
-        paperTrader.open()
-        for await newState in paperTrader.state {
-          state = newState
-        }
-      }
+    VStack(spacing: 0) {
+      Text(text)
+        .textSize(.row)
+        .foregroundStyle(Color.mainText)
+        .accessibilityIdentifier("sample")
+        .frame(maxHeight: .infinity)
+      #if DEBUG_TOOLS
+        DebugRow()
+      #endif
+    }
+    .contentWidth()
+    .background(Color.chartBackground)
   }
 
   private var text: String {

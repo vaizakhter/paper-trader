@@ -78,10 +78,22 @@ part orders 'chart|app'
 part storage 'price|app'
 forbid N-23 "shared never uses the fakes" 'papertrader\.fakes|projects\.fakes' 'kt kts' shared
 
+# F-87: every file of the debug page is empty in a build without DEBUG_TOOLS.
+while IFS= read -r file; do
+  # The first and the last line, and no #else that would let code out.
+  if [ "$(grep -E '^#' "$file")" != $'#if DEBUG_TOOLS\n#endif' ] ||
+    [ "$(sed -n '1p;$p' "$file")" != $'#if DEBUG_TOOLS\n#endif' ]; then
+    echo "F-87: all of the file must be inside #if DEBUG_TOOLS"
+    echo "$file:1"
+    failed=1
+  fi
+done < <(find iosApp/Debug -name '*.swift' 2> /dev/null)
+
 # These need the code without its comments, or can span several lines, so grep cannot find them.
 # F-13: floating-point types and numbers, everywhere in `shared` but in the chart, and in SQL.
 # K-5: `else` in a `when` that has a branch for one of our states: a sealed type, a type that
 # belongs to it, or a value of an enum. A type is known by its last names, not by its imports.
+# F-90: every state in `app/` that Swift can see needs an example in the debug page.
 # K-6: a `catch` with nothing in it, or only a comment. F-30: SQL that changes saved orders.
 if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
   \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -e '
@@ -134,6 +146,18 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
       my ($name, $parents) = ($1, $3);
       $parents =~ s/\b(?:class|object|interface|val|var|fun)\b.*//s;
       $ours{$name} = 1 if grep { $ours{$_} } $parents =~ /\w+/g;
+    }
+  }
+  my $examples = join(" ", map { $code{$_} } grep { m{^iosApp/Debug/} } @ARGV);
+  for my $file (grep { m{^shared/src/\w+Main/.*/papertrader/app/} } @kotlin) {
+    for ($code{$file}) {
+      while (/^sealed\s+(?:interface|class)\s+(\w+)[^{}]*$curly/gm) {
+        my ($type, $states, $start) = ($1, $2, $-[2]);
+        while ($states =~ /\b(?:class|object)\s+(\w+)/g) {
+          next if $examples =~ /\b$type$1\b/;
+          found("F-90", "$type.$1 has no example in the debug page", $file, $_, $start + $-[0]);
+        }
+      }
     }
   }
   # State.Live is ours if State is. Live alone is ours if Live is.
