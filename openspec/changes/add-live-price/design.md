@@ -42,7 +42,7 @@ sealed interface PriceMessage {
     data class GoodPrice(val price: Price, val tradeId: Long) : PriceMessage
     data object BadPrice : PriceMessage       // L-6, also a message that cannot be read at all
     data class Candle(val update: CandleUpdate) : PriceMessage
-    data object BrokenCandle : PriceMessage   // a candle with a field that cannot be read (L-6)
+    data object BrokenCandle : PriceMessage   // a live candle that is broken by 2.8
     data object Lost : PriceMessage           // a reply with an error, or serverShutdown
     data object Reply : PriceMessage          // a successful reply, ignored
 }
