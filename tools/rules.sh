@@ -1,15 +1,19 @@
 #!/bin/bash
-# The searches of T-15 that no compiler or linter does. `ci-and-code-checks` adds the rest.
+# The searches of T-15 that no compiler or linter does.
 # Usage: tools/rules.sh [folder to check]
 cd "${1:-"$(dirname "$0")/.."}" || exit 1
 failed=0
 
-# forbid <requirement> <what is wrong> <pattern> <file ending> <folders...>
+# forbid <requirement> <what is wrong> <pattern> <file endings> <folders...>
+# A folder that does not exist yet is skipped.
 forbid() {
-  local id=$1 message=$2 pattern=$3 ending=$4
+  local id=$1 message=$2 pattern=$3 ending folder hits
+  local endings=() folders=()
+  for ending in $4; do endings+=(--include="*.$ending"); done
   shift 4
-  local hits
-  hits=$(grep -rnE --include="*.$ending" --exclude-dir=build "$pattern" "$@")
+  for folder in "$@"; do [ -e "$folder" ] && folders+=("$folder"); done
+  [ ${#folders[@]} = 0 ] && return
+  hits=$(grep -rnE "${endings[@]}" --exclude-dir=build "$pattern" "${folders[@]}")
   # grep: 0 found something, 1 found nothing, 2 could not search.
   case $? in
     0) echo "$id: $message"; echo "$hits"; failed=1 ;;
@@ -27,6 +31,77 @@ forbid N-17 "no sums or rounding in Swift" \
   '\.rounded\(|\b(round|floor|ceil|trunc)\(|\bDecimal\b|NumberFormatter' swift iosApp
 forbid N-20 "no check for the iOS version" \
   '[#@](un)?available|operatingSystemVersion|isOperatingSystemAtLeast|systemVersion' swift iosApp
+
+# Kotlin that ships: not the tests.
+code=(shared/src/*Main fakes/src/*Main)
+main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
+
+forbid F-13 "money is never floating point" \
+  '\b(Double|Float)\b|\.to(Double|Float)\(|^[^/*"]*\b[0-9][0-9_]*\.[0-9]' \
+  kt $main/{money,price,orders,storage,app}
+forbid F-13 "money is never floating point" '\b(REAL|FLOAT|DOUBLE|NUMERIC)\b' sq shared
+forbid F-34 "the database is never in a cache or temporary folder" \
+  'NSCachesDirectory|NSTemporaryDirectory|[cC]achesDirectory|temporaryDirectory' \
+  'kt swift' "${code[@]}" iosApp
+forbid F-37 "the database is never on the main thread" \
+  'Dispatchers\.Main|\brunBlocking\b' kt "${code[@]}"
+forbid K-7 "every task has an owner" '\bGlobalScope\b' kt shared fakes
+forbid K-6 "never ignore an error" '\brunCatching\b' kt "${code[@]}"
+forbid K-6 "never ignore an error" '\btry\?' swift iosApp
+forbid K-14 "no forced values" '!!' kt shared fakes
+forbid N-16 "only HTTPS and WSS" \
+  '\b(http|ws)://|NSAllowsArbitraryLoads|NSExceptionAllowsInsecure' \
+  'kt swift plist xcconfig pbxproj' "${code[@]}" iosApp
+forbid N-16 "no keys" \
+  'PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|([kK]ey|KEY|[sS]ecret|SECRET|[pP]assword|PASSWORD|[tT]oken|TOKEN) *(: *String *)?= *"[^"]' \
+  'kt kts swift plist xcconfig pbxproj properties toml yml' "${code[@]}" iosApp gradle .github \
+  gradle.properties build.gradle.kts shared/build.gradle.kts fakes/build.gradle.kts
+forbid N-16 "no tracking" \
+  '[fF]irebase|[cC]rashlytics|[sS]entry|[aA]mplitude|[mM]ixpanel|[aA]ppsflyer|AdSupport|AppTrackingTransparency|identifierForVendor' \
+  'kt kts swift plist toml pbxproj' shared fakes iosApp gradle
+
+# K-1: what each part may not know, from the table in docs/code.md.
+part() {
+  local name=$1 others=$2
+  forbid K-1 "$name may not use this part" \
+    "^import io\.github\.vaizakhter\.papertrader\.($others)\." kt "$main/$name"
+}
+part money 'price|chart|orders|storage|app'
+part price 'orders|storage|app'
+part chart 'orders|storage|app'
+part orders 'chart|app'
+part storage 'price|app'
+forbid N-23 "shared never uses the fakes" 'papertrader\.fakes|projects\.fakes' 'kt kts' shared
+
+# These can span several lines, so grep cannot find them.
+# K-5: `else` in a `when` that has a branch for a type or a name with a capital letter.
+# K-6: a `catch` with nothing in it, or only a comment. F-30: SQL that changes saved orders.
+if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
+  \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -ne '
+  sub found {
+    my ($id, $what, $at) = @_;
+    my $line = 1 + (substr($_, 0, $at) =~ tr/\n//);
+    print "$id: $what\n$ARGV:$line\n";
+    $bad = 1;
+  }
+  if ($ARGV =~ /\.kt$/) {
+    while (/\bwhen\s*(\((?:[^()]|(?1))*\))\s*(\{(?:[^{}]|(?2))*\})/g) {
+      my ($at, $body) = ($-[0], substr($2, 1, -1));
+      1 while $body =~ s/\{[^{}]*\}//g;
+      found("K-5", "no else in a when over our states", $at)
+        if $body =~ /^\s*else\s*->/m && $body =~ /^\s*(is\s|[A-Z][a-z]\w*\s*(\.|,|->))/m;
+    }
+  }
+  while (/\bcatch\s*(?:\([^)]*\))?\s*\{(?:\s|\/\/[^\n]*\n|\/\*.*?\*\/)*\}/gs) {
+    found("K-6", "never ignore an error", $-[0]);
+  }
+  while (/\b(?:UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|DROP\s+TABLE|ALTER\s+TABLE)\s+["`]?\w*(?:order|trade|ledger)/gi) {
+    found("F-30", "saved orders are never changed or deleted", $-[0]);
+  }
+  END { exit($bad ? 1 : 0) }
+'; then
+  failed=1
+fi
 
 config=iosApp/Config
 project=iosApp/PaperTrader.xcodeproj/project.pbxproj

@@ -10,7 +10,7 @@ found=0
 fresh() {
   rm -rf "${copy:?}"/*
   tar -cf - --exclude=build --exclude=.gradle --exclude=Local.xcconfig \
-    shared fakes iosApp | tar -xf - -C "$copy"
+    shared fakes iosApp gradle build.gradle.kts gradle.properties | tar -xf - -C "$copy"
 }
 
 # check <requirement> <file> <what was planted>
@@ -18,7 +18,7 @@ check() {
   planted=$((planted + 1))
   local output
   if ! output=$(tools/rules.sh "$copy") &&
-    grep -q "^$1:" <<< "$output" && grep -q "$2" <<< "$output"; then
+    grep -q "^$1:" <<< "$output" && grep -qE "$2(:[0-9]+|:)" <<< "$output"; then
     found=$((found + 1))
   else
     echo "Not found: $1 in $2: $3"
@@ -28,6 +28,7 @@ check() {
 # add <requirement> <file> <line>: plants a line at the end of a file.
 add() {
   fresh
+  mkdir -p "$(dirname "$copy/$2")"
   printf '%s\n' "$3" >> "$copy/$2"
   check "$1" "$2" "$3"
 }
@@ -58,6 +59,54 @@ add N-17 $swift 'let cents = value.rounded()'
 add N-20 $swift 'if #available(iOS 18, *) {}'
 add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
 
+main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
+sql=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/SampleOpening.sq
+use='import io.github.vaizakhter.papertrader'
+add F-13 $main/money/New.kt 'val fee: Double? = null'
+add F-13 $main/orders/New.kt 'val fee = cents.toFloat()'
+add F-13 $main/storage/New.kt 'val fee = 0.1'
+add F-13 $sql 'CREATE TABLE fee (usd REAL NOT NULL);'
+add F-30 $sql 'change: UPDATE savedOrder SET usd = 0;'
+add F-30 $sql "$(printf 'remove:\nDELETE\nFROM trades;')"
+add F-30 $sql 'swap: INSERT OR REPLACE INTO orders VALUES (?);'
+add F-34 $kotlin 'val folder = NSCachesDirectory'
+add F-34 $swift 'let folder = FileManager.default.temporaryDirectory'
+add F-37 $kotlin 'val dispatcher = Dispatchers.Main'
+add F-37 $kotlin 'fun read() = runBlocking { 1 }'
+add K-1 $main/money/New.kt "$use.storage.Ledger"
+add K-1 $main/price/New.kt "$use.orders.OrderEngine"
+add K-1 $main/chart/New.kt "$use.storage.Ledger"
+add K-1 $main/orders/New.kt "$use.chart.Candle"
+add K-1 $main/storage/New.kt "$use.price.LivePrice"
+add K-5 $kotlin "$(printf 'val a = when (state) {\n    is Live -> 1\n    else -> 0\n}')"
+add K-5 $kotlin "$(printf 'val a = when (f(x)) {\n    Reason.TooSmall -> { 1 }\n    else -> { 0 }\n}')"
+add K-6 $kotlin "$(printf 'fun a() = try { b() } catch (_: Exception) {\n    // later\n}')"
+add K-6 $kotlin 'val a = runCatching { b() }'
+add K-6 $swift 'func a() { do { try b() } catch {} }'
+add K-6 $swift 'let a = try? b()'
+add K-7 $kotlin 'val job = GlobalScope.launch { }'
+add K-14 $kotlin 'val a = b!!'
+add N-16 $kotlin 'val address = "ws://stream.example.com"'
+add N-16 $swift 'let address = "http://example.com"'
+add N-16 $kotlin 'const val API_KEY = "abc"'
+add N-16 $kotlin 'val apiKey: String = "abc"'
+add N-16 gradle/libs.versions.toml 'firebase = "1.0"'
+add N-16 $swift 'import AdSupport'
+add N-23 $kotlin "$use.fakes.FakeClock"
+
+# good <file> <line>: correct code that must pass.
+good() {
+  fresh
+  mkdir -p "$(dirname "$copy/$1")"
+  printf '%s\n' "$2" >> "$copy/$1"
+  tools/rules.sh "$copy" > /dev/null || { echo "Correct code must pass: $2"; exit 1; }
+}
+good $kotlin "$(printf 'val a = when (count) {\n    0 -> 1\n    else -> 0\n}')"
+good $kotlin "$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
+good $main/money/New.kt '// 0.2 BTC at 72,840.00 rounds up'
+good $main/orders/New.kt "$use.price.LivePrice"
+good $kotlin 'val address = "wss://stream.example.com"'
+
 add N-23 $config/Profile.xcconfig 'SWIFT_OPTIMIZATION_LEVEL = -Onone'
 add N-23 $config/Profile.xcconfig ' SWIFT_OPTIMIZATION_LEVEL = -Onone'
 add N-23 $config/Profile.xcconfig '#include "Debug.xcconfig"'
@@ -77,28 +126,37 @@ add K-17 $config/Extra.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
 change N-23 $scheme '/<ArchiveAction/s/Release/Profile/'
 change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
 
-# final <file> <sed command>: plants a change that Release must not get.
+# final <number> <file> <sed command>: plants a change that Release must not get.
+# Each one has its own copy, because Xcode is slow and they run at the same time.
 final() {
-  fresh
-  sed "$2" "$1" > "$copy/$1"
-  cmp -s "$1" "$copy/$1" && echo "The planted change did nothing: $2"
-  planted=$((planted + 1))
-  if tools/compare-builds.sh "$copy" | grep -q '^N-23: Release has the debug tools'; then
-    found=$((found + 1))
-  else
-    echo "Not found in the final settings: $2"
-  fi
+  local own="$copy/final$1"
+  mkdir "$own"
+  tar -cf - --exclude=build --exclude=Local.xcconfig iosApp | tar -xf - -C "$own"
+  sed "$3" "$2" > "$own/$2"
+  cmp -s "$2" "$own/$2" && echo "The planted change did nothing: $3"
+  tools/compare-builds.sh "$own" > "$own/output" || true
 }
 
-final $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/'
-final $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/'
-final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/'
-final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/'
-
-# A person's own bundle ID is not a break.
-fresh
-echo 'APP_BUNDLE_ID = com.example.mytrader' > "$copy/$config/Local.xcconfig"
-tools/compare-builds.sh "$copy" > /dev/null || { echo "An own bundle ID must pass"; exit 1; }
+# Only Xcode knows the final settings, so Linux skips these.
+if [ "$(uname)" = Darwin ]; then
+  rm -rf "${copy:?}"/*
+  final 1 $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/' &
+  final 2 $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/' &
+  final 3 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/' &
+  final 4 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/' &
+  # A person's own bundle ID is not a break.
+  final 5 $config/Base.xcconfig 's/^APP_BUNDLE_ID = .*/APP_BUNDLE_ID = com.example.mytrader/' &
+  wait
+  for number in 1 2 3 4; do
+    planted=$((planted + 1))
+    if grep -q '^N-23: Release has the debug tools' "$copy/final$number/output"; then
+      found=$((found + 1))
+    else
+      echo "Not found in the final settings: number $number"
+    fi
+  done
+  if grep '^N-23' "$copy/final5/output"; then echo "An own bundle ID must pass"; exit 1; fi
+fi
 
 echo "Planted breaks: $found of $planted found"
 [ $found = $planted ]

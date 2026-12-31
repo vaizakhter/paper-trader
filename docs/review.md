@@ -20,7 +20,7 @@ main                       openspec/changes/<feature>/     approved, not built y
 |---|---|
 | R-1 | A part changes at most 600 lines of app code. 200 to 400 is better. Tests, generated files and saved test data are not counted, but tests may cover only that part. CI refuses more than 600. |
 | R-2 | Each part works alone: it builds, its tests pass, and nothing in the app is broken after merging it. Split by behaviour, such as "age of a price" and then "reconnecting", never "code" and then "tests". The list of parts is in the feature's `tasks.md`. |
-| R-3 | For risky parts (V-2), the test writer's tests are the first commits on the part's branch, written against the names in the feature's `design.md`. CI fails if the builder changes those files. |
+| R-3 | For risky parts (V-2), the test writer's tests are the first commits on the part's branch, written against the names in the feature's `design.md`. Their titles start with "Tests: ". CI fails if the builder changes those files. |
 | R-4 | The builder's pull request says: which requirement IDs, what changed and why, how it works in simple words, what could go wrong, what was not tested, and the real test output. |
 | R-5 | The reviewer is a new session. It reads the change against the spec first and writes down what the code does. Only then does it read the explanation. If the two differ, that is a finding. |
 | R-6 | A finding names the file and line, the requirement or rule ID, and a real case that goes wrong. Findings that break the spec, lose data, or break K-1 to K-17 block the merge. Taste does not. |
