@@ -105,7 +105,8 @@ sealed interface DatabaseEvent {
     data object ResetConfirmed : DatabaseEvent
 }
 fun next(state: DatabaseState, event: DatabaseEvent): DatabaseState
-// F-25, in app: true if the last save was 5 s ago or more, or there was none
+// F-25, in app: true if the last save was 5 s ago or more, there was none, or it lies in the future
+// because the phone's clock was set back
 fun lastPriceIsDue(now: Instant, savedAt: Instant?): Boolean
 ```
 
