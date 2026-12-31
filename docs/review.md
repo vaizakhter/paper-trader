@@ -2,7 +2,7 @@
 
 For builders, reviewers and verifiers. Read `CLAUDE.md` first.
 
-Agents do everything between an approved spec and a finished feature. The owner approves the spec at the start and merges the feature at the end.
+Agents do everything between an approved spec and a finished feature. The owner decides what the app does. The lead agent, which starts the builders and reviewers and builds nothing itself, merges their work.
 
 ```
 main                       openspec/changes/<feature>/     approved, not built yet
@@ -11,7 +11,7 @@ main                       openspec/changes/<feature>/     approved, not built y
       ├─ part/<feature>/02-...   the same
       ├─ verifier checks the whole feature and writes proof/<feature>.md
       ├─ the spec moves to openspec/specs/ and openspec/changes/archive/
-      └─ pull request to main    only the owner merges
+      └─ pull request to main    merged by the lead agent after the proof
 ```
 
 **Small pull requests**
@@ -40,7 +40,7 @@ main                       openspec/changes/<feature>/     approved, not built y
 |---|---|---|
 | Small pull request | The reviewer, an AI agent | Compares each new or changed picture with the spec and `design/` |
 | Finished feature | The verifier, an AI agent | Takes every picture again and checks it without seeing the reviewer's answers |
-| Pull request to `main` | The owner | Sees every picture of the feature, and merges only if they are right |
+| Pull request to `main` | The lead agent | Sees every picture of the feature, and merges only if they are right. The owner can look at any time |
 
 | ID | Rule |
 |---|---|
@@ -82,6 +82,6 @@ The reviewer puts the output of its own run in the review. It never uses the bui
 7. Findings from every review round and how each was fixed.
 8. How to try it in five minutes, using Scenarios.
 
-All of it is in the feature branch under `proof/` and `screenshots/`, so the owner can approve without running anything. Item 8 is for trying it anyway. Merging means the owner approves the pictures, the proof and the code.
+All of it is in the feature branch under `proof/` and `screenshots/`, so the owner can check it without running anything. Item 8 is for trying it anyway.
 
 **When agents must stop.** They never guess, so a question that the spec does not answer still needs the owner. That feature stops and the question goes in `QUESTIONS.md` and in a GitHub issue. Other features that do not depend on it continue. A changed answer goes into the spec on `main` first.
