@@ -358,7 +358,7 @@ Why: A weak signal must not cause rapid retries.
 
 ### Requirement: L-19 Network returns
 
-MUST: Retry at once when the network returns.
+MUST: Retry at once when the network returns. If a try is still running then (`Connecting`), it began without a network: drop it and start a new one at once. The dropped try is not a failure. L-20 still comes first.
 
 Why: Faster recovery.
 
@@ -367,9 +367,14 @@ Why: Faster recovery.
 - **WHEN** the network returns 20 s before the next try
 - **THEN** the app tries at once
 
+#### Scenario: Network returns during a try
+
+- **WHEN** the network returns while a try gets no answer
+- **THEN** that try is dropped, a new one starts at once, and the failure count and the next wait stay the same
+
 ### Requirement: L-20 Binance asks us to wait
 
-MUST: On 429 or 418, wait as long as Binance says (60 s if it does not say). A returning network, or coming back from the background, does not shorten this. The wait is kept in memory only and never saved: after the app is fully closed, a new start asks Binance again, and a new 429 or 418 starts a new wait. The wait also covers REST.
+MUST: On 429 or 418, wait as long as Binance says (60 s if it does not say, or says less than 1 s). A returning network, or coming back from the background, does not shorten this. The wait is kept in memory only and never saved: after the app is fully closed, a new start asks Binance again, and a new 429 or 418 starts a new wait. The wait also covers REST.
 
 Why: Avoids a ban.
 
