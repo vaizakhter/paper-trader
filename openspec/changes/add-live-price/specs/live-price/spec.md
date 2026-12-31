@@ -144,6 +144,7 @@ Start: `Stopped`. Trading is allowed only in `Live`.
 - `Timeout` is 10 s: in `Connecting` or `Waiting` since entering the state, in `Live` since the last good price.
 - `Lost` covers a closed socket, an error, network loss, the 24-hour disconnect and Binance's `serverShutdown` message.
 - `RetryDue` fires when the wait ends or the network returns, but never before a 429 or 418 wait ends.
+- A network that returns in `Connecting` is not `RetryDue`: it enters `Connecting` again with a new connection (L-19).
 - `Stopped` goes to `Disconnected` on Foreground only while a 429 or 418 wait is still running.
 
 #### Scenario: Example
