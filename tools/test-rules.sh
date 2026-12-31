@@ -137,7 +137,7 @@ change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized
 # Each one has its own copy, because Xcode is slow and they run at the same time.
 final() {
   local own="$copy/final$1"
-  mkdir "$own"
+  mkdir -p "$own"
   tar -cf - --exclude=build --exclude=Local.xcconfig iosApp | tar -xf - -C "$own"
   sed "$3" "$2" > "$own/$2"
   cmp -s "$2" "$own/$2" && echo "The planted change did nothing: $3"
@@ -153,9 +153,18 @@ if [ "$(uname)" = Darwin ]; then
   final 4 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/' &
   # A difference that only the final settings show.
   final 5 $config/Base.xcconfig 's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
-  # A person's own bundle ID is not a break, and neither is a folder with the name of a build.
-  final ' My Profile' $config/Base.xcconfig \
+  # These are not breaks: a person's own bundle ID, and any name for the folders of the project and
+  # of Xcode. This xcodebuild gives the real answer, with the folder name that GitHub's Xcode has.
+  mkdir "$copy/bin"
+  printf '#!/bin/bash\n"%s" "$@" | sed "s#%s#/Applications/Xcode_Release_Candidate.app#g"\n' \
+    "$(xcrun -f xcodebuild)" "$(sed 's#/Contents/Developer$##' <<< "$(xcode-select -p)")" \
+    > "$copy/bin/xcodebuild"
+  chmod +x "$copy/bin/xcodebuild"
+  PATH="$copy/bin:$PATH" final '/C# Profile [1]/fakes' $config/Base.xcconfig \
     's/^APP_BUNDLE_ID = .*/APP_BUNDLE_ID = com.example.mytrader/' &
+  # A folder with an odd name must not hide a difference.
+  final '/C# [2]' $config/Base.xcconfig \
+    's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
   wait
   for number in 1 2 3 4; do
     planted=$((planted + 1))
@@ -165,14 +174,16 @@ if [ "$(uname)" = Darwin ]; then
       echo "Not found in the final settings: number $number"
     fi
   done
-  planted=$((planted + 1))
-  if grep -q '^N-23: Release and Profile have different' "$copy/final5/output"; then
-    found=$((found + 1))
-  else
-    echo "Not found in the final settings: number 5"
-  fi
-  if ! grep -q 'iphonesimulator: .* compared' "$copy/final My Profile/output"; then
-    echo "An own bundle ID in any folder must pass"
+  for name in 5 '/C# [2]'; do
+    planted=$((planted + 1))
+    if grep -q '^N-23: Release and Profile have different' "$copy/final$name/output"; then
+      found=$((found + 1))
+    else
+      echo "Not found in the final settings: number $name"
+    fi
+  done
+  if ! grep -q 'iphonesimulator: .* compared' "$copy/final/C# Profile [1]/fakes/output"; then
+    echo "An own bundle ID and any folder must pass"
     exit 1
   fi
 fi
