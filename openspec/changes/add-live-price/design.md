@@ -106,7 +106,8 @@ sealed interface SocketEvent {
     data object Closed : SocketEvent          // also any error
 }
 interface Network { val online: StateFlow<Boolean> }
-// The real one. It always ends with Refused or Closed, whatever goes wrong.
+// The real one. It always ends with Refused or Closed, whatever goes wrong. Closing takes at most 2 s:
+// then it is cut off, because a close that never ends would block every later try.
 class BinanceSocket(client: HttpClient) : Socket
 ```
 
