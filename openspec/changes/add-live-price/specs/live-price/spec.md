@@ -43,6 +43,7 @@ Candle buffer size (L-14): 64 updates.
 - A readable message from another symbol, or from a kind of stream other than `aggTrade` and `kline`, is a bad price (L-6). A late candle of an interval the user has just left is not: it is ignored (C-5), and the price stays `Live`.
 - A live candle is broken if a field is missing or cannot be read, if a price in it is bad by the limits of L-6, or if its high is below its low (as in C-14). It reloads the chart and does not block trading.
 - Extra fields are ignored, so Binance can add some.
+- If a field appears twice, the last one counts, as the JSON library reads it. Binance does not send this, so the app has no check of its own for it.
 
 Other messages on this connection:
 

@@ -50,6 +50,7 @@ fun usdText(value: Cents, region: Region): String        // "$1,234,567.89" and 
 fun btcText(value: Satoshis, region: Region): String     // "0.00978951 BTC"
 fun priceText(value: Price, region: Region): String      // like usdText
 fun timeText(at: Instant, region: Region): String        // "14:32" or "2:32 PM"
+fun timeWithSecondsText(at: Instant, region: Region): String   // "14:32:08" or "2:32:08 PM", for the receipt
 fun dateText(at: Instant, region: Region): String        // "31 Dec 2026"
 enum class AmountUnit { Usd, Btc }
 // The amount, or null if the text is refused. Neither ever guesses.

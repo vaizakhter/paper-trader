@@ -54,6 +54,20 @@ The app MUST match everything below.
 
 The times show each region's usual setting. The phone's own setting wins.
 
+The 24-hour clock has two digits for the hour: "09:05". The day of a date has no 0 in front: "1 Jan 2027". Months have three letters, so September is "Sep".
+
+**Reading an amount.** Text that can only mean one amount is read, and anything else is refused.
+
+| Text | Read as |
+|---|---|
+| "0." and "5." while typing, ".5", "007" | 0, 5, 0.5 and 7 |
+| Digits of another alphabet, such as Arabic ones | The same digits from 0 to 9 |
+| Pasted "$500", with or without spaces around the whole text | $500.00 if the amount is in USD. Refused if it is in BTC |
+| Pasted "0.5 BTC" | 0.50000000 BTC if the amount is in BTC. Refused if it is in USD |
+| Pasted "$ 500", "500$" or "500 $" | Refused |
+| Typed "$" or thousands separator | Refused. The ticket never lets them in, because it ignores such characters (F-50) |
+| Nothing, or only a decimal separator | Refused |
+
 #### Scenario: Example
 
 - **WHEN** each amount is shown and then read back in each region
