@@ -39,7 +39,7 @@ The agent that builds something never decides that it is correct. A separate age
 | V-14 | After a Fail, the builder fixes it and a new verifier session checks that feature again in full. After two failed rounds on the same ID, stop and ask the owner, because the spec may be unclear. |
 | V-15 | Proof belongs to one commit. If later code changes a part, features using that part are verified again. Before release, everything is verified on the final commit. |
 | V-16 | If the verifier and builder read a rule differently, neither wins. It goes to `QUESTIONS.md`, and the owner decides. |
-| V-17 | Test the verifier too. Before its first use, and once before release, give it a copy with five hidden bugs: one each in money, orders, live price, saved data and a screen. It is not told that they exist. If it misses any, improve its steps and repeat with new bugs before trusting its verdicts. |
+| V-17 | Test the verifier too, twice, each time with a copy that has five hidden bugs. Before its first use, hide them in the parts that exist by then, such as the saved row, the three builds and the rule checks. Before release, hide one each in money, orders, live price, saved data and a screen. It is not told that they exist. If it misses any, improve its steps and repeat with new bugs before trusting its verdicts. |
 
 A separate agent can share the same blind spots, so its Pass does not replace the outside check (T-20), Binance's official data (CT-2) or the owner.
 

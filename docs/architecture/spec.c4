@@ -1,0 +1,27 @@
+specification {
+  color ours #0B7A58
+  color store #8A5A00
+  color stop #B72E25
+
+  element person { notation 'Person' style { shape person color slate } }
+  element system { notation 'Software system' style { color ours } }
+  element external { notation 'External system' style { color gray } }
+  element container { notation 'Container' style { color ours } }
+  element screen { notation 'Screen' style { shape mobile color sky } }
+  element component { notation 'Component' style { shape component color ours } }
+  element code { notation 'Code' style { color indigo } }
+  element database { notation 'Database' style { shape cylinder color store } }
+  element table { notation 'Saved data' style { shape storage color store } }
+  element state { notation 'State' style { color slate } }
+  element machine { notation 'State machine' style { color gray } }
+
+  relationship network { color amber line solid }
+  relationship event { line solid }
+
+  deploymentNode device { style { color gray } }
+  deploymentNode build { style { color ours } }
+  deploymentNode cloud { style { color gray } }
+
+  tag conditional { color #8A5A00 }
+  tag debugOnly { color #5B626C }
+}

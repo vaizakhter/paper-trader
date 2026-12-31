@@ -1,0 +1,203 @@
+views 'C4' {
+  view index {
+    title 'Level 1: system context'
+    description 'Everything runs on the phone. The only outside service is Binance public market data.'
+    order 1
+    include trader, app, ios, binance, backup
+    include trader -> app with { title 'Watches the price, buys, sells, reads past orders' }
+    include app -> binance with { title 'Candles by HTTPS, prices by WSS' }
+    autoLayout LeftRight
+  }
+  view containers of app {
+    title 'Level 2: containers'
+    order 2
+    include *, trader, ios, binance, backup
+    include trader -> app.ui with { title 'Taps' }
+    include app.shared -> binance with { title 'One WebSocket, and GET klines' }
+    include app.shared -> app.db with { title 'One writer, off the main thread' }
+    include app.fakes -> app.shared with { title 'Replaces network, clock, prices, saves' }
+    autoLayout TopBottom
+  }
+  view components of app.shared {
+    title 'Level 3: parts of the shared logic'
+    order 3
+    include *, app.ui, app.db, binance.rest, binance.stream
+    include app.shared.storage -> app.db with { title 'SQL, one transaction for each order' }
+    exclude app.fakes, ios
+    autoLayout TopBottom
+  }
+  view screens of app.ui {
+    title 'Level 3: screens'
+    order 4
+    include *, trader, app.drawings
+    autoLayout TopBottom
+  }
+  view tradingCode {
+    title 'Level 4: trading core'
+    order 5
+    include app.shared.orders, app.shared.orders.*, app.shared.price, app.shared.price.*, app.shared.money, app.shared.money.*, app.shared.storage, app.shared.storage.*
+    autoLayout TopBottom
+  }
+  view dataModel of app.db {
+    title 'Saved data'
+    description 'Orders, balances and last price are written in one transaction. The specs name the fields, not the tables.'
+    order 6
+    include *, app.shared.storage
+    autoLayout LeftRight
+  }
+}
+
+views 'Flows' {
+  dynamic view flowStart {
+    title 'Opening the app'
+    variant sequence
+    include app.ui.home, app.shared.join, app.shared.storage.ledger, app.shared.price.livePrice, app.shared.chart, binance.stream, binance.rest
+    app.ui.home -> app.shared.join 'App opens on Home'
+    app.shared.join -> app.shared.storage.ledger 'open()'
+    app.shared.storage.ledger -> app.shared.storage.ledger 'Check settings, replay every filled order'
+    app.shared.join <- app.shared.storage.ledger 'Ready, with balances'
+    app.ui.home <- app.shared.join 'Balances, within 1.5 s'
+    app.shared.join -> app.shared.price.livePrice 'enterForeground()'
+    app.shared.price.livePrice -> binance.stream 'Open one WebSocket'
+    app.shared.join -> app.shared.chart 'Shown: saved candles first'
+    app.shared.chart -> binance.rest 'GET klines, 300'
+    app.shared.price.livePrice <- binance.stream 'First good trade'
+    app.shared.join <- app.shared.price.livePrice 'Live'
+    app.ui.home <- app.shared.join 'Live price, trading on'
+    app.shared.chart <- binance.rest '300 candles, then saved'
+  }
+  dynamic view flowPrice {
+    title 'A price arrives'
+    variant sequence
+    include binance.stream, app.shared.price.livePrice, app.shared.join, app.ui.home
+    binance.stream -> app.shared.price.livePrice 'Trade: price as text, trade ID'
+    alt {
+      when 'Old connection, or not newer' {
+        app.shared.price.livePrice -> app.shared.price.livePrice 'Ignore it'
+      }
+      when 'Bad value' {
+        app.shared.price.livePrice -> app.shared.join 'Waiting: trading blocked'
+      }
+      else 'Good' {
+        app.shared.price.livePrice -> app.shared.price.livePrice 'Keep only this one, restart the 10 s'
+        app.shared.price.livePrice -> app.shared.join 'Live(price), at most 4 a second'
+        app.shared.join -> app.ui.home 'Finished text'
+      }
+    }
+  }
+  dynamic view flowBuy {
+    title 'Buying $500 of BTC'
+    variant sequence
+    include app.ui.ticket, app.shared.orders.engine, app.shared.price.livePrice, app.shared.storage.ledger, app.shared.money.quote, app.db.ordersTable, app.db.balances, app.db.lastPrice
+    app.ui.ticket -> app.shared.orders.engine 'Review: order ID is made now'
+    app.ui.ticket -> app.shared.orders.engine 'Confirm, returns at once'
+    app.shared.orders.engine -> app.shared.price.livePrice 'takePrice()'
+    app.shared.orders.engine <- app.shared.price.livePrice '$51,075.05, or none if not Live'
+    app.shared.orders.engine -> app.shared.storage.ledger 'save(order, price)'
+    try {
+      app.shared.storage.ledger -> app.db.ordersTable 'Is this ID saved already?'
+      app.shared.storage.ledger -> app.db.balances 'Read both balances'
+      app.shared.storage.ledger -> app.shared.money.quote '$500.00 is 0.00978951 BTC'
+      app.shared.storage.ledger -> app.db.ordersTable 'Add the order'
+      app.shared.storage.ledger -> app.db.balances 'Update both'
+      app.shared.storage.ledger -> app.db.lastPrice 'Update, all in one transaction'
+    } catch 'A check or write fails' {
+      app.shared.storage.ledger -> app.db.ordersTable 'Roll back, then save as not filled'
+    }
+    app.shared.orders.engine <- app.shared.storage.ledger 'Filled(order), or NotFilled(reason)'
+    app.ui.ticket <- app.shared.orders.engine 'Receipt or failure, or a banner if closed'
+  }
+  dynamic view flowUnclear {
+    title 'The save result is unclear'
+    variant sequence
+    include app.ui.ticket, app.shared.orders.engine, app.shared.storage.ledger, app.db.ordersTable
+    app.shared.orders.engine -> app.shared.storage.ledger 'save(order, price)'
+    app.shared.storage.ledger <- app.db.ordersTable 'Error'
+    app.shared.storage.ledger -> app.db.ordersTable 'Read again: find this order ID'
+    alt {
+      when 'Found as filled' {
+        app.ui.ticket <- app.shared.orders.engine 'Receipt'
+      }
+      when 'Not found' {
+        app.ui.ticket <- app.shared.orders.engine 'Failed, balances unchanged'
+      }
+      else 'Cannot read' {
+        app.ui.ticket <- app.shared.orders.engine "Let's check this order"
+        app.ui.ticket -> app.shared.orders.engine 'Check now: look again, never resend'
+      }
+    }
+  }
+  dynamic view flowDrop {
+    title 'The connection drops'
+    variant sequence
+    include app.ui.bitcoin, app.shared.join, app.shared.price.livePrice, binance.stream, backup
+    app.shared.price.livePrice <- binance.stream 'Lost, or 10 s with no good price'
+    app.shared.price.livePrice -> app.shared.join 'Disconnected'
+    app.shared.join -> app.ui.bitcoin 'Reconnecting, trading blocked'
+    loop 'Random wait up to 1, 2, 4, 8, 16, 30 s' {
+      app.shared.price.livePrice -> binance.stream 'Connect again'
+    }
+    opt '3 failures in a row' {
+      app.shared.price.livePrice -> backup 'Switch host'
+      app.shared.price.livePrice <- backup 'First good trade'
+    }
+    app.shared.price.livePrice -> app.shared.join 'Live'
+    app.shared.join -> app.ui.bitcoin 'Trading on'
+  }
+  dynamic view flowGap {
+    title 'A live candle is missing'
+    variant sequence
+    include binance.stream, app.shared.price.livePrice, app.shared.chart, binance.rest
+    binance.stream -> app.shared.price.livePrice 'Candle update'
+    app.shared.price.livePrice -> app.shared.chart 'Passed on, not read'
+    alt {
+      when 'Same candle, or next after a finished one' {
+        app.shared.chart -> app.shared.chart 'Replace or add'
+      }
+      else 'A gap' {
+        app.shared.chart -> binance.rest 'GET klines, at most once in 5 s'
+        app.shared.chart <- binance.rest '300 candles'
+        app.shared.chart -> app.shared.chart 'Apply held updates in order'
+      }
+    }
+  }
+}
+
+deployment {
+  device phone 'iPhone or iPad, iOS 17 or newer' {
+    build release 'Release' {
+      summary 'What users get. No debug page, no fakes'
+      ui = instanceOf app.ui
+      shared = instanceOf app.shared
+      db = instanceOf app.db
+    }
+    build profile 'Profile' {
+      summary 'Release settings, plus the debug page. For measuring'
+      ui = instanceOf app.ui
+      shared = instanceOf app.shared
+      fakes = instanceOf app.fakes
+      db = instanceOf app.db
+    }
+    build debugBuild 'Debug' {
+      summary 'Daily work and screen tests'
+      ui = instanceOf app.ui
+      shared = instanceOf app.shared
+      fakes = instanceOf app.fakes
+      db = instanceOf app.db
+    }
+  }
+  cloud internet 'Binance' {
+    main = instanceOf binance
+    second = instanceOf backup
+  }
+}
+
+views 'Deployment' {
+  deployment view builds {
+    title 'Three builds on one phone'
+    description 'Each build has its own bundle ID, so data is never shared.'
+    include phone, phone.**
+    exclude * -> *
+    autoLayout TopBottom
+  }
+}
