@@ -17,7 +17,7 @@ MUST: The debug page and everything behind it exist only in Debug and Profile bu
 
 ### Requirement: F-88 Debug row on Home
 
-MUST: In Debug and Profile builds, a "Debug" row sits under "Order history" on Home. It opens a plain system list with two sections, Screens and Scenarios. Use standard SwiftUI list parts and no custom design.
+MUST: In Debug and Profile builds, a "Debug" row sits under "Order history" on Home. It opens a plain system list with two sections, Screens and Scenarios. It opens as a sheet that can be swiped down. Use standard SwiftUI list parts and no custom design. The list keeps the system's own blue and grey, so the contrast rule of F-77 does not count for them.
 
 #### Scenario: Debug row on Home
 
@@ -26,7 +26,7 @@ MUST: In Debug and Profile builds, a "Debug" row sits under "Order history" on H
 
 ### Requirement: F-89 Screens shows any state with example data
 
-MUST: **Screens** lists every state in "States listed in Screens" by name. Tapping one opens the real app screen with fixed example data. It runs no logic, network or database, and its own buttons do nothing. A small "Close debug" button at the bottom left returns to the list. A light/dark switch at the top of the list applies to every screen opened. Text size, contrast and Reduce Motion are changed in the iPhone's own settings, not here.
+MUST: **Screens** lists every state in "States listed in Screens" by name. Tapping one opens the real app screen with fixed example data. It runs no logic, network or database, and its own buttons do nothing. A small "Close debug" button at the bottom left returns to the list. A light/dark switch at the top of the list, called "Dark", applies to every screen opened. Text size, contrast and Reduce Motion are changed in the iPhone's own settings, not here.
 
 #### Scenario: Screens shows any state with example data
 
@@ -53,7 +53,7 @@ MUST: **Scenarios** runs the real app and swaps only its edges: network, clock, 
 
 ### Requirement: F-92 Scenarios never touch real data
 
-MUST: Scenarios use their own database file, `debug.sqlite`, and never open the real one. Turning scenarios on or off, or choosing start data, restarts the app's logic and returns to Home.
+MUST: Scenarios use their own database file, `debug.sqlite`, and never open the real one. The switch is called "Use scenarios". Turning it on or off, changing "Database" while it is on, or choosing start data, restarts the app's logic and returns to Home.
 
 #### Scenario: Scenarios never touch real data
 
