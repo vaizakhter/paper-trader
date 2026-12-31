@@ -1,9 +1,7 @@
 import XCTest
 
-/// The debug page by hand, the way a tester uses it.
 @MainActor
 final class DebugPageTests: XCTestCase {
-  // F-88
   func testF88DebugRowIsLastOnHomeAndOpensTheList() {
     let app = openedApp()
 
@@ -15,8 +13,6 @@ final class DebugPageTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Scenarios"].exists)
   }
 
-  // F-89, F-90 and "States listed in Screens": every state is in the list under its name, opens,
-  // and "Close debug" goes back to the list.
   func testF89EveryStateOpensAndClosesAgain() {
     let app = openedApp()
     openPage(in: app)
@@ -35,7 +31,6 @@ final class DebugPageTests: XCTestCase {
     }
   }
 
-  // F-89: the switch decides, and not the phone, so both values are tried.
   func testF89LightAndDarkApplyToTheOpenedScreen() throws {
     let app = openedApp()
     openPage(in: app)
@@ -50,7 +45,6 @@ final class DebugPageTests: XCTestCase {
     }
   }
 
-  // F-89: an example runs no logic and no database, so the real app counts no opening for it.
   func testF89AnExampleDoesNotOpenTheDatabase() throws {
     let before = try openings(in: openedApp())
     _ = openedApp(showing: .sampleOpened)
@@ -59,8 +53,6 @@ final class DebugPageTests: XCTestCase {
     XCTAssertEqual(after, before + 1)
   }
 
-  // F-91: the fake is only the database. The app itself finds out that it does not open.
-  // "Choices listed in Scenarios": the first choice is the default.
   func testF91DatabaseThatDoesNotOpen() {
     let app = openedApp()
     openPage(in: app)
@@ -75,7 +67,7 @@ final class DebugPageTests: XCTestCase {
     waitForSample("Opened: ", in: app)
   }
 
-  // F-92: both files count their own openings. With one file, the numbers would go on together.
+  // Each file counts its own openings. With one file, the numbers would go on together.
   func testF92ScenariosHaveTheirOwnDatabase() throws {
     let app = openedApp()
     let real = try openings(in: app)
@@ -86,7 +78,6 @@ final class DebugPageTests: XCTestCase {
     XCTAssertEqual(try openingsAfterSwitch(in: app), real + 2)
   }
 
-  // F-93
   func testF93LabelShowsWhileScenariosAreOnAndARestartTurnsThemOff() {
     let app = openedApp()
     XCTAssertFalse(showsDebugLabel(app))
@@ -137,7 +128,7 @@ final class DebugPageTests: XCTestCase {
     }
   }
 
-  /// The texts on the screen in front. Those of the screens behind it cannot be touched.
+  /// The texts behind a sheet are still in the tree, but nobody can touch them.
   private func inFront(_ identifier: String, in app: XCUIApplication) -> [XCUIElement] {
     app.staticTexts.matching(identifier: identifier).allElementsBoundByIndex.filter(\.isHittable)
   }
@@ -147,7 +138,7 @@ final class DebugPageTests: XCTestCase {
     wait(for: [expectation(for: right, evaluatedWith: app.staticTexts["sample"])], timeout: 20)
   }
 
-  /// What the sample screen says in each state. There is no spec for these words.
+  /// The words of the sample screen. No spec has them.
   private func exampleText(of screen: DebugScreen) -> String {
     switch screen {
     case .sampleOpening: "Opening"

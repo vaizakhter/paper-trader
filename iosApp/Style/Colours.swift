@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Every colour of the app, from "App colours and text sizes". Each follows light and dark by itself.
 extension Color {
   static let chartBackground = Color(dark: 0x0B0C0E, light: 0xF2F3F5)
   static let sheet = Color(dark: 0x141619, light: 0xFFFFFF)

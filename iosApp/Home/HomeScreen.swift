@@ -1,7 +1,6 @@
 import Shared
 import SwiftUI
 
-/// Shows the saved row that proves the versions (K-15), until `add-home` builds the real screen.
 struct HomeScreen: View {
   let state: SampleState
 

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Builds the app for the simulator in the given builds, then looks inside Release for debug tools.
 # Usage: tools/build-apps.sh Profile Release [Debug]
 set -e -o pipefail
 cd "$(dirname "$0")/.."

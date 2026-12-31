@@ -2,7 +2,6 @@
   import Shared
   import SwiftUI
 
-  /// The list with every screen state and every fake (F-88). Standard list parts only.
   struct DebugPage: View {
     @Binding var scenarios: ScenarioChoices
     @Environment(\.colorScheme) private var phoneScheme

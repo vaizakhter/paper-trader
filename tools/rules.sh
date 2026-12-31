@@ -1,11 +1,8 @@
 #!/bin/bash
-# The searches of T-15 that no compiler or linter does.
 # Usage: tools/rules.sh [folder to check]
 cd "${1:-"$(dirname "$0")/.."}" || exit 1
 failed=0
 
-# forbid <requirement> <what is wrong> <pattern> <file endings> <folders...>
-# A folder that does not exist yet is skipped.
 forbid() {
   local id=$1 message=$2 pattern=$3 ending folder hits
   local endings=() folders=()
@@ -36,27 +33,26 @@ forbid N-22 "one iPad window that can be resized" \
 forbid N-20 "no check for the iOS version" \
   '[#@](un)?available|operatingSystemVersion|isOperatingSystemAtLeast|systemVersion' swift iosApp
 
-# Kotlin that ships: not the tests.
-code=(shared/src/*Main fakes/src/*Main)
+shipped_kotlin=(shared/src/*Main fakes/src/*Main)
 
 forbid F-34 "the database is never in a cache or temporary folder" \
   'NSCachesDirectory|NSTemporaryDirectory|[cC]achesDirectory|temporaryDirectory' \
-  'kt swift' "${code[@]}" iosApp
+  'kt swift' "${shipped_kotlin[@]}" iosApp
 forbid F-37 "the database is never on the main thread" \
-  'Dispatchers\.Main|\bMainScope\b|\brunBlocking\b' kt "${code[@]}"
+  'Dispatchers\.Main|\bMainScope\b|\brunBlocking\b' kt "${shipped_kotlin[@]}"
 forbid K-7 "every task has an owner" '\bGlobalScope\b' kt shared fakes
-forbid K-6 "never ignore an error" '\brunCatching\b' kt "${code[@]}"
+forbid K-6 "never ignore an error" '\brunCatching\b' kt "${shipped_kotlin[@]}"
 forbid K-6 "never ignore an error" '\btry\?' swift iosApp
 forbid K-14 "no forced values" '!!' kt shared fakes
 forbid N-16 "only HTTPS and WSS" \
   '\b(http|ws)://|NSAllowsArbitraryLoads|NSExceptionAllowsInsecure' \
-  'kt swift xcconfig pbxproj' "${code[@]}" iosApp
+  'kt swift xcconfig pbxproj' "${shipped_kotlin[@]}" iosApp
 # Every plist names Apple's http:// address in its first lines, before any value.
 forbid N-16 "only HTTPS and WSS" \
   '(^|>)[^<"]*\b(http|ws)://|NSAllowsArbitraryLoads|NSExceptionAllowsInsecure' plist iosApp
 forbid N-16 "no keys" \
   'PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|([kK]ey|KEY|[sS]ecret|SECRET|[pP]assword|PASSWORD|[tT]oken|TOKEN) *(: *String *)?= *"[^"]' \
-  'kt kts swift plist xcconfig pbxproj properties toml yml' "${code[@]}" iosApp gradle .github \
+  'kt kts swift plist xcconfig pbxproj properties toml yml' "${shipped_kotlin[@]}" iosApp gradle .github \
   gradle.properties build.gradle.kts shared/build.gradle.kts fakes/build.gradle.kts
 forbid N-16 "no keys" \
   '([kK]ey|KEY|[sS]ecret|SECRET|[pP]assword|PASSWORD|[tT]oken|TOKEN)(\[[^]]*\])*( *= *[^ ]|</key>)' \
@@ -65,22 +61,19 @@ forbid N-16 "no tracking" \
   '[fF]irebase|[cC]rashlytics|[sS]entry|[aA]mplitude|[mM]ixpanel|[aA]ppsflyer|AdSupport|AppTrackingTransparency|identifierForVendor' \
   'kt kts swift plist toml pbxproj' shared fakes iosApp gradle
 
-# K-1: what each part may not know, from the table in docs/code.md.
-part() {
+may_not_use() {
   local name=$1 others=$2
   forbid K-1 "$name may not use this part" "\bio\.github\.vaizakhter\.papertrader\.($others)\." \
     kt shared/src/*Main/kotlin/io/github/vaizakhter/papertrader/"$name"
 }
-part money 'price|chart|orders|storage|app'
-part price 'orders|storage|app'
-part chart 'orders|storage|app'
-part orders 'chart|app'
-part storage 'price|app'
+may_not_use money 'price|chart|orders|storage|app'
+may_not_use price 'orders|storage|app'
+may_not_use chart 'orders|storage|app'
+may_not_use orders 'chart|app'
+may_not_use storage 'price|app'
 forbid N-23 "shared never uses the fakes" 'papertrader\.fakes|projects\.fakes' 'kt kts' shared
 
-# F-87: every file of the debug page is empty in a build without DEBUG_TOOLS.
 while IFS= read -r file; do
-  # The first and the last line, and no #else that would let code out.
   if [ "$(grep -E '^#' "$file")" != $'#if DEBUG_TOOLS\n#endif' ] ||
     [ "$(sed -n '1p;$p' "$file")" != $'#if DEBUG_TOOLS\n#endif' ]; then
     echo "F-87: all of the file must be inside #if DEBUG_TOOLS"
@@ -89,12 +82,7 @@ while IFS= read -r file; do
   fi
 done < <(find iosApp/Debug -name '*.swift' 2> /dev/null)
 
-# These need the code without its comments, or can span several lines, so grep cannot find them.
-# F-13: floating-point types and numbers, everywhere in `shared` but in the chart, and in SQL.
-# K-5: `else` in a `when` that has a branch for one of our states: a sealed type, a type that
-# belongs to it, or a value of an enum. A type is known by its last names, not by its imports.
-# F-90: every state in `app/` that Swift can see needs an example in the debug page.
-# K-6: a `catch` with nothing in it, or only a comment. F-30: SQL that changes saved orders.
+# grep cannot leave out comments or search over several lines, so perl does these.
 if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
   \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -e '
   sub found {
@@ -103,9 +91,8 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
     print "$id: $what\n$file:$line\n";
     $bad = 1;
   }
-  # Empties the comments, and the strings too if asked. Lines keep their numbers. What a string
-  # calculates in ${ } is code, so it stays.
-  sub without {
+  # What a string calculates in ${ } is code, so it stays.
+  sub without_comments {
     my ($text, $file, $strings) = @_;
     my $string = $file =~ /\.sq$/ ? qr/\x27[^\x27]*\x27/ :
       qr/""".*?"""|"(?:\\.|[^"\\\n])*"|\x27(?:\\.[0-9a-fA-F]*|[^\x27\\\n])\x27/s;
@@ -124,8 +111,8 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
   for my $file (@ARGV) {
     open(my $in, "<", $file) or die "$file: $!";
     my $text = <$in>;
-    $sql{$file} = without($text, $file, 0);
-    $code{$file} = without($text, $file, 1);
+    $sql{$file} = without_comments($text, $file, 0);
+    $code{$file} = without_comments($text, $file, 1);
   }
 
   my $round = qr/(\((?:[^()]|(?-1))*\))/;
@@ -160,7 +147,6 @@ if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
       }
     }
   }
-  # State.Live is ours if State is. Live alone is ours if Live is.
   sub is_ours {
     my @names = split(/\./, $_[0]);
     return $ours{@names > 1 ? $names[-2] : $names[0]};
@@ -213,25 +199,21 @@ config=iosApp/Config
 project=iosApp/PaperTrader.xcodeproj/project.pbxproj
 scheme=iosApp/PaperTrader.xcodeproj/xcshareddata/xcschemes/PaperTrader.xcscheme
 
-# K-17: Local.xcconfig is the only place for a team, and git ignores it.
 if grep -rn 'DEVELOPMENT_TEAM' --include='*.xcconfig' --include=project.pbxproj \
   --exclude=Local.xcconfig iosApp; then
   echo "K-17: an Apple team belongs in Local.xcconfig"
   failed=1
 fi
 
-# differs <file> <what is wrong>
 differs() {
   echo "N-23: $1: $2"
   failed=1
 }
 
-# The lines of a settings file that are not empty and not a comment.
 settings() {
   grep -vE '^[[:space:]]*(//.*)?$' "$1"
 }
 
-# N-23: Profile is Release plus exactly these lines.
 [ "$(settings $config/Profile.xcconfig)" = '#include "Release.xcconfig"
 APP_ID = $(APP_BUNDLE_ID).profile
 APP_NAME = Paper Trader P
@@ -239,14 +221,11 @@ KOTLIN_MODULE = fakes
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS' ] ||
   differs $config/Profile.xcconfig "must be Release plus the names, the fakes and DEBUG_TOOLS"
 
-# N-23, F-87: Release has no fakes and no debug tools.
 [ "$(settings $config/Release.xcconfig | grep -E '#include|KOTLIN_MODULE|DEBUG_TOOLS')" = \
   '#include "Base.xcconfig"
 KOTLIN_MODULE = shared' ] ||
   differs $config/Release.xcconfig "must include only Base and link only shared"
 
-# N-23: in the project file each build uses its own settings file, and all three have the same
-# settings there. The settings that make the builds different are only in the settings files.
 awk '
   /isa = XCBuildConfiguration;/ { inside = 1; block = ""; file = "" }
   inside && /baseConfigurationReferenceRelativePath = / { file = $3; sub(/\.xcconfig;$/, "", file) }
@@ -258,15 +237,12 @@ awk '
   END { for (b in count) if (count[b] % 3 != 0) bad = 1; exit bad }
 ' $project || differs $project "the builds must differ only through their settings files"
 
-# N-23: the App Store gets Release, and speed is measured on Profile.
 for use in ArchiveAction:Release ProfileAction:Profile; do
   tr '\n' ' ' < "$scheme" |
     grep -qE "<${use%:*} [^>]*buildConfiguration *= *\"${use#*:}\"" ||
     differs "$scheme" "${use%:*} must use ${use#*:}"
 done
 
-# N-23: both Kotlin modules are built the same way. Only their libraries, the database and the
-# export of `shared` differ.
 framework() {
   sed -E '/^(plugins|sqldelight) \{/,/^\}/d; /^    sourceSets \{/,/^    \}/d; /export\(/d; s#^ *//.*##; /^ *$/d' "$1"
 }

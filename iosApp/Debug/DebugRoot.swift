@@ -2,14 +2,11 @@
   import Shared
   import SwiftUI
 
-  /// The choices of "Choices listed in Scenarios". They are never saved, so opening the app again
-  /// turns scenarios off (F-93).
   struct ScenarioChoices: Equatable {
     var areOn = false
     var database = DatabaseChoice.opens
   }
 
-  /// The running app with the debug page. A test that names a screen gets only that screen (F-90).
   struct DebugRoot: View {
     @State private var paperTrader: PaperTrader
     @State private var scenarios = ScenarioChoices()
@@ -34,7 +31,6 @@
       }
     }
 
-    /// Starts new logic and goes back to Home. Scenarios have their own database (F-92).
     private func restart() {
       paperTrader.close()
       paperTrader =
@@ -46,7 +42,6 @@
   }
 
   extension View {
-    /// Stays at the top of every screen while scenarios are on (F-93).
     func debugLabel(isShown: Bool) -> some View {
       safeAreaInset(edge: .top, spacing: 0) {
         if isShown {

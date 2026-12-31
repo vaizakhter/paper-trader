@@ -1,9 +1,7 @@
 import XCTest
 
-/// What more than one test class does with the app.
 @MainActor
 extension XCTestCase {
-  /// Opens the real app, or one state of the debug page's list.
   func openedApp(
     showing screen: DebugScreen? = nil, textSize: String = "UICTContentSizeCategoryL"
   ) -> XCUIApplication {
@@ -17,7 +15,6 @@ extension XCTestCase {
     return app
   }
 
-  /// How often the database that is open now was opened.
   func openings(in app: XCUIApplication) throws -> Int {
     let text = app.staticTexts["sample"]
     let opened = NSPredicate(format: "label BEGINSWITH 'Opened: '")
@@ -25,7 +22,7 @@ extension XCTestCase {
     return try XCTUnwrap(Int(text.label.dropFirst("Opened: ".count)))
   }
 
-  /// Waits until the window has turned and two pictures in a row are the same.
+  /// Right after turning an iPad, the audit once found low contrast that was not there.
   func waitUntilSettled(_ app: XCUIApplication, landscape: Bool) {
     let end = Date(timeIntervalSinceNow: 20)
     var last = XCUIScreen.main.screenshot().pngRepresentation
@@ -37,9 +34,7 @@ extension XCTestCase {
     XCTFail("The screen did not come to rest")
   }
 
-  /// The colours at the corners of the screen and in the middle of its two sides. A background that
-  /// stops at the safe area leaves another colour there. It is a picture of the whole screen, because
-  /// the picture of only the app is wrong in landscape on iOS 27.2.
+  /// On iOS 27.2, app.screenshot() is cropped wrongly in landscape.
   func edgeColours() throws -> Set<String> {
     let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
     let (right, bottom) = (image.width - 5, image.height - 5)

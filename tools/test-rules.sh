@@ -1,6 +1,4 @@
 #!/bin/bash
-# Plants one break at a time in a copy. rules.sh must find each one and name its file.
-# compare-builds.sh must find the ones that only show in the final settings.
 cd "$(dirname "$0")/.." || exit 1
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
@@ -13,37 +11,38 @@ fresh() {
     shared fakes iosApp gradle build.gradle.kts gradle.properties | tar -xf - -C "$copy"
 }
 
-# restore <file>: takes a planted line out again, which is much faster than a new copy.
+# Much faster than a new copy.
 restore() {
-  if [ -e "$1" ]; then cp "$1" "$copy/$1"; else rm "$copy/$1"; fi
+  local file=$1
+  if [ -e "$file" ]; then cp "$file" "$copy/$file"; else rm "$copy/$file"; fi
 }
 
-# check <requirement> <file> <what was planted>
 check() {
+  local id=$1 file=$2 what=$3
   planted=$((planted + 1))
   local output
   if ! output=$(tools/rules.sh "$copy") &&
-    grep -q "^$1:" <<< "$output" && grep -qE "$2(:[0-9]+|:)" <<< "$output"; then
+    grep -q "^$id:" <<< "$output" && grep -qE "$file(:[0-9]+|:)" <<< "$output"; then
     found=$((found + 1))
   else
-    echo "Not found: $1 in $2: $3"
+    echo "Not found: $id in $file: $what"
   fi
 }
 
-# add <requirement> <file> <line>: plants a line at the end of a file.
 add() {
-  mkdir -p "$(dirname "$copy/$2")"
-  printf '%s\n' "$3" >> "$copy/$2"
-  check "$1" "$2" "$3"
-  restore "$2"
+  local id=$1 file=$2 line=$3
+  mkdir -p "$(dirname "$copy/$file")"
+  printf '%s\n' "$line" >> "$copy/$file"
+  check "$id" "$file" "$line"
+  restore "$file"
 }
 
-# change <requirement> <file> <sed command>: plants a change inside a file.
 change() {
-  sed "$3" "$2" > "$copy/$2"
-  cmp -s "$2" "$copy/$2" && echo "The planted change did nothing: $3"
-  check "$1" "$2" "$3"
-  restore "$2"
+  local id=$1 file=$2 command=$3
+  sed "$command" "$file" > "$copy/$file"
+  cmp -s "$file" "$copy/$file" && echo "The planted change did nothing: $command"
+  check "$id" "$file" "$command"
+  restore "$file"
 }
 
 fresh
@@ -106,7 +105,6 @@ add K-1 $main/price/New.kt 'val ledger = io.github.vaizakhter.papertrader.storag
 add K-1 $main/chart/New.kt "$use.storage.Ledger"
 add K-1 $main/orders/New.kt "$use.chart.Candle"
 add K-1 $main/storage/New.kt "$use.price.LivePrice"
-# Our states, as Kotlin declares them.
 ours='sealed interface PriceState {
     data class Live(
         val price: Price,
@@ -152,12 +150,12 @@ add F-87 iosApp/Debug/DebugPage.swift 'struct New {}'
 add F-90 $main/app/New.kt "$(printf 'sealed interface NewState {\n    data object Off : NewState\n}')"
 change F-90 $kotlin 's/data object Failed/data object Broken/'
 
-# good <file> <line>: correct code that must pass.
 good() {
-  mkdir -p "$(dirname "$copy/$1")"
-  printf '%s\n' "$2" >> "$copy/$1"
-  tools/rules.sh "$copy" > /dev/null || { echo "Correct code must pass: $2"; exit 1; }
-  restore "$1"
+  local file=$1 line=$2
+  mkdir -p "$(dirname "$copy/$file")"
+  printf '%s\n' "$line" >> "$copy/$file"
+  tools/rules.sh "$copy" > /dev/null || { echo "Correct code must pass: $line"; exit 1; }
+  restore "$file"
 }
 good $kotlin "$(printf 'val a = when (count) {\n    0 -> 1\n    else -> 0\n}')"
 good $main/orders/New.kt "$ours$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
@@ -204,16 +202,15 @@ change N-23 fakes/build.gradle.kts 's/^skie {/kotlin.compilerOptions.freeCompile
 &/'
 change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
 
-# scan <pass or fail> <text in Release> <text in Profile> <what is tried>: small apps for
-# scan-release.sh. A text of - means that this app does not exist.
 scan() {
+  local expected=$1 in_release=$2 in_profile=$3 what=$4
   local answer=pass
   planted=$((planted + 1))
   rm -rf "${copy:?}"/*
-  [ "$2" = - ] || { mkdir -p "$copy/Release/A.app"; printf '%b' "$2" > "$copy/Release/A.app/A"; }
-  [ "$3" = - ] || { mkdir -p "$copy/Profile/A.app"; printf '%b' "$3" > "$copy/Profile/A.app/A"; }
+  [ "$in_release" = - ] || { mkdir -p "$copy/Release/A.app"; printf '%b' "$in_release" > "$copy/Release/A.app/A"; }
+  [ "$in_profile" = - ] || { mkdir -p "$copy/Profile/A.app"; printf '%b' "$in_profile" > "$copy/Profile/A.app/A"; }
   tools/scan-release.sh "$copy/Release" "$copy/Profile" > /dev/null 2>&1 || answer=fail
-  if [ $answer = "$1" ]; then found=$((found + 1)); else echo "Wrong answer for: $4"; fi
+  if [ $answer = "$expected" ]; then found=$((found + 1)); else echo "Wrong answer for: $what"; fi
 }
 words=$(tools/scan-release.sh words)
 scan pass nothing "$words" "a clean Release app"
@@ -225,28 +222,26 @@ scan fail nothing "${words/DebugPage/}" "F-87: one name is not in Profile"
 scan fail - "$words" "F-87: no Release app"
 scan fail nothing - "F-87: no Profile app"
 
-# final <number> <file> <sed command>: plants a change that Release must not get.
-# Each one has its own copy, because Xcode is slow and they run at the same time.
+# Xcode is slow, so these run at the same time, and each one needs its own copy.
 final() {
-  local own="$copy/final$1"
+  local number=$1 file=$2 command=$3
+  local own="$copy/final$number"
   mkdir -p "$own"
   tar -cf - --exclude=build --exclude=Local.xcconfig iosApp | tar -xf - -C "$own"
-  sed "$3" "$2" > "$own/$2"
-  cmp -s "$2" "$own/$2" && echo "The planted change did nothing: $3"
+  sed "$command" "$file" > "$own/$file"
+  cmp -s "$file" "$own/$file" && echo "The planted change did nothing: $command"
   tools/compare-builds.sh "$own" > "$own/output" || true
 }
 
-# Only Xcode knows the final settings, so Linux skips these.
+# Linux has no Xcode.
 if [ "$(uname)" = Darwin ]; then
   rm -rf "${copy:?}"/*
   final 1 $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/' &
   final 2 $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/' &
   final 3 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/' &
   final 4 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/' &
-  # A difference that only the final settings show.
   final 5 $config/Base.xcconfig 's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
-  # These are not breaks: a person's own bundle ID, and any name for the folders of the project and
-  # of Xcode. This xcodebuild gives the real answer, with the folder name that GitHub's Xcode has.
+  # GitHub's Xcode is in a folder with "Release" in its name, which once looked like a difference.
   mkdir "$copy/bin"
   printf '#!/bin/bash\n"%s" "$@" | sed "s#%s#/Applications/Xcode_Release_Candidate.app#g"\n' \
     "$(xcrun -f xcodebuild)" "$(sed 's#/Contents/Developer$##' <<< "$(xcode-select -p)")" \

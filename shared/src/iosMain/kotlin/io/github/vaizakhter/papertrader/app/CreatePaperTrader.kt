@@ -17,7 +17,6 @@ private const val DATABASE_NAME = "sample.db"
 fun createPaperTrader(): PaperTrader =
     createPaperTrader { NativeSqliteDriver(PaperTraderDatabase.Schema, DATABASE_NAME) }
 
-/** The app with another database behind it. Scenarios use it to swap only that edge (F-91). */
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
 fun createPaperTrader(openDriver: () -> SqlDriver): PaperTrader =

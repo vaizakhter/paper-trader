@@ -1,4 +1,3 @@
-// The app that users get. It links `shared`, so no debug tool is in it (F-87, N-23).
 #include "Base.xcconfig"
 
 APP_ID = $(APP_BUNDLE_ID)
