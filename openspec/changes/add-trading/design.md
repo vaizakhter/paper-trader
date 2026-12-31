@@ -30,7 +30,8 @@ class OrderEngine(price: LivePrice, ledger: Ledger, ids: Ids) {
 
 2. **The engine belongs to the app, not to the sheet.** That is why closing the sheet cannot stop an order.
 3. **A confirmation step, although it adds a tap.** It shows the live price and what the balances will be. Without it, a wrong tap trades at once.
-4. **After an unclear save, look for the key.** Sending the order again was rejected, because it is the one way to trade twice.
+4. **The engine does not decide on a missing price.** It passes the result of `takePrice` to `Ledger.save`, even when it is null. The ledger checks the key first, so a finished order returns its saved result (F-66).
+5. **After an unclear save, look for the key.** Sending the order again was rejected, because it is the one way to trade twice.
 
 **Where the ideas come from:** Binance Spot has Buy and Sell tabs, an order type, amount, percentages, available balance and a "Buy BTC" button. Coinbase Advanced keeps price, candles and Buy/Sell on one screen. The colours and layout are our own.
 
