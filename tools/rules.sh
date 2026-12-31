@@ -154,13 +154,15 @@ awk '
 
 # N-23: the App Store gets Release, and speed is measured on Profile.
 for use in ArchiveAction:Release ProfileAction:Profile; do
-  grep -q "<${use%:*} buildConfiguration=\"${use#*:}\"" "$scheme" ||
+  tr '\n' ' ' < "$scheme" |
+    grep -qE "<${use%:*} [^>]*buildConfiguration *= *\"${use#*:}\"" ||
     differs "$scheme" "${use%:*} must use ${use#*:}"
 done
 
-# N-23: both Kotlin modules build their framework the same way. Only `fakes` exports `shared`.
+# N-23: both Kotlin modules are built the same way. Only their libraries, the database and the
+# export of `shared` differ.
 framework() {
-  sed -n '/^    jvmToolchain/,/^    }$/p' "$1" | grep -v 'export(projects.shared)'
+  sed -E '/^(plugins|sqldelight) \{/,/^\}/d; /^    sourceSets \{/,/^    \}/d; /export\(/d; s#^ *//.*##; /^ *$/d' "$1"
 }
 [ "$(framework shared/build.gradle.kts)" = "$(framework fakes/build.gradle.kts)" ] ||
   differs fakes/build.gradle.kts "the framework settings must match shared"

@@ -103,6 +103,11 @@ good() {
 }
 good $kotlin "$(printf 'val a = when (count) {\n    0 -> 1\n    else -> 0\n}')"
 good $kotlin "$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
+# Xcode writes the scheme like this when it saves.
+fresh
+perl -0pi -e 's/<(\w+Action) buildConfiguration="(\w+)"/<$1\n      buildConfiguration = "$2"/g' "$copy/$scheme"
+cmp -s "$scheme" "$copy/$scheme" && echo "The scheme did not change"
+tools/rules.sh "$copy" > /dev/null || { echo "A scheme saved by Xcode must pass"; exit 1; }
 good $main/money/New.kt '// 0.2 BTC at 72,840.00 rounds up'
 good $main/orders/New.kt "$use.price.LivePrice"
 good $kotlin 'val address = "wss://stream.example.com"'
@@ -124,6 +129,8 @@ add K-17 $config/Base.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
 
 add K-17 $config/Extra.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
 change N-23 $scheme '/<ArchiveAction/s/Release/Profile/'
+change N-23 fakes/build.gradle.kts 's/^skie {/kotlin.compilerOptions.freeCompilerArgs.add("-Xdebug")\
+&/'
 change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
 
 # final <number> <file> <sed command>: plants a change that Release must not get.
@@ -144,8 +151,11 @@ if [ "$(uname)" = Darwin ]; then
   final 2 $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/' &
   final 3 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/' &
   final 4 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/' &
-  # A person's own bundle ID is not a break.
-  final 5 $config/Base.xcconfig 's/^APP_BUNDLE_ID = .*/APP_BUNDLE_ID = com.example.mytrader/' &
+  # A difference that only the final settings show.
+  final 5 $config/Base.xcconfig 's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
+  # A person's own bundle ID is not a break, and neither is a folder with the name of a build.
+  final ' My Profile' $config/Base.xcconfig \
+    's/^APP_BUNDLE_ID = .*/APP_BUNDLE_ID = com.example.mytrader/' &
   wait
   for number in 1 2 3 4; do
     planted=$((planted + 1))
@@ -155,7 +165,16 @@ if [ "$(uname)" = Darwin ]; then
       echo "Not found in the final settings: number $number"
     fi
   done
-  if grep '^N-23' "$copy/final5/output"; then echo "An own bundle ID must pass"; exit 1; fi
+  planted=$((planted + 1))
+  if grep -q '^N-23: Release and Profile have different' "$copy/final5/output"; then
+    found=$((found + 1))
+  else
+    echo "Not found in the final settings: number 5"
+  fi
+  if ! grep -q 'iphonesimulator: .* compared' "$copy/final My Profile/output"; then
+    echo "An own bundle ID in any folder must pass"
+    exit 1
+  fi
 fi
 
 echo "Planted breaks: $found of $planted found"

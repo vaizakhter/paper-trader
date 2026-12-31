@@ -11,10 +11,14 @@ resolved() {
 }
 
 # Folders named after the build, and values made from the allowed settings, become equal.
+# Paths that are not ours go first, because Xcode or this folder may have "Release" in its name.
 comparable() {
-  local id
+  local id paths
+  paths=$(sed -nE 's/^ *(SYSTEM_DEVELOPER_DIR|DEVELOPER_DIR|SRCROOT|HOME) = //p' <<< "$2" |
+    sed 's#/Contents/Developer$##' | sort -ru | sed 's/.*/s#&#PATH#g;/')
   id=$(sed -n 's/^ *APP_BUNDLE_ID = //p' <<< "$2")
   grep -vE '^ *(APP_ID|APP_NAME|KOTLIN_MODULE|SWIFT_ACTIVE_COMPILATION_CONDITIONS) = ' <<< "$2" |
+    sed "$paths" |
     sed -E "s/$1/BUILD/g; s/$id\.profile/$id/g; s/Paper Trader P$/Paper Trader/; \
 s#/\.\./(shared|fakes)/#/../MODULE/#g"
 }
