@@ -71,7 +71,7 @@ No rule makes code free of bugs. These make bugs harder to write and easier to s
 | 5 | `add-bitcoin-screen`: screen and candle data, without the drawn chart | 3 |
 | 6 | `add-trading`: ticket, confirm, results, banner | 2, 3, 5 |
 | 7 | `add-order-history` | 2, 6 |
-| 8 | `add-chart-drawing`: drawing, gestures, and Home's small candles | 5, and the iPhone test in its design |
+| 8 | `add-chart-drawing`: drawing, gestures, and Home's small candles | 5 |
 | 9 | `add-full-screen-chart`: full screen, ruler and tools | 8 |
 | 10 | `release-check`: every gate, real iPhone, README | All |
 

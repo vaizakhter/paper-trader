@@ -8,12 +8,12 @@ Drawing the candles, and moving through them with touch or VoiceOver.
 
 ### Requirement: C-35 The chart tool is chosen by test
 
-MUST: The drawing tool is **not decided: do not build the chart drawing yet.** The iPhone test in this change's design chooses it. Until then, build and test `candle-data` and `bitcoin-screen`. Data rules (C-1 to C-15, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
+MUST: Draw the chart with SwiftUI `Canvas`. It won the simulator test in this change's design. Before release, the same checks run on a real iPhone (CT-9). If `Canvas` fails there, stop and ask the owner. Data rules (C-1 to C-15, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
 
 #### Scenario: The chart tool is chosen by test
 
-- **WHEN** the iPhone test in this change's design has not been done
-- **THEN** no chart drawing is built
+- **WHEN** the checks in this change's design have not passed on a real iPhone
+- **THEN** the app is not released
 
 ### Requirement: C-16 How the chart's height is shared
 
