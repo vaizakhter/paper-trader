@@ -26,12 +26,12 @@ MUST: Memory: Under 150 MB, under 10 MB growth in 30 minutes. If this is missed:
 
 ### Requirement: N-18 CPU limit
 
-MUST: CPU use while watching the live chart: **Not decided.** Set it from the iPhone test in the design of `add-chart-drawing`. If this is missed: fix before release.
+MUST: CPU use while watching the live chart: under 10% of one core, on average over 30 seconds. **This number is for the simulator, for now.** The iPhone test sets the final one. If this is missed: fix before release.
 
 #### Scenario: CPU limit
 
-- **WHEN** the iPhone test has set the limit
-- **THEN** CPU use while watching the chart is under it
+- **WHEN** the live chart is watched for 30 seconds in a Release build
+- **THEN** the app uses under 10% of one core on average
 
 ### Requirement: How budgets are measured
 

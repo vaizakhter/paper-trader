@@ -36,7 +36,7 @@ model {
       history = screen 'Order history' { summary 'Running, filled and not filled orders, 50 a page' }
       chartview = screen 'Chart drawing' {
         #conditional
-        summary 'The one Swift file that draws candles. Tool not chosen yet (C-35)'
+        summary 'The one Swift file that draws candles. Uses SwiftUI Canvas (C-35)'
       }
       debug = screen 'Debug page' {
         #debugOnly
