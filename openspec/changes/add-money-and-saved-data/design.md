@@ -35,6 +35,27 @@ sealed interface Quote {
     data object Overflow : Quote
 }
 fun quote(side: Side, amount: Amount, price: Price): Quote
+// F-11, on the USD side of the quote. The ticket and `save` both ask this function (K-4, K-8).
+// Selling the whole balance is exempt. `quote` already refuses less than 1 cent.
+fun meetsMinimum(side: Side, usd: Cents, wholeBalance: Boolean): Boolean
+
+// amounts as text, also in money (K-16). iOS gives the Region again each time the app returns (F-97).
+data class Region(
+    val decimalPoint: Char, val thousands: Char,
+    val lastGroup: Int, val otherGroups: Int, // 3 and 3, but 3 and 2 in India
+    val clock24: Boolean,
+    val offsetAt: (Instant) -> Duration,      // the phone's time zone: local time minus UTC
+)
+fun usdText(value: Cents, region: Region): String        // "$1,234,567.89" and "-$500.00"
+fun btcText(value: Satoshis, region: Region): String     // "0.00978951 BTC"
+fun priceText(value: Price, region: Region): String      // like usdText
+fun timeText(at: Instant, region: Region): String        // "14:32" or "2:32 PM"
+fun timeWithSecondsText(at: Instant, region: Region): String   // "14:32:08" or "2:32:08 PM", for the receipt
+fun dateText(at: Instant, region: Region): String        // "31 Dec 2026"
+enum class AmountUnit { Usd, Btc }
+// The amount, or null if the text is refused. Neither ever guesses.
+fun readTyped(text: String, unit: AmountUnit, region: Region): Amount?    // F-20
+fun readPasted(text: String, unit: AmountUnit, region: Region): Amount?   // F-98
 
 // storage
 data class OrderRequest(

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Makes small repositories, right and wrong, and checks what pr-check.sh says about each.
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/tools/pr-check.sh
 copy=$(mktemp -d)
@@ -9,10 +8,14 @@ tried=0
 code=shared/src/commonMain/kotlin/New.kt
 test=shared/src/commonTest/kotlin/NewTest.kt
 
-# put <file> <number of lines>, or put <file> <text>
 put() {
-  mkdir -p "$(dirname "$1")"
-  if [[ $2 =~ ^[0-9]+$ ]]; then seq "$2" > "$1"; else printf '%b\n' "$2" > "$1"; fi
+  local file=$1 lines_or_text=$2
+  mkdir -p "$(dirname "$file")"
+  if [[ $lines_or_text =~ ^[0-9]+$ ]]; then
+    seq "$lines_or_text" > "$file"
+  else
+    printf '%b\n' "$lines_or_text" > "$file"
+  fi
 }
 
 save() {
@@ -30,15 +33,14 @@ start() {
   base=$(git rev-parse HEAD)
 }
 
-# expect <pass or rule> <branch> <what is tried> [base branch, else the branch of the feature]
 expect() {
   tried=$((tried + 1))
-  local output
-  output=$("$script" "$base" "$2" "${4-feature/add-home}" 2>&1)
+  local answer=$1 branch=$2 what=$3 into=${4-feature/add-home} output
+  output=$("$script" "$base" "$branch" "$into" 2>&1)
   local code=$?
-  if [ "$1" = pass ] && [ $code = 0 ]; then return; fi
-  if [ "$1" != pass ] && [ $code != 0 ] && grep -q "^$1" <<< "$output"; then return; fi
-  echo "Wrong answer for: $3 (expected $1)"
+  if [ "$answer" = pass ] && [ $code = 0 ]; then return; fi
+  if [ "$answer" != pass ] && [ $code != 0 ] && grep -q "^$answer" <<< "$output"; then return; fi
+  echo "Wrong answer for: $what (expected $answer)"
   echo "$output"
   wrong=1
 }
@@ -59,7 +61,6 @@ start; put $test 5; save "Tests: card"; put $code 5; save code; expect pass $par
 put $test 4; save "Tests: easier"; expect R-3 $part "the builder changes the tests"
 start; put $test 5; save "Tests: card"; rm $test; put $code 5; save code; expect R-3 $part "the builder deletes the tests"
 
-# moved: the base branch gets another part, and this part merges it in.
 moved() {
   git checkout -qb moved "$base"; put $1 7; save "other part"; base=$(git rev-parse HEAD)
   git checkout -q main
@@ -79,7 +80,6 @@ for file in .github/workflows/ci.yml tools/fast.sh docs/code.md openspec/specs/a
   start; put $file 5; save checks; expect R-9 $part "a part changes $file"
 done
 start; put tools/fast.sh 5; save checks; expect pass part/setup-project/02-ci "setup may change the checks" feature/setup-project
-# last: the last part, with the proof and the move of the spec.
 last() {
   start
   put proof/add-home.md 5; put proof/add-home/home.png 5; put openspec/specs/home/spec.md 5
@@ -103,7 +103,6 @@ last; put openspec/changes/archive/2026-01-01-add-home/specs/home/spec.md easier
 expect R-13 $part "the spec changes while it moves"
 start; put proof/add-home/home.png 5; save proof; expect R-13 $part "pictures without the proof file"
 
-# Which branch may go where.
 start; put $code 900; put docs/code.md 5; save code
 for branch in fix/quick part/add-home part/add-home/card spec/answers; do
   expect Branch $branch "$branch into a feature"
@@ -122,7 +121,6 @@ start; put $code 5; save code; expect pass $part "a part on top of another part"
 
 feature=feature/add-home
 rows='| F-1 | Pass | x |\n| How it looks | Not proven | x |'
-# proven <rows>: a feature with code, then a proof of that code.
 proven() {
   start; put $code 5; save code
   put proof/add-home.md "Commit: $(git rev-parse HEAD)\n\n$1"; save proof
