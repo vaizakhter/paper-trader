@@ -43,6 +43,7 @@
     private var closeButton: some View {
       Button("Close debug") { openScreen = nil }
         .buttonStyle(.bordered)
+        .controlSize(.large)
         .padding(.leading, Layout.sideMargin)
     }
 

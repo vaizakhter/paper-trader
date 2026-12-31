@@ -24,6 +24,7 @@ final class DebugPageTests: XCTestCase {
       XCTAssertTrue(
         inFront("sample", in: app).contains { $0.label == exampleText(of: screen) }, screen.rawValue
       )
+      XCTAssertGreaterThanOrEqual(close.frame.height, Layout.controlHeight)
       XCTAssertLessThan(close.frame.midX, app.frame.midX)
       XCTAssertGreaterThan(close.frame.minY, app.frame.height * 0.8)
       close.tap()
