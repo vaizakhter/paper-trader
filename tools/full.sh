@@ -9,8 +9,22 @@ SECONDS=0
 tools/fast.sh
 tools/build-apps.sh Debug Profile Release
 ./gradlew -q :shared:iosSimulatorArm64Test :fakes:iosSimulatorArm64Test
-xcodebuild test -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
-  -destination "platform=iOS Simulator,name=$simulator" -derivedDataPath build/apps \
-  > build/apps/ui-tests.log 2>&1 || { tail -60 build/apps/ui-tests.log; exit 1; }
-grep -E 'Executed [1-9][0-9]* tests?' build/apps/ui-tests.log | tail -1
+
+# The newest iOS version that has this simulator comes last in the list.
+device=$(xcrun simctl list devices available | grep "^ *$simulator (" | tail -1 |
+  grep -oE '[0-9A-F-]{36}')
+xcrun simctl bootstatus "$device" -b > /dev/null
+# ui_tests <light or dark> [only this test class]
+ui_tests() {
+  local log=build/apps/ui-tests-$1.log summary
+  xcrun simctl ui "$device" appearance "$1"
+  xcodebuild test -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
+    -destination "id=$device" -derivedDataPath build/apps ${2:+"-only-testing:$2"} \
+    > "$log" 2>&1 || { tail -60 "$log"; exit 1; }
+  # No test at all is not a pass.
+  summary=$(grep -E 'Executed [1-9][0-9]* tests?' "$log" | tail -1)
+  echo "Screen tests, $1:$summary"
+}
+ui_tests dark iosAppUITests/ScreenTests
+ui_tests light
 echo "Full gate: passed in $((SECONDS / 60)) min $((SECONDS % 60)) s"

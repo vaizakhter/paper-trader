@@ -29,6 +29,10 @@ forbid N-17 "no UI library in Kotlin" \
   'androidx\.compose|org\.jetbrains\.compose|platform\.(UIKit|SwiftUI|WebKit)' kt shared fakes
 forbid N-17 "no sums or rounding in Swift" \
   '\.rounded\(|\b(round|floor|ceil|trunc)\(|\bDecimal\b|NumberFormatter' swift iosApp
+forbid B-10 "the currency is USD, never USDT" 'USDT' swift iosApp
+forbid N-22 "one iPad window that can be resized" \
+  'SupportsMultipleScenes|SceneManifest_Generation|UIRequiresFullScreen' \
+  'plist xcconfig pbxproj' iosApp
 forbid N-20 "no check for the iOS version" \
   '[#@](un)?available|operatingSystemVersion|isOperatingSystemAtLeast|systemVersion' swift iosApp
 
