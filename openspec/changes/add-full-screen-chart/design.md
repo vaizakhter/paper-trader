@@ -19,7 +19,7 @@ The chart on the Bitcoin screen works. There is no picture of full screen in `de
 2. **The ruler's sums are Kotlin**, tested without a screen.
 3. **Drawings are never money data.** They stay in the library's own storage, so a fault there cannot reach balances.
 
-**Only if TradingChart wins in 3.11.** Otherwise do not build C-50 to C-54, and the Tools button is replaced by a Ruler button.
+**Only if TradingChart wins the iPhone test in the design of `add-chart-drawing`.** Otherwise do not build C-50 to C-54, and the Tools button is replaced by a Ruler button.
 
 ## Risks / Trade-offs
 

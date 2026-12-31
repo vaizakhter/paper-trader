@@ -8,7 +8,7 @@ Drawing the candles, and moving through them with touch or VoiceOver.
 
 ### Requirement: C-35 The chart tool is chosen by test
 
-MUST: The drawing tool is **not decided: do not build the chart drawing yet.** The iPhone test in 3.11 chooses it. Until then, build and test `candle-data` and `bitcoin-screen`. Data rules (3.1, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
+MUST: The drawing tool is **not decided: do not build the chart drawing yet.** The iPhone test in this change's design chooses it. Until then, build and test `candle-data` and `bitcoin-screen`. Data rules (C-1 to C-15, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
 
 #### Scenario: The chart tool is chosen by test
 
