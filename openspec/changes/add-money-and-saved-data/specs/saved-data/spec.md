@@ -84,21 +84,36 @@ MUST: Never delete or reset saved data without the user confirming.
 
 ### Requirement: F-35 Start fresh keeps old files together
 
-MUST: Start fresh closes the database, then moves the main file and its `-wal` and `-shm` files together into `Application Support/old-data/<UTC time>/`. Moving only the main file can lose recent trades.
+MUST: Start fresh closes the database, then moves the main file and its `-wal` and `-shm` files together into `Application Support/old-data/<UTC time>/`. Moving only the main file can lose recent trades. If the app is killed or a move fails halfway, the next opening finishes the move before it creates anything new. The time is written like `2026-12-31T14-32-08Z`. If that folder exists, add `-2`, `-3` and so on. Never overwrite old data.
 
 #### Scenario: Start fresh keeps old files together
 
 - **WHEN** the user confirms Start fresh
 - **THEN** the main, `-wal` and `-shm` files are in `old-data/<UTC time>/`, and a new database starts
 
+#### Scenario: Start fresh is cut off
+
+- **WHEN** the app is killed after only the main file moved
+- **THEN** the next opening moves the other files into the same folder, and only then starts a new database
+
+#### Scenario: Two at the same second
+
+- **WHEN** Start fresh runs twice in the same second
+- **THEN** both sets of old files are kept, the second in a folder ending in `-2`
+
 ### Requirement: F-25 Saving the last price sparingly
 
-MUST: Save the last price, value and time at most every 5 s, with each trade, and on entering background. Never save every price.
+MUST: Save the last price, value and time at most every 5 s, with each trade, and on entering background. Never save every price. The shared app logic decides when, not the ledger. If a save fails, keep the last saved price and try again when the next one is due.
 
 #### Scenario: Saving the last price sparingly
 
 - **WHEN** 1,000 prices arrive in 5 s
 - **THEN** the price is saved at most once in that time, and once more on entering background
+
+#### Scenario: The last price cannot be saved
+
+- **WHEN** the disk is full while the last price is saved
+- **THEN** the app keeps running, trading is not blocked, and the newest price is saved the next time it is due
 
 ### Requirement: SM-1 Database states
 
@@ -141,6 +156,11 @@ MUST: Database cannot open. The app does this: Block trading, keep the file. The
 
 - **WHEN** the file is damaged
 - **THEN** trading is blocked, the file is kept, and the user can try again or start fresh
+
+#### Scenario: Database from a newer version, or read-only
+
+- **WHEN** the file was saved by a newer version of the app, or cannot be written to
+- **THEN** it counts as a failed open, and the file is not changed or deleted
 
 ### Requirement: F-17 Every order has its own key
 
