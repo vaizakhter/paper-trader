@@ -45,6 +45,7 @@ ui_tests() {
 debug_app build-for-testing Debug
 echo "Debug: built"
 xcrun simctl bootstatus "$device" -b > /dev/null
-ui_tests dark -only-testing:iosAppUITests/ScreenTests
+ui_tests dark -only-testing:iosAppUITests/ScreenTests \
+  -only-testing:iosAppUITests/DebugPageTests/testF89LightAndDarkApplyToTheOpenedScreen
 ui_tests light
 echo "Full gate $ran: passed in $((SECONDS / 60)) min $((SECONDS % 60)) s"

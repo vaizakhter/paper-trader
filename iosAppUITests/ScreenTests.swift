@@ -21,7 +21,8 @@ final class ScreenTests: XCTestCase {
         checkNoUSDT(in: app)
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
           XCUIDevice.shared.orientation = orientation
-          waitUntilSettled(app, landscape: orientation == .landscapeLeft)
+          try waitUntilSettled(
+            app, landscape: orientation == .landscapeLeft, background: expected)
           let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
           if let screen, size == normalSize, orientation == .portrait {
             takePicture(of: screen, in: app)
