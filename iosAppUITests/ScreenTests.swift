@@ -9,19 +9,27 @@ final class ScreenTests: XCTestCase {
   }
 
   // "App colours and text sizes", N-14, N-15, F-77: the screen has the colour of the phone's
-  // setting, and Apple's audit finds no cut text, low contrast or part without a name.
-  // tools/full.sh runs this in light and in dark. A test cannot switch by itself, because on
-  // iOS 27.2 an app keeps the setting that the simulator had when the test started.
+  // setting up to its edges, all text is on the screen, and Apple's audit finds no cut text, low
+  // contrast or part without a name. tools/full.sh sets light and dark, and says which it is, so a
+  // wrong mode is noticed.
   func testN14N15ScreensHaveTheirColoursAndPassTheAudit() throws {
-    let expected = XCUIDevice.shared.appearance == .dark ? "0B0C0E" : "F2F3F5"
+    let mode = try XCTUnwrap(
+      ProcessInfo.processInfo.environment["APPEARANCE"], "tools/full.sh gives the mode")
+    let expected = try XCTUnwrap(["dark": "0B0C0E", "light": "F2F3F5"][mode])
     // No name is the real app, where Home has the Debug row.
     for screen in [nil] + DebugScreen.allCases {
       for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
         XCUIDevice.shared.orientation = .portrait
         let app = openedApp(showing: screen, textSize: size)
-        XCTAssertEqual(try edgeColour(of: app), expected, screen?.rawValue ?? "Home")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
           XCUIDevice.shared.orientation = orientation
+          waitUntilSettled(app, landscape: orientation == .landscapeLeft)
+          let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
+          XCTAssertEqual(try edgeColours(), [expected], name)
+          for text in app.staticTexts.allElementsBoundByIndex {
+            XCTAssertTrue(
+              app.frame.contains(text.frame), "\(name): \(text.label) is off the screen")
+          }
           try app.performAccessibilityAudit()
         }
       }
@@ -43,7 +51,7 @@ final class ScreenTests: XCTestCase {
     for screen in DebugScreen.allCases {
       let app = openedApp(showing: screen)
       XCTAssertEqual(app.buttons.count, 0, screen.rawValue)
-      let picture = XCTAttachment(screenshot: app.screenshot())
+      let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
       picture.name = screen.rawValue
       picture.lifetime = .keepAlways
       add(picture)

@@ -6,20 +6,24 @@ cd "$(dirname "$0")/.."
 simulator=${1:-iPhone 17e}
 SECONDS=0
 
-tools/fast.sh
-tools/build-apps.sh Debug Profile Release
-./gradlew -q :shared:iosSimulatorArm64Test :fakes:iosSimulatorArm64Test
-
 # The newest iOS version that has this simulator comes last in the list.
 device=$(xcrun simctl list devices available | grep "^ *$simulator (" | tail -1 |
-  grep -oE '[0-9A-F-]{36}')
+  grep -oE '[0-9A-F-]{36}') ||
+  { echo "There is no simulator with the name '$simulator'"; exit 1; }
+
+tools/fast.sh
+tools/build-apps.sh Debug Profile Release
+./gradlew -q :shared:iosSimulatorArm64Test --rerun :fakes:iosSimulatorArm64Test --rerun
+
 xcrun simctl bootstatus "$device" -b > /dev/null
 # ui_tests <light or dark> [only this test class]
 ui_tests() {
   local log=build/apps/ui-tests-$1.log summary
   xcrun simctl ui "$device" appearance "$1"
-  xcodebuild test -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
-    -destination "id=$device" -derivedDataPath build/apps ${2:+"-only-testing:$2"} \
+  # xcodebuild gives this to the tests as APPEARANCE.
+  TEST_RUNNER_APPEARANCE=$1 xcodebuild test \
+    -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader -destination "id=$device" \
+    -derivedDataPath build/apps ${2:+"-only-testing:$2"} \
     > "$log" 2>&1 || { tail -60 "$log"; exit 1; }
   # No test at all is not a pass.
   summary=$(grep -E 'Executed [1-9][0-9]* tests?' "$log" | tail -1)

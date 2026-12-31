@@ -25,7 +25,9 @@ final class DebugPageTests: XCTestCase {
       app.buttons[screen.rawValue].tap()
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5), screen.rawValue)
-      XCTAssertEqual(app.staticTexts["sample"].label, exampleText(of: screen))
+      XCTAssertTrue(
+        inFront("sample", in: app).contains { $0.label == exampleText(of: screen) }, screen.rawValue
+      )
       XCTAssertLessThan(close.frame.midX, app.frame.midX)
       XCTAssertGreaterThan(close.frame.minY, app.frame.height * 0.8)
       close.tap()
@@ -43,7 +45,7 @@ final class DebugPageTests: XCTestCase {
       app.buttons[DebugScreen.sampleOpened.rawValue].tap()
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5))
-      XCTAssertEqual(try edgeColour(of: app), colour, choice)
+      XCTAssertEqual(try edgeColours(), [colour], choice)
       close.tap()
     }
   }
@@ -129,11 +131,15 @@ final class DebugPageTests: XCTestCase {
     return try openings(in: app)
   }
 
-  /// Whether the label is on the screen in front. Those of the screens behind it cannot be touched.
   private func showsDebugLabel(_ app: XCUIApplication) -> Bool {
-    app.staticTexts.matching(identifier: "debugLabel").allElementsBoundByIndex.contains {
-      $0.isHittable && $0.label == "Debug" && $0.frame.maxY < app.frame.height * 0.2
+    inFront("debugLabel", in: app).contains {
+      $0.label == "Debug" && $0.frame.maxY < app.frame.height * 0.2
     }
+  }
+
+  /// The texts on the screen in front. Those of the screens behind it cannot be touched.
+  private func inFront(_ identifier: String, in app: XCUIApplication) -> [XCUIElement] {
+    app.staticTexts.matching(identifier: identifier).allElementsBoundByIndex.filter(\.isHittable)
   }
 
   private func waitForSample(_ start: String, in app: XCUIApplication) {
