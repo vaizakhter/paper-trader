@@ -3,7 +3,6 @@ package io.github.vaizakhter.papertrader.money
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The builder's addition to QuoteTest: only the BTC side is 0 (design, decision 1). */
 class QuoteTooSmallTest {
     @Test
     fun `F-14 buying for 1 cent just above 1000000 dollars is too small`() {
