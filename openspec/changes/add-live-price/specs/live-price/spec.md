@@ -336,7 +336,7 @@ Why: Saves battery; the old price is not live.
 
 ### Requirement: L-17 Waits between tries grow
 
-MUST: Keep retrying while the app is open. Wait a random time up to 1, 2, 4, 8, 16, then 30 s. This covers every failure except L-20, including 403, 451 and 5xx replies.
+MUST: Keep retrying while the app is open. Wait a random time up to 1, 2, 4, 8, 16, then 30 s. This covers every failure except L-20, including 403, 451 and 5xx replies. A 429 or 418 does not change the next wait.
 
 Why: Saves battery; users do not all retry together.
 
@@ -347,7 +347,7 @@ Why: Saves battery; users do not all retry together.
 
 ### Requirement: L-18 When the wait resets
 
-MUST: Reset the wait to 1 s only after 30 s of `Live`.
+MUST: Reset the wait to 1 s only after 30 s of `Live` without a break. Any other state in between starts the 30 s again.
 
 Why: A weak signal must not cause rapid retries.
 
