@@ -9,8 +9,7 @@ class SecondCalculatorTest {
     private val nothing = Fraction.of(0)
     private val oneCent = Fraction.of(1)
 
-    // Good prices are above 0 and at most $1,000,000 (add-live-price). These are both ends,
-    // round numbers and their neighbours, the price of the worked examples, and 40 in between.
+    // MT-2 names no prices. The lowest and highest here come from L-6.
     private val prices =
         listOf<Long>(1, 2, 3, 7, 99, 100, 101, 9_999, 10_000, 10_001) +
             listOf<Long>(999_999, 1_000_000, 1_000_001, 4_999_999, 5_000_000, 5_107_505) +
@@ -22,8 +21,6 @@ class SecondCalculatorTest {
     fun `MT-2 there are 64 different prices`() {
         assertEquals(64, prices.toSet().size)
     }
-
-    // F-14, F-15, M-3 and M-4: each expected value comes from the second calculator.
 
     @Test
     fun `MT-2 buying in USD equals the second calculator`() {
@@ -52,7 +49,7 @@ class SecondCalculatorTest {
         val random = Random(seed)
         repeat(100_000) {
             val price = Price(random.nextLong(1, 100_000_001))
-            // At most 92,233,720,368 of either unit, so that no sum overflows (F-16).
+            // The second calculator has no Overflow, so amounts stop at 92,233,720,368 (F-16).
             val size = random.nextLong(1, 92_233_720_369)
             val amount =
                 if (random.nextBoolean()) Amount.Usd(Cents(size)) else Amount.Btc(Satoshis(size))
