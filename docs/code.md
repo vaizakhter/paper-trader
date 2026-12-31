@@ -28,7 +28,7 @@ The aim is code that is easy to read, easy to change in the places likely to cha
 | K-7 | Every background task belongs to an owner that can stop it. No `GlobalScope`. The clock and dispatcher are passed in, so no test waits for real time. | T-15, LT-9 |
 | K-8 | Each limit, colour and text is written once, with a name. No loose `10_000` or `"#2BD9A0"` in the code. | Review |
 | K-9 | Share code when the same rule is needed in two places and must change together. If two pieces only look alike, leave them apart. | Review |
-| K-10 | Names use the words in the spec: order, trade, fill, quantity. A function does one thing. A comment says why, with the requirement ID, never what the line does. No commented-out code and no TODO. | Review |
+| K-10 | Names use the words in the spec: order, trade, fill, quantity. A function does one thing. No comment says what the code does or how it behaves: the names and the tests say that. A comment is only for a problem or a special case that made the code the way it is, such as a bug in iOS, and it names that case. No commented-out code and no TODO. | Review |
 | K-11 | No new library, setting or "for later" code without a requirement. | Review |
 | K-12 | Check input once, where it enters: Binance messages, typed text and database rows. After that, the types guarantee it is valid, so it is not checked again everywhere. | Review, LT-5 |
 | K-13 | Data that is passed around cannot be changed. Only one owner can change a piece of state, and others get a copy. | Review |

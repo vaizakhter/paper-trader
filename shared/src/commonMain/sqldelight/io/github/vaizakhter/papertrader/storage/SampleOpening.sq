@@ -1,4 +1,3 @@
--- Proves the versions (K-15). `add-money-and-saved-data` removes it.
 CREATE TABLE sampleOpening (
     id INTEGER PRIMARY KEY AUTOINCREMENT
 );

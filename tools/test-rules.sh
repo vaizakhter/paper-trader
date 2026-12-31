@@ -1,6 +1,4 @@
 #!/bin/bash
-# Plants one break at a time in a copy. rules.sh must find each one and name its file.
-# compare-builds.sh must find the ones that only show in the final settings.
 cd "$(dirname "$0")/.." || exit 1
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
@@ -13,37 +11,38 @@ fresh() {
     shared fakes iosApp gradle build.gradle.kts gradle.properties | tar -xf - -C "$copy"
 }
 
-# restore <file>: takes a planted line out again, which is much faster than a new copy.
+# Much faster than a new copy.
 restore() {
-  if [ -e "$1" ]; then cp "$1" "$copy/$1"; else rm "$copy/$1"; fi
+  local file=$1
+  if [ -e "$file" ]; then cp "$file" "$copy/$file"; else rm "$copy/$file"; fi
 }
 
-# check <requirement> <file> <what was planted>
 check() {
+  local id=$1 file=$2 what=$3
   planted=$((planted + 1))
   local output
   if ! output=$(tools/rules.sh "$copy") &&
-    grep -q "^$1:" <<< "$output" && grep -qE "$2(:[0-9]+|:)" <<< "$output"; then
+    grep -q "^$id:" <<< "$output" && grep -qE "$file(:[0-9]+|:)" <<< "$output"; then
     found=$((found + 1))
   else
-    echo "Not found: $1 in $2: $3"
+    echo "Not found: $id in $file: $what"
   fi
 }
 
-# add <requirement> <file> <line>: plants a line at the end of a file.
 add() {
-  mkdir -p "$(dirname "$copy/$2")"
-  printf '%s\n' "$3" >> "$copy/$2"
-  check "$1" "$2" "$3"
-  restore "$2"
+  local id=$1 file=$2 line=$3
+  mkdir -p "$(dirname "$copy/$file")"
+  printf '%s\n' "$line" >> "$copy/$file"
+  check "$id" "$file" "$line"
+  restore "$file"
 }
 
-# change <requirement> <file> <sed command>: plants a change inside a file.
 change() {
-  sed "$3" "$2" > "$copy/$2"
-  cmp -s "$2" "$copy/$2" && echo "The planted change did nothing: $3"
-  check "$1" "$2" "$3"
-  restore "$2"
+  local id=$1 file=$2 command=$3
+  sed "$command" "$file" > "$copy/$file"
+  cmp -s "$file" "$copy/$file" && echo "The planted change did nothing: $command"
+  check "$id" "$file" "$command"
+  restore "$file"
 }
 
 fresh
@@ -61,6 +60,13 @@ add B-11 $swift 'import SafariServices'
 add N-17 $kotlin 'import androidx.compose.runtime.Composable'
 add N-17 $kotlin 'val view = platform.UIKit.UIView()'
 add N-17 $swift 'let cents = value.rounded()'
+add N-17 $swift 'let text = String(format: "%.2f", price)'
+add N-17 $swift 'let text = price.formatted(.currency(code: "USD"))'
+add N-17 $swift 'let price = NSDecimalNumber(string: text)'
+add B-10 $swift 'let currency = "USDT"'
+add N-22 $config/Base.xcconfig 'INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES'
+add N-22 $config/Base.xcconfig 'INFOPLIST_KEY_UIRequiresFullScreen = YES'
+add N-22 iosApp/Info.plist '<key>UIApplicationSupportsMultipleScenes</key>'
 add N-20 $swift 'if #available(iOS 18, *) {}'
 add N-20 $swift 'let new = ProcessInfo.processInfo.isOperatingSystemAtLeast(version)'
 add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
@@ -68,6 +74,8 @@ add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
 main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
 ios=${main/commonMain/iosMain}
 sql=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/SampleOpening.sq
+sqm=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/1.sqm
+fakes=fakes/src/commonMain/kotlin/io/github/vaizakhter/papertrader/fakes
 use='import io.github.vaizakhter.papertrader'
 add F-13 $main/money/New.kt 'val fee: Double? = null'
 add F-13 $main/orders/New.kt 'val fee = cents.toFloat()'
@@ -82,6 +90,12 @@ add F-13 $main/money/New.kt 'val text = "${c * 0.5}"'
 add F-13 $main/price/New.kt 'val price = text.toDoubleOrNull()'
 add F-13 $ios/storage/New.kt 'val cents: Double? = null'
 add F-13 $sql 'CREATE TABLE fee (usd REAL NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd real NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd float NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd double NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd numeric NOT NULL);'
+add F-13 $sqm 'ALTER TABLE wallet ADD COLUMN fee REAL;'
+add F-13 $fakes/New.kt 'val price = 72840.05'
 add F-30 $sql 'change: UPDATE savedOrder SET usd = 0;'
 add F-30 $sql "$(printf 'remove:\nDELETE\nFROM trades;')"
 add F-30 $sql 'swap: INSERT OR REPLACE INTO orders VALUES (?);'
@@ -89,6 +103,7 @@ add F-30 $sql 'add: INSERT INTO savedOrder VALUES (?) ON CONFLICT(id) DO UPDATE 
 add F-30 $sql 'remove: DROP TABLE savedOrder;'
 add F-30 $sql 'change: ALTER TABLE trades ADD COLUMN fee INTEGER;'
 add F-30 $sql 'change: UPDATE main."savedOrder" SET usd = 0;'
+add F-30 $sqm 'UPDATE savedOrder SET usd = 0;'
 add F-34 $kotlin 'val folder = NSCachesDirectory'
 add F-34 $swift 'let folder = FileManager.default.temporaryDirectory'
 add F-37 $kotlin 'val dispatcher = Dispatchers.Main'
@@ -102,7 +117,18 @@ add K-1 $main/price/New.kt 'val ledger = io.github.vaizakhter.papertrader.storag
 add K-1 $main/chart/New.kt "$use.storage.Ledger"
 add K-1 $main/orders/New.kt "$use.chart.Candle"
 add K-1 $main/storage/New.kt "$use.price.LivePrice"
-# Our states, as Kotlin declares them.
+for part in money orders storage; do
+  add K-1 $main/$part/New.kt 'import io.ktor.client.HttpClient'
+done
+for part in money price chart orders app; do
+  add K-1 $main/$part/New.kt 'import app.cash.sqldelight.db.SqlDriver'
+done
+add K-1 $ios/price/New.kt 'import app.cash.sqldelight.driver.native.NativeSqliteDriver'
+add K-1 $main/orders/New.kt "$use.storage.PaperTraderDatabase"
+add B-10 $main/orders/New.kt 'val currency = "USDT"'
+add B-10 $main/app/New.kt 'val text = "Buy for $amount usdt"'
+add B-10 $main/app/New.kt 'val pair = "BTCUSDT"'
+add B-10 $main/price/New.kt 'val pair = "BTC/USDT"'
 ours='sealed interface PriceState {
     data class Live(
         val price: Price,
@@ -118,6 +144,8 @@ add K-5 $kotlin "$ours"'val a = when (state) { is Live -> 1; else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (reason) { Reason.under_minimum -> 1 else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (reason) { null, TooSmall -> 1; else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (state) { is PriceState.Live if state.price > 0 -> 1; else -> 0 }'
+add K-5 $kotlin "$ours$(printf 'val a = when {\n    state is Live -> 1\n    state is PriceState.Off -> { 2 }\n    else -> 0\n}')"
+add K-5 $kotlin "$ours"'val a = when { reason == Reason.TooSmall -> 1; else -> 0 }'
 add K-5 $kotlin "$ours$(printf 'val a = when (event) {\n    1 -> when (state) {\n        Off -> 1\n        else -> 0\n    }\n    else -> 2\n}')"
 add K-5 $kotlin "$ours$(printf 'val a = when (state) {\n    is Live -> when (state) {\n        Off -> 1\n        else -> 0\n    }\n    Off -> 2\n}')"
 add K-6 $kotlin "$(printf 'fun a() = try { b() } catch (_: Exception) {\n    // later\n}')"
@@ -142,21 +170,28 @@ add N-16 iosApp/App/Info.plist '<key>Home</key><string>http://example.com</strin
 add N-16 gradle/libs.versions.toml 'firebase = "1.0"'
 add N-16 $swift 'import AdSupport'
 add N-23 $kotlin "$use.fakes.FakeClock"
+add F-87 iosApp/Debug/New.swift 'struct New {}'
+add F-87 iosApp/Debug/New.swift "$(printf '#if DEBUG_TOOLS\n#else\nstruct New {}\n#endif')"
+add F-87 iosApp/Debug/DebugPage.swift 'struct New {}'
+add F-90 $main/app/New.kt "$(printf 'sealed interface NewState {\n    data object Off : NewState\n}')"
+change F-90 $kotlin 's/data object Failed/data object Broken/'
 
-# good <file> <line>: correct code that must pass.
 good() {
-  mkdir -p "$(dirname "$copy/$1")"
-  printf '%s\n' "$2" >> "$copy/$1"
-  tools/rules.sh "$copy" > /dev/null || { echo "Correct code must pass: $2"; exit 1; }
-  restore "$1"
+  local file=$1 line=$2
+  mkdir -p "$(dirname "$copy/$file")"
+  printf '%s\n' "$line" >> "$copy/$file"
+  tools/rules.sh "$copy" > /dev/null || { echo "Correct code must pass: $line"; exit 1; }
+  restore "$file"
 }
 good $kotlin "$(printf 'val a = when (count) {\n    0 -> 1\n    else -> 0\n}')"
-good $kotlin "$ours$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
-good $kotlin "$ours"'val a = when (code) { HttpStatusCode.TooManyRequests -> 1; else -> 0 }'
-good $kotlin "$ours"'val a = when (code) { HttpStatusCode.TooSmall -> 1; else -> 0 }'
-good $kotlin "$ours$(printf 'object Other : Closeable\nobject Low : PriceState\nval a = when (b) { Other -> 1; else -> 0 }')"
-good $kotlin "$ours"'val a = when (error) { is IOException -> 1; else -> 0 }'
-good $kotlin "$ours"'val a = when (size) { MAX_SIZE -> TooSmall; else -> Off }'
+good $main/orders/New.kt "$ours$(printf 'val a = when (state) {\n    is Live -> when (n) { 1 -> 2; else -> 3 }\n    Off -> 0\n}')"
+good $main/orders/New.kt "$ours"'val a = when (code) { HttpStatusCode.TooManyRequests -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours"'val a = when (code) { HttpStatusCode.TooSmall -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours$(printf 'object Other : Closeable\nobject Low : PriceState\nval a = when (b) { Other -> 1; else -> 0 }')"
+good $main/orders/New.kt "$ours"'val a = when (error) { is IOException -> 1; else -> 0 }'
+good $main/orders/New.kt "$ours"'val a = when (size) { MAX_SIZE -> TooSmall; else -> Off }'
+good $main/orders/New.kt "$ours$(printf 'val a = when {\n    state !is Live -> 1\n    usd < minimum -> 2\n    else -> 0\n}')"
+good $main/orders/New.kt "$ours"'val a = when { usd < minimum -> TooSmall; else -> Off }'
 # Xcode writes the scheme like this when it saves.
 perl -0pi -e 's/<(\w+Action) buildConfiguration="(\w+)"/<$1\n      buildConfiguration = "$2"/g' "$copy/$scheme"
 cmp -s "$scheme" "$copy/$scheme" && echo "The scheme did not change"
@@ -166,6 +201,12 @@ good $main/money/New.kt '// 0.2 BTC at 72,840.00 rounds up'
 good $main/money/New.kt "$(printf '/**\n * Whole cents, never a Double.\n */\nval range = 1..5 // not 0.5')"
 good $main/price/New.kt 'val price = "72840.05"'
 good $main/chart/New.kt 'val pixels = 0.5'
+good $main/price/New.kt 'val pair = "BTCUSDT"'
+good $main/chart/New.kt 'val stream = "btcusdt@kline_1m"'
+good $main/orders/New.kt '// Binance has "USDT", and the app says USD'
+good $main/price/New.kt 'import io.ktor.client.HttpClient'
+good $main/chart/New.kt 'import io.ktor.client.HttpClient'
+good $main/storage/New.kt 'import app.cash.sqldelight.db.SqlDriver'
 good $main/orders/New.kt '// Never update orders'
 good $sql '-- Never update orders'
 good $sql 'add: INSERT INTO savedOrder VALUES (?) ON CONFLICT(id) DO NOTHING;'
@@ -195,47 +236,56 @@ change N-23 fakes/build.gradle.kts 's/^skie {/kotlin.compilerOptions.freeCompile
 &/'
 change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
 
-# scan <pass or fail> <text in Release> <text in Debug> <what is tried>: small apps for
-# scan-release.sh. A text of - means that this app does not exist.
 scan() {
+  local expected=$1 in_release=$2 in_profile=$3 what=$4
   local answer=pass
   planted=$((planted + 1))
   rm -rf "${copy:?}"/*
-  [ "$2" = - ] || { mkdir -p "$copy/Release/A.app"; echo "$2" > "$copy/Release/A.app/A"; }
-  [ "$3" = - ] || { mkdir -p "$copy/Debug/A.app"; echo "$3" > "$copy/Debug/A.app/A"; }
-  tools/scan-release.sh "$copy/Release" "$copy/Debug" > /dev/null 2>&1 || answer=fail
-  if [ $answer = "$1" ]; then found=$((found + 1)); else echo "Wrong answer for: $4"; fi
+  [ "$in_release" = - ] || { mkdir -p "$copy/Release/A.app"; printf '%b' "$in_release" > "$copy/Release/A.app/A"; }
+  [ "$in_profile" = - ] || { mkdir -p "$copy/Profile/A.app"; printf '%b' "$in_profile" > "$copy/Profile/A.app/A"; }
+  tools/scan-release.sh "$copy/Release" "$copy/Profile" > /dev/null 2>&1 || answer=fail
+  if [ $answer = "$expected" ]; then found=$((found + 1)); else echo "Wrong answer for: $what"; fi
 }
-names=$(find fakes/src/commonMain iosApp/Debug \( -name '*.kt' -o -name '*.swift' \) \
-  -exec basename {} \; 2> /dev/null)
-scan pass nothing "$names" "a clean Release app"
-scan fail "$names" "$names" "F-87: debug names in Release"
-scan fail nothing nothing "F-87: no debug names in Debug"
-scan fail - "$names" "F-87: no Release app"
-scan fail nothing - "F-87: no Debug app"
+words=$(tools/scan-release.sh words)
+scan pass nothing "$words" "a clean Release app"
+scan fail FakeClock "$words" "F-87: a fake in Release"
+scan fail DebugPage "$words" "F-87: a view of the debug page in Release"
+scan fail 'Sample, could not open' "$words" "F-87: a text of the debug page in Release"
+scan fail 'F\0a\0k\0e\0C\0l\0o\0c\0k\0' "$words" "F-87: text as Kotlin keeps it in Release"
+scan fail nothing "${words/DebugPage/}" "F-87: one name is not in Profile"
+scan fail - "$words" "F-87: no Release app"
+scan fail nothing - "F-87: no Profile app"
 
-# final <number> <file> <sed command>: plants a change that Release must not get.
-# Each one has its own copy, because Xcode is slow and they run at the same time.
+# Xcode is slow, so these run at the same time, and each one needs its own copy.
 final() {
-  local own="$copy/final$1"
+  local number=$1 file=$2 command=$3
+  local own="$copy/final$number"
   mkdir -p "$own"
   tar -cf - --exclude=build --exclude=Local.xcconfig iosApp | tar -xf - -C "$own"
-  sed "$3" "$2" > "$own/$2"
-  cmp -s "$2" "$own/$2" && echo "The planted change did nothing: $3"
+  sed "$command" "$file" > "$own/$file"
+  cmp -s "$file" "$own/$file" && echo "The planted change did nothing: $command"
   tools/compare-builds.sh "$own" > "$own/output" || true
 }
 
-# Only Xcode knows the final settings, so Linux skips these.
+noticed() {
+  local name=$1 message=$2
+  planted=$((planted + 1))
+  if grep -q "^$message" "$copy/final$name/output"; then
+    found=$((found + 1))
+  else
+    echo "Not found in the final settings: number $name"
+  fi
+}
+
+# Linux has no Xcode.
 if [ "$(uname)" = Darwin ]; then
   rm -rf "${copy:?}"/*
   final 1 $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/' &
   final 2 $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/' &
   final 3 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/' &
   final 4 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/' &
-  # A difference that only the final settings show.
   final 5 $config/Base.xcconfig 's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
-  # These are not breaks: a person's own bundle ID, and any name for the folders of the project and
-  # of Xcode. This xcodebuild gives the real answer, with the folder name that GitHub's Xcode has.
+  # GitHub's Xcode is in a folder with "Release" in its name, which once looked like a difference.
   mkdir "$copy/bin"
   printf '#!/bin/bash\n"%s" "$@" | sed "s#%s#/Applications/Xcode_Release_Candidate.app#g"\n' \
     "$(xcrun -f xcodebuild)" "$(sed 's#/Contents/Developer$##' <<< "$(xcode-select -p)")" \
@@ -246,23 +296,19 @@ if [ "$(uname)" = Darwin ]; then
   # A folder with an odd name must not hide a difference.
   final '/C# [2]' $config/Base.xcconfig \
     's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
+  final 6 $config/Base.xcconfig 's/^IPHONEOS_DEPLOYMENT_TARGET = .*/IPHONEOS_DEPLOYMENT_TARGET = 18.0/' &
+  final 7 $config/Base.xcconfig 's/^TARGETED_DEVICE_FAMILY = .*/TARGETED_DEVICE_FAMILY = 1/' &
+  final 8 $config/Debug.xcconfig 's/^APP_ID = .*/APP_ID = $(APP_BUNDLE_ID)/' &
+  final 9 $config/Release.xcconfig 's/^SWIFT_OPTIMIZATION_LEVEL = .*/SWIFT_OPTIMIZATION_LEVEL = -Onone/' &
+  final 10 $config/Release.xcconfig 's/^KOTLIN_FRAMEWORK_BUILD_TYPE = .*/KOTLIN_FRAMEWORK_BUILD_TYPE = debug/' &
   wait
-  for number in 1 2 3 4; do
-    planted=$((planted + 1))
-    if grep -q '^N-23: Release has the debug tools' "$copy/final$number/output"; then
-      found=$((found + 1))
-    else
-      echo "Not found in the final settings: number $number"
-    fi
-  done
-  for name in 5 '/C# [2]'; do
-    planted=$((planted + 1))
-    if grep -q '^N-23: Release and Profile have different' "$copy/final$name/output"; then
-      found=$((found + 1))
-    else
-      echo "Not found in the final settings: number $name"
-    fi
-  done
+  for number in 1 2 3 4; do noticed $number 'N-23: Release has the debug tools'; done
+  for name in 5 '/C# [2]'; do noticed "$name" 'N-23: Release and Profile have different'; done
+  noticed 6 'N-19: debug must have IPHONEOS_DEPLOYMENT_TARGET'
+  noticed 7 'N-19: debug must have TARGETED_DEVICE_FAMILY'
+  noticed 8 'N-23: the three builds need three bundle IDs'
+  noticed 9 'N-23: release must have SWIFT_OPTIMIZATION_LEVEL'
+  noticed 10 'N-23: release must have KOTLIN_FRAMEWORK_BUILD_TYPE'
   if ! grep -q 'iphonesimulator: .* compared' "$copy/final/C# Profile [1]/fakes/output"; then
     echo "An own bundle ID and any folder must pass"
     exit 1
