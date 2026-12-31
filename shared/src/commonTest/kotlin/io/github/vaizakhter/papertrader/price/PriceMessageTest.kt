@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertIsNot
 import kotlin.test.assertTrue
 
 class PriceMessageTest {
@@ -41,7 +40,7 @@ class PriceMessageTest {
         assertEquals(good(5_102_036), read(text))
     }
 
-    // L-6 lists everything that makes a price bad, and an unknown field is not in it.
+    // 2.8, "Exact format": extra fields are ignored.
     @Test
     fun `L-6 a field that Binance adds later does not make a price bad`() {
         val text = trade().replace("\"M\":true", "\"M\":true,\"new\":{\"p\":[\"0\"]}")
@@ -80,23 +79,23 @@ class PriceMessageTest {
         assertEquals(PriceMessage.Lost, read(SHUTDOWN))
     }
 
-    // L-2: the price comes from `btcusdt@aggTrade` only. What else such a message is, is open.
+    // 2.8, "Exact format": a message from a stream the app did not ask for is a bad price.
     @Test
-    fun `L-2 a price from another stream is never a live price`() {
+    fun `L-2 a price from another stream is a bad price`() {
         val streams =
             listOf(
-                trade().replace("aggTrade", "trade"),
+                trade().replace("@aggTrade", "@trade"),
+                trade().replace("btcusdt@", "BTCUSDT@"),
                 """{"stream":"btcusdt@miniTicker","data":{"e":"24hrMiniTicker",""" +
                     """"s":"BTCUSDT","c":"51020.36000000","a":1,"p":"51020.36000000"}}""",
-                candle(),
             )
 
-        for (text in streams) assertIsNot<PriceMessage.GoodPrice>(read(text), text)
+        for (text in streams) assertEquals(PriceMessage.BadPrice, read(text), text)
     }
 
     // L-2: never trade on a REST price. The replies are those of /ticker/price and /klines.
     @Test
-    fun `L-2 a REST reply is never a live price`() {
+    fun `L-2 a REST reply is a bad price`() {
         val replies =
             listOf(
                 """{"symbol":"BTCUSDT","price":"51020.36000000"}""",
@@ -104,7 +103,7 @@ class PriceMessageTest {
                     """1798728299999,"6972054.92",25250,"93.45","4765230.94","0"]]""",
             )
 
-        for (text in replies) assertIsNot<PriceMessage.GoodPrice>(read(text), text)
+        for (text in replies) assertEquals(PriceMessage.BadPrice, read(text), text)
     }
 
     // L-22: the symbol is an input.
@@ -116,11 +115,12 @@ class PriceMessageTest {
         )
     }
 
-    // L-2, L-22: the price of another symbol is not the price that was asked for.
+    // 2.8, "Exact format": a readable message from another symbol is a bad price.
     @Test
-    fun `L-22 the trade of a symbol that was not asked for is never a price`() {
-        assertIsNot<PriceMessage.GoodPrice>(read(trade(symbol = "ethusdt")))
-        assertIsNot<PriceMessage.GoodPrice>(readPriceMessage(trade(), "ethusdt"))
+    fun `L-22 the trade of a symbol that was not asked for is a bad price`() {
+        assertEquals(PriceMessage.BadPrice, read(trade(symbol = "ethusdt")))
+        assertEquals(PriceMessage.BadPrice, read(trade(symbol = "xbtcusdt")))
+        assertEquals(PriceMessage.BadPrice, readPriceMessage(trade(), "ethusdt"))
     }
 
     // C-36 and L-6: $51,075.05 is 5,107,505 cents, and only zeros follow the cents.
@@ -198,42 +198,25 @@ class PriceMessageTest {
         }
     }
 
-    // L-6: also as JSON numbers these are zero, negative, too high or finer than a cent.
+    // 2.8, "Exact format": a price is text, never a JSON number.
     @Test
-    fun `L-6 a bad price is also bad as a number instead of text`() {
-        for (price in listOf("0", "-1", "1000000.01", "51075.051")) {
+    fun `2_8 a price that is a number instead of text is bad`() {
+        for (price in listOf("51075.05", "51075", "0", "-1", "1000000.01", "51075.051")) {
             assertEquals(PriceMessage.BadPrice, read(trade(price = price)), price)
         }
     }
 
-    // L-6: too high or finer than a cent, whether or not an exponent can be read. The largest
-    // ones must also not use up the memory.
+    // The largest ones must also not use up the memory.
     @Test
-    fun `L-6 an exponent never hides a bad price`() {
-        assertBad("1e7", "1E+400", "1e999999999", "1e99999999999999999999")
-        assertBad("1e-3", "5e-324", "1e-999999999", "-1e3", "0e5")
+    fun `2_8 a price with an exponent is bad`() {
+        assertBad("5.107505e4", "5.107505E+4", "1e3", "1e7", "1e-3", "0e5", "5e-324")
+        assertBad("1E+400", "1e999999999", "1e-999999999", "1e99999999999999999999")
     }
 
-    // The spec does not say if these can be read. Read as another price, they are always wrong.
+    // 2.8, "Exact format": plain digits, with or without a point and digits after it.
     @Test
-    fun `L-6 an unusual spelling is never read as a different price`() {
-        val spellings =
-            listOf(
-                "\"5.107505e4\"",
-                "\"+51075.05\"",
-                "\" 51075.05 \"",
-                "\"051075.05\"",
-                "\"51,075.05\"",
-                "51075.05",
-            )
-
-        for (price in spellings) {
-            val message = read(trade(price = price))
-            assertTrue(
-                message == PriceMessage.BadPrice || message == good(5_107_505),
-                "$price was read as $message",
-            )
-        }
+    fun `2_8 a price that is not written the way Binance writes it is bad`() {
+        for (price in ODD_NUMBERS) assertBad(price)
     }
 
     @Test
@@ -277,6 +260,23 @@ class PriceMessageTest {
     fun `L-6 a trade whose ID cannot be read is a bad price`() {
         assertEquals(PriceMessage.BadPrice, read(trade().replace("\"a\":", "\"other\":")))
         for (id in listOf("null", "\"abc\"", "\"\"", "true", "[]", "{}", "1.5")) {
+            assertEquals(PriceMessage.BadPrice, read(trade(id = id)), id)
+        }
+    }
+
+    // 2.8, "Exact format": a whole JSON number, 0 or more. Not text.
+    @Test
+    fun `2_8 a trade ID of 0 is read and a negative one is a bad price`() {
+        assertEquals(
+            PriceMessage.GoodPrice(Price(5_102_036), tradeId = 0),
+            read(trade(id = "0")),
+        )
+        assertEquals(PriceMessage.BadPrice, read(trade(id = "-1")))
+    }
+
+    @Test
+    fun `2_8 a trade ID that is not written as a whole number is a bad price`() {
+        for (id in ODD_WHOLE_NUMBERS) {
             assertEquals(PriceMessage.BadPrice, read(trade(id = id)), id)
         }
     }

@@ -62,3 +62,13 @@ internal const val ERROR_REPLY =
 internal const val SHUTDOWN =
     """{"stream":"!serverShutdown","data":{"e":"serverShutdown",""" +
         """"E":1770123456789,"T":1770124000000}}"""
+
+/** 2.8, "Exact format": numbers that are not plain digits with an optional point and digits. */
+internal val ODD_NUMBERS =
+    listOf("+51075.05", "051075.05", "00.05", "51,075.05", "51075,05", "51_075.05", "51075.05f") +
+        listOf(" 51075.05", "51075.05 ", " 51075.05 ", "51075.05\\n", "51075.", ".05") +
+        listOf("\u0665\u0661\u0660\u0667\u0665.\u0660\u0665") // 51075.05 in Arabic digits
+
+/** 2.8, "Exact format": raw JSON of numbers that are text, or not written as whole ones. */
+internal val ODD_WHOLE_NUMBERS =
+    listOf("\"123\"", "\"0\"", "\" 123\"", "123.0", "123.5", "1e3", "+123", "0123")

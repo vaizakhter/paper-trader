@@ -16,7 +16,7 @@ class RandomMessageTest {
         println("LT-5 seed: $seed")
     }
 
-    /** Reads [text], and fails with the seed if that throws or gives a price that L-6 forbids. */
+    /** Reads [text], and fails with the seed if that throws or gives a value that 2.8 or L-6 forbids. */
     private fun read(text: String): PriceMessage {
         val message =
             try {
@@ -28,7 +28,19 @@ class RandomMessageTest {
         if (message is PriceMessage.GoodPrice && message.price.cents !in 1..100_000_000) {
             fail("Seed $seed: $message is not a good price, from ${text.take(500)}")
         }
+        if (message is PriceMessage.Candle && !isWhole(message.update)) {
+            fail("Seed $seed: $message is broken, from ${text.take(500)}")
+        }
         return message
+    }
+
+    // 2.8, "Exact format": what is always true for a live candle that is not broken.
+    private fun isWhole(update: CandleUpdate): Boolean {
+        val prices = listOf(update.open, update.high, update.low, update.close)
+        return prices.all { it.cents in 1..100_000_000 } &&
+            update.high.cents >= update.low.cents &&
+            update.volume.value >= 0 &&
+            update.trades >= 0
     }
 
     // L-6: a message that cannot be read at all is a bad price, also when it was a candle.
