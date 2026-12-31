@@ -19,6 +19,7 @@ For builders, test writers, reviewers and verifiers. Read `CLAUDE.md` first.
 - Every cell of a state table gets a test, including ignored events. Read the table as data, and do not write 100 tests by hand.
 - Tests do not share data and run in any order.
 - Check results, not calls (V-3). Write where each expected value comes from (V-1).
+- No other comments, except for a problem or special case that made the test the way it is (K-10).
 - Do not use a mocking library. The fakes in `fakes/` are enough.
 - Random tests print their seed. When one fails, rerun with that seed, fix the cause, and keep that case as a permanent test.
 - Do not test Apple's or a library's own behaviour, or simple code without a decision in it.
