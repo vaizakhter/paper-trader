@@ -31,7 +31,7 @@ For builders, test writers, reviewers and verifiers. Read `CLAUDE.md` first.
 | Gate | Runs | Time budget | Pass rule |
 |---|---|---|---|
 | Fast | LT-1 to LT-6, CT-1 to CT-6, CT-11, CT-12, MT-1 to MT-5, MT-7, MT-8, T-3, T-6, T-9, T-15, T-17 on JVM | 1 minute | Every change |
-| Full, run by the verifier | Fast tests on iOS simulator, plus LT-7 to LT-9, CT-7, CT-8, CT-13, the long MT-3 run, MT-6, MT-9, MT-10, T-8, T-10, T-11, T-18, T-19, T-20, T-21 | Target 10 minutes. Measure it on the first feature. If it takes longer, use more machines and never fewer tests | Every finished feature |
+| Full, on a local Mac: run by the builder and the reviewer, and by the verifier at the end | Fast tests on iOS simulator, plus LT-7 to LT-9, CT-7, CT-8, CT-13, the long MT-3 run, MT-6, MT-9, MT-10, T-8, T-10, T-11, T-18, T-19, T-20, T-21 | Target 10 minutes. Measure it on the first feature. If it takes longer, use more machines and never fewer tests | Every small pull request and every finished feature |
 | Release | Everything, including LT-10 to LT-12, CT-9, CT-10, T-12, T-13, T-14, T-16 | No limit; the memory run alone takes 30 minutes | Before release |
 
 Coverage: 100% of branches in money, trade and state code; 90% in the rest of the shared code. Coverage shows a line ran, not that it is right, which is why every new piece of code is broken on purpose.

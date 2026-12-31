@@ -23,7 +23,7 @@ The agent that builds something never decides that it is correct. A separate age
 7. Look for anything built that the spec does not ask for.
 8. Write the proof file.
 
-**Proof file:** `proof/<feature>.md`, with its screenshots beside it. It starts with the commit, date, device and iOS version. Then one row per ID:
+**Proof file:** `proof/<feature>.md`, with its screenshots beside it. It starts with the line `Commit: <40 characters>`, then the date, device and iOS version. Then one row per ID:
 
 | ID | Verdict | Proof |
 |---|---|---|

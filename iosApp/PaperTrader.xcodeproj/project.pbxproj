@@ -1,0 +1,356 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		0000000000000000A0000000 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0000000000000000A0000001;
+			proxyType = 1;
+			remoteGlobalIDString = 0000000000000000A0000002;
+			remoteInfo = PaperTrader;
+		};
+		0000000000000000A0000003 = {
+			isa = PBXTargetDependency;
+			target = 0000000000000000A0000002;
+			targetProxy = 0000000000000000A0000000;
+		};
+		0000000000000000A0000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PaperTrader.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0000000000000000A0000005 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0000000000000000A0000006 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		0000000000000000A0000007 /* Home */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Home;
+			sourceTree = "<group>";
+		};
+		0000000000000000A0000020 /* Style */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Style;
+			sourceTree = "<group>";
+		};
+		0000000000000000A0000022 /* The tests read the list of states too (F-90) */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DebugScreen.swift,
+			);
+			target = 0000000000000000A0000014 /* iosAppUITests */;
+		};
+		0000000000000000A0000021 /* Debug */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0000000000000000A0000022 /* The tests read the list of states too (F-90) */,
+			);
+			path = Debug;
+			sourceTree = "<group>";
+		};
+		0000000000000000A0000008 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		0000000000000000A0000009 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../iosAppUITests;
+			sourceTree = "<group>";
+		};
+		0000000000000000A000000A = {
+			isa = PBXGroup;
+			children = (
+				0000000000000000A0000006 /* App */,
+				0000000000000000A0000007 /* Home */,
+				0000000000000000A0000020 /* Style */,
+				0000000000000000A0000021 /* Debug */,
+				0000000000000000A0000008 /* Config */,
+				0000000000000000A0000009 /* UITests */,
+				0000000000000000A000000B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0000000000000000A000000B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0000000000000000A0000004,
+				0000000000000000A0000005,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0000000000000000A000000C = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A000000D = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A000000E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A000000F = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A0000010 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A0000011 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000000000000A0000012 /* Build Kotlin */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Build Kotlin";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\" && ./gradlew \":$KOTLIN_MODULE:embedAndSignAppleFrameworkForXcode\"\n";
+		};
+		0000000000000000A0000002 /* PaperTrader */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000000000000A0000013;
+			buildPhases = (
+				0000000000000000A0000012 /* Build Kotlin */,
+				0000000000000000A000000C,
+				0000000000000000A000000D,
+				0000000000000000A000000E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0000000000000000A0000006 /* App */,
+				0000000000000000A0000007 /* Home */,
+				0000000000000000A0000020 /* Style */,
+				0000000000000000A0000021 /* Debug */,
+			);
+			name = PaperTrader;
+			productName = PaperTrader;
+			productReference = 0000000000000000A0000004;
+			productType = "com.apple.product-type.application";
+		};
+		0000000000000000A0000014 /* iosAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000000000000A0000015;
+			buildPhases = (
+				0000000000000000A000000F,
+				0000000000000000A0000010,
+				0000000000000000A0000011,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0000000000000000A0000003,
+			);
+			fileSystemSynchronizedGroups = (
+				0000000000000000A0000009,
+				0000000000000000A0000020 /* Style */,
+			);
+			name = iosAppUITests;
+			productName = iosAppUITests;
+			productReference = 0000000000000000A0000005;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		0000000000000000A0000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					0000000000000000A0000014 = {
+						TestTargetID = 0000000000000000A0000002;
+					};
+				};
+			};
+			buildConfigurationList = 0000000000000000A0000016;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 0000000000000000A000000A;
+			productRefGroup = 0000000000000000A000000B;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0000000000000000A0000002,
+				0000000000000000A0000014,
+			);
+		};
+		0000000000000000A0000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Debug.xcconfig;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		0000000000000000A0000018 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Profile.xcconfig;
+			buildSettings = {
+			};
+			name = Profile;
+		};
+		0000000000000000A0000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Release.xcconfig;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		0000000000000000A000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Debug.xcconfig;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../$(KOTLIN_MODULE)/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OTHER_LDFLAGS = ("-framework", Shared, "-lsqlite3");
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				PRODUCT_NAME = PaperTrader;
+			};
+			name = Debug;
+		};
+		0000000000000000A000001B /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Profile.xcconfig;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../$(KOTLIN_MODULE)/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OTHER_LDFLAGS = ("-framework", Shared, "-lsqlite3");
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				PRODUCT_NAME = PaperTrader;
+			};
+			name = Profile;
+		};
+		0000000000000000A000001C /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Release.xcconfig;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../$(KOTLIN_MODULE)/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OTHER_LDFLAGS = ("-framework", Shared, "-lsqlite3");
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				PRODUCT_NAME = PaperTrader;
+			};
+			name = Release;
+		};
+		0000000000000000A000001D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Debug.xcconfig;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PaperTrader;
+			};
+			name = Debug;
+		};
+		0000000000000000A000001E /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Profile.xcconfig;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PaperTrader;
+			};
+			name = Profile;
+		};
+		0000000000000000A000001F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 0000000000000000A0000008 /* Config */;
+			baseConfigurationReferenceRelativePath = Release.xcconfig;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PaperTrader;
+			};
+			name = Release;
+		};
+		0000000000000000A0000016 /* Build configuration list for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000000000000A0000017 /* Debug */,
+				0000000000000000A0000018 /* Profile */,
+				0000000000000000A0000019 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0000000000000000A0000013 /* Build configuration list for PaperTrader */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000000000000A000001A /* Debug */,
+				0000000000000000A000001B /* Profile */,
+				0000000000000000A000001C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0000000000000000A0000015 /* Build configuration list for iosAppUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000000000000A000001D /* Debug */,
+				0000000000000000A000001E /* Profile */,
+				0000000000000000A000001F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 0000000000000000A0000001 /* Project object */;
+}

@@ -1,0 +1,6 @@
+#include "Release.xcconfig"
+
+APP_ID = $(APP_BUNDLE_ID).profile
+APP_NAME = Paper Trader P
+KOTLIN_MODULE = fakes
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS

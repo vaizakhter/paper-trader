@@ -67,14 +67,15 @@ Some ID numbers are skipped because those rules were removed. Nothing is missing
 
 ## Commands
 
-Feature 1 creates these. CI runs the same scripts.
+Feature 1 creates these. CI runs the Fast gate and the pull request check on Linux. Everything that needs Xcode runs on a local Mac.
 
 | Command | Does |
 |---|---|
 | `tools/format.sh` | Formats Kotlin and Swift |
 | `tools/lint.sh` | Checks both without changing them, and runs the project searches (T-15) |
 | `tools/fast.sh` | Lint and the Fast gate. Run it before every commit |
-| `tools/full.sh` | The Full gate |
+| `tools/full.sh` | The Full gate for a part, with the Debug build. Needs a Mac. Run it before every pull request |
+| `tools/full.sh --all-builds` | The same, plus the Profile and Release builds and the search of Release. Run it for a finished feature and before `main` |
 | `tools/pr-check.sh` | Size, protected files and proof rules for a pull request |
 | `npx @fission-ai/openspec@2.5.0 validate --all` | Checks the specs. Do not use `--strict`: it refuses long tables, and our state tables stay whole on purpose |
 
