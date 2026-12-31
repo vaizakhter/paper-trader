@@ -7,7 +7,15 @@ import io.github.vaizakhter.papertrader.storage.PaperTraderDatabase
 
 enum class DatabaseChoice { OPENS, DOES_NOT_OPEN }
 
-fun createScenarioApp(database: DatabaseChoice): PaperTrader =
+fun restartApp(
+    old: PaperTrader,
+    scenario: DatabaseChoice?,
+): PaperTrader {
+    old.close()
+    return if (scenario == null) createPaperTrader() else createScenarioApp(scenario)
+}
+
+private fun createScenarioApp(database: DatabaseChoice): PaperTrader =
     createPaperTrader {
         when (database) {
             DatabaseChoice.OPENS -> {

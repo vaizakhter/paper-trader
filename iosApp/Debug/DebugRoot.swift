@@ -32,11 +32,8 @@
     }
 
     private func restart() {
-      paperTrader.close()
-      paperTrader =
-        scenarios.areOn
-        ? CreateScenarioAppKt.createScenarioApp(database: scenarios.database)
-        : CreatePaperTraderKt.createPaperTrader()
+      paperTrader = RestartAppKt.restartApp(
+        old: paperTrader, scenario: scenarios.areOn ? scenarios.database : nil)
       isPageOpen = false
     }
   }
@@ -46,7 +43,7 @@
       safeAreaInset(edge: .top, spacing: 0) {
         if isShown {
           Text("Debug")
-            .textSize(.chartLabel)
+            .textSize(.small)
             .foregroundStyle(Color.mainText)
             .accessibilityIdentifier("debugLabel")
         }

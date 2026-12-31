@@ -10,6 +10,7 @@ final class ScreenTests: XCTestCase {
   func testB10F90N14N15EveryScreenInEverySizeAndDirection() throws {
     let mode = try XCTUnwrap(
       ProcessInfo.processInfo.environment["APPEARANCE"], "tools/full.sh gives the mode")
+    // The chart background in "App colours and text sizes".
     let expected = try XCTUnwrap(["dark": "0B0C0E", "light": "F2F3F5"][mode])
     let normalSize = "UICTContentSizeCategoryL"
     let realApp: DebugScreen? = nil

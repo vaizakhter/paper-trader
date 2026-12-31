@@ -7,6 +7,7 @@ final class DebugPageTests: XCTestCase {
 
     let row = app.buttons["Debug"]
     XCTAssertGreaterThan(row.frame.minY, app.staticTexts["sample"].frame.maxY)
+    XCTAssertGreaterThanOrEqual(row.frame.height, Layout.controlHeight)
     openPage(in: app)
 
     XCTAssertTrue(app.staticTexts["Screens"].exists)
@@ -24,6 +25,8 @@ final class DebugPageTests: XCTestCase {
       XCTAssertTrue(
         inFront("sample", in: app).contains { $0.label == exampleText(of: screen) }, screen.rawValue
       )
+      let buttons = app.buttons.allElementsBoundByIndex.filter(\.isHittable)
+      XCTAssertEqual(buttons.map(\.label), ["Close debug"], screen.rawValue)
       XCTAssertGreaterThanOrEqual(close.frame.height, Layout.controlHeight)
       XCTAssertLessThan(close.frame.midX, app.frame.midX)
       XCTAssertGreaterThan(close.frame.minY, app.frame.height * 0.8)
@@ -36,12 +39,15 @@ final class DebugPageTests: XCTestCase {
     let app = openedApp()
     openPage(in: app)
 
-    for (choice, colour) in [("Dark", "0B0C0E"), ("Light", "F2F3F5"), ("Dark", "0B0C0E")] {
-      app.buttons[choice].tap()
+    // The chart background in "App colours and text sizes".
+    for (choice, colour) in [("1", "0B0C0E"), ("0", "F2F3F5"), ("1", "0B0C0E")] {
+      let dark = app.switches["Dark"]
+      if dark.value as? String != choice { dark.switches.firstMatch.tap() }
       app.buttons[DebugScreen.sampleOpened.rawValue].tap()
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5))
-      XCTAssertEqual(try edgeColours(), [colour], choice)
+      XCTAssertEqual(try edgeColours(), [colour], "Dark: \(choice)")
+      try app.performAccessibilityAudit(for: .contrast)
       close.tap()
     }
   }
@@ -87,6 +93,9 @@ final class DebugPageTests: XCTestCase {
     switchScenarios(in: app)
     waitForSample("Opened: ", in: app)
     XCTAssertTrue(showsDebugLabel(app), "Home")
+    // F-77: at least 15 pt.
+    XCTAssertGreaterThanOrEqual(
+      app.staticTexts["debugLabel"].frame.height, UIFont.systemFont(ofSize: 15).lineHeight - 0.5)
     openPage(in: app)
     XCTAssertTrue(showsDebugLabel(app), "debug page")
     app.buttons[DebugScreen.sampleOpened.rawValue].tap()

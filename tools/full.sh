@@ -3,11 +3,16 @@
 set -e -o pipefail
 cd "$(dirname "$0")/.."
 ran="for a part, without Profile and Release"
-if [ "$1" = --all-builds ]; then
-  ran="with all builds"
-  shift
-fi
-simulator=${1:-iPhone 17e}
+simulator=
+for word in "$@"; do
+  case $word in
+    --all-builds) ran="with all builds" ;;
+    -*) echo "Unknown option: $word"; exit 1 ;;
+    *) [ -z "$simulator" ] || { echo "Only one simulator name, and not also: $word"; exit 1; }
+      simulator=$word ;;
+  esac
+done
+simulator=${simulator:-iPhone 17e}
 SECONDS=0
 
 # One name can exist for several iOS versions. The newest comes last.

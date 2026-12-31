@@ -10,6 +10,7 @@ kotlin {
 
     jvm()
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.getTest("DEBUG").linkerOpts("-lsqlite3")
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -28,6 +29,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
         }
     }
 }
