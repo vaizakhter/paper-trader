@@ -5,12 +5,15 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
@@ -21,10 +24,10 @@ private val TIME_BETWEEN_SCREEN_CHANGES = 1.seconds / SCREEN_CHANGES_PER_SECOND
 
 class LivePrice(
     private val socket: Socket,
-    network: Network,
+    private val network: Network,
     time: TimeSource.WithComparableMarks,
     dispatcher: CoroutineDispatcher,
-    random: Random,
+    private val random: Random,
     private val symbol: String,
 ) {
     private val queue = dispatcher.limitedParallelism(1)
@@ -32,11 +35,22 @@ class LivePrice(
     private val appStart = time.markNow()
     private val shownState = MutableStateFlow<PriceState>(PriceState.Stopped)
 
+    private val interval = MutableStateFlow(START_INTERVAL)
+    private val candleBuffer = CandleBuffer()
+    private val oneAtATime = Mutex()
+
     private var memory = PriceMemory()
     private var connection: Job? = null
+    private var timer: Job? = null
     private var screenUpdate: Job? = null
 
     val state: StateFlow<PriceState> = shownState.asStateFlow()
+
+    val candles: Flow<CandleEvent> = candleBuffer.events
+
+    init {
+        scope.launch { watchNetwork() }
+    }
 
     suspend fun takePrice(): Price? =
         withContext(queue) { priceToTrade(memory, appStart.elapsedNow()) }
@@ -49,50 +63,93 @@ class LivePrice(
         scope.launch { handle(PriceEvent.Background) }
     }
 
+    fun changeInterval(interval: String) {
+        this.interval.value = interval
+    }
+
     private fun handle(event: PriceEvent) {
         val before = memory
-        memory = next(before, event, appStart.elapsedNow())
-        if (memory.connection != before.connection) connection = connect(memory.connection)
-        if (memory.state == PriceState.Stopped || memory.state == PriceState.Disconnected) {
-            connection?.cancel()
+        val current = before.copy(online = network.online.value)
+        memory = next(current, event, appStart.elapsedNow(), random)
+        if (!hasConnection(memory)) connection?.cancel()
+        if (memory.connection != before.connection) {
+            connection = scope.launch { connect(memory.connection) }
+        }
+        if (nextDueEvent(memory)?.event != nextDueEvent(before)?.event) {
+            timer?.cancel()
+            timer = scope.launch { watchTime() }
         }
         updateScreen()
     }
 
-    private fun connect(number: Int): Job =
-        scope.launch {
-            launch { watchTime() }
-            socket.connect(streamAddress(symbol), send = emptyFlow()).collect {
-                handle(priceEvent(number, it))
+    private suspend fun connect(number: Int) =
+        oneAtATime.withLock {
+            val first = interval.value
+            socket
+                .connect(streamAddress(symbol, first, memory.onBackup), intervalMessages(first))
+                .catch { emit(SocketEvent.Closed) }
+                .collect { read(number, it) }
+            handle(PriceEvent.Lost(number))
+        }
+
+    private fun intervalMessages(first: String): Flow<String> =
+        flow {
+            var current = first
+            var nextId = 1
+            interval.collect { chosen ->
+                if (chosen != current) {
+                    val messages = changeIntervalMessages(symbol, current, chosen, nextId)
+                    current = chosen
+                    nextId += messages.size
+                    messages.forEach { emit(it) }
+                }
             }
         }
 
-    private suspend fun CoroutineScope.watchTime() {
-        while (isActive) {
-            delay(memory.since + PRICE_TIME_LIMIT - appStart.elapsedNow())
-            handle(PriceEvent.Timeout)
+    private suspend fun watchTime() {
+        while (true) {
+            val due = nextDueEvent(memory) ?: return
+            delay(due.at - appStart.elapsedNow())
+            handle(due.event)
         }
     }
 
-    private fun priceEvent(
+    private suspend fun watchNetwork() {
+        network.online.collect { online ->
+            handle(if (online) PriceEvent.RetryDue else PriceEvent.Lost(memory.connection))
+        }
+    }
+
+    private fun read(
         number: Int,
         event: SocketEvent,
-    ): PriceEvent =
-        when (event) {
-            SocketEvent.Open -> {
-                PriceEvent.SocketOpen(number)
-            }
+    ) = when (event) {
+        SocketEvent.Open -> handle(PriceEvent.SocketOpen(number))
+        is SocketEvent.Text -> read(number, readPriceMessage(event.text, symbol))
+        is SocketEvent.Refused -> handle(PriceEvent.Lost(number, askedToWait(event)))
+        SocketEvent.Closed -> handle(PriceEvent.Lost(number))
+    }
 
-            is SocketEvent.Text -> {
-                PriceEvent.Message(number, readPriceMessage(event.text, symbol))
-            }
-
-            is SocketEvent.Refused,
-            SocketEvent.Closed,
-            -> {
-                PriceEvent.Lost(number)
-            }
+    private fun read(
+        number: Int,
+        message: PriceMessage,
+    ) = when (message) {
+        is PriceMessage.Candle -> {
+            candleBuffer.add(CandleEvent.Update(message.update))
         }
+
+        PriceMessage.BrokenCandle -> {
+            candleBuffer.add(CandleEvent.Reload)
+        }
+
+        is PriceMessage.GoodPrice,
+        PriceMessage.BadPrice,
+        PriceMessage.Lost,
+        PriceMessage.Reply,
+        -> {
+            handle(PriceEvent.Message(number, message))
+        }
+    }
 
     private fun updateScreen() {
         if (screenUpdate?.isActive == true) return

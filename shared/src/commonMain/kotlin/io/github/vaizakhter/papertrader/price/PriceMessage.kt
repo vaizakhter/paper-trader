@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 internal sealed interface PriceMessage {
@@ -45,10 +47,37 @@ private const val HIGHEST_GOOD_CENTS = 1_000_000_00L
 private const val CENT_DECIMALS = 2
 private const val SATOSHI_DECIMALS = 8
 private const val MAIN_STREAM_HOST = "wss://data-stream.binance.vision"
-private const val START_INTERVAL = "15m"
+private const val BACKUP_STREAM_HOST = "wss://stream.binance.com:9443"
+private const val TOO_MANY_REQUESTS = 429
+private const val BANNED = 418
+private val WAIT_IF_BINANCE_DOES_NOT_SAY = 60.seconds
+internal const val START_INTERVAL = "15m"
 
-internal fun streamAddress(symbol: String): String =
-    "$MAIN_STREAM_HOST/stream?streams=$symbol@aggTrade/$symbol@kline_$START_INTERVAL"
+internal fun streamAddress(
+    symbol: String,
+    interval: String = START_INTERVAL,
+    onBackup: Boolean = false,
+): String {
+    val host = if (onBackup) BACKUP_STREAM_HOST else MAIN_STREAM_HOST
+    return "$host/stream?streams=$symbol@aggTrade/${candleStream(symbol, interval)}"
+}
+
+internal fun changeIntervalMessages(
+    symbol: String,
+    old: String,
+    new: String,
+    firstId: Int,
+): List<String> =
+    listOf(
+        request("UNSUBSCRIBE", candleStream(symbol, old), firstId),
+        request("SUBSCRIBE", candleStream(symbol, new), firstId + 1),
+    )
+
+internal fun askedToWait(refused: SocketEvent.Refused): Duration? =
+    when (refused.status) {
+        TOO_MANY_REQUESTS, BANNED -> refused.retryAfter ?: WAIT_IF_BINANCE_DOES_NOT_SAY
+        else -> null
+    }
 
 internal fun readPriceMessage(
     text: String,
@@ -59,10 +88,10 @@ internal fun readPriceMessage(
 
     val stream = readText(message["stream"]) ?: return PriceMessage.BadPrice
     val data = message["data"] as? JsonObject
-    val candleStream = "$symbol@kline_"
+    val anyCandleStream = candleStream(symbol, interval = "")
     return when {
         stream == "$symbol@aggTrade" -> readTrade(data)
-        stream.startsWith(candleStream) -> readCandle(data, stream.removePrefix(candleStream))
+        stream.startsWith(anyCandleStream) -> readCandle(data, stream.removePrefix(anyCandleStream))
         stream == "!serverShutdown" -> PriceMessage.Lost
         else -> PriceMessage.BadPrice
     }
@@ -72,6 +101,17 @@ internal fun isNewer(
     tradeId: Long,
     last: Long?,
 ): Boolean = last == null || tradeId > last
+
+private fun candleStream(
+    symbol: String,
+    interval: String,
+): String = "$symbol@kline_$interval"
+
+private fun request(
+    method: String,
+    stream: String,
+    id: Int,
+): String = """{"method":"$method","params":["$stream"],"id":$id}"""
 
 private fun readJson(text: String): JsonElement? =
     try {
