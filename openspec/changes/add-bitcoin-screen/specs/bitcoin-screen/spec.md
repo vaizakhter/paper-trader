@@ -16,7 +16,7 @@ This is the **Bitcoin screen**, opened from Home (F-83). From top to bottom. Do 
  <              BTC/USD                    system Back button, returns to Home
  $73,146.00 ▲                  * Live      large live price, direction, status
  +------------------------+--------+
- | candles                | 74,000 |       3 or 4 prices on the right
+ | candles                | 74,000 |       2 to 5 prices on the right
  | - - - - - - - - - - - -|        |       dashed line at the live price
  |                        | 72,000 |
  | volume bars            |        |
