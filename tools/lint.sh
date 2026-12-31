@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 ./gradlew -q ktlintCheck
-# Linux has no Xcode, so CI checks these on its macOS machine.
+# Linux has no Xcode, so these run on a local Mac only.
 if [ "$(uname)" = Darwin ]; then
   xcrun swift-format lint --strict --recursive iosApp iosAppUITests
   tools/compare-builds.sh

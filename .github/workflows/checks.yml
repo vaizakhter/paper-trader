@@ -1,4 +1,5 @@
 # Runs the same scripts as a computer does. It has no secrets and can only read the code (R-12).
+# The checks that need Xcode run on a local Mac: tools/full.sh.
 name: checks
 
 on:
@@ -40,32 +41,3 @@ jobs:
           bash "$script" "$BASE" "$BRANCH" "$INTO"
       - name: Fast gate
         run: JAVA_HOME="$JAVA_HOME_17_X64" tools/fast.sh
-
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.konan
-          key: mac-${{ hashFiles('gradle/**', '**/*.gradle.kts') }}
-      - name: Java 17
-        run: echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
-      - name: Fast gate, builds and simulator tests
-        if: ${{ !(github.base_ref == 'main' && startsWith(github.head_ref, 'feature/')) }}
-        run: |
-          tools/fast.sh
-          tools/build-apps.sh Debug Release
-          ./gradlew -q :shared:iosSimulatorArm64Test :fakes:iosSimulatorArm64Test
-      - name: Full gate
-        if: ${{ github.base_ref == 'main' && startsWith(github.head_ref, 'feature/') }}
-        run: tools/full.sh

@@ -17,7 +17,7 @@ The repository has specs, `CLAUDE.md`, the rules in `docs/`, lint settings and d
 ## Decisions
 
 1. **The first pull request proves the versions.** It saves one row with SQLDelight and shows it in SwiftUI through SKIE, with a Ktor client created. If a pair does not fit, stop and ask (K-15).
-2. **Small shell scripts, not a build framework.** CI calls the same scripts, so a pass on a computer means the same as in CI.
+2. **Small shell scripts, not a build framework.** CI calls the same scripts, so a pass on a computer means the same as in CI. CI has only Linux, so what needs Xcode runs on a local Mac.
 
 | Script | Does |
 |---|---|
@@ -34,4 +34,5 @@ The repository has specs, `CLAUDE.md`, the rules in `docs/`, lint settings and d
 ## Risks / Trade-offs
 
 - [Versions do not fit together] → Found in the first pull request, before other code exists.
-- [CI machines are slower than a local Mac] → The 10-minute target is measured on the first real feature. Add machines, never drop tests.
+- [GitHub does not show that the app builds] → The reviewer runs `tools/full.sh` itself on the same commit and posts the output, before it approves.
+- [The Full gate gets slow] → The 10-minute target is measured on the first real feature. Never drop tests.

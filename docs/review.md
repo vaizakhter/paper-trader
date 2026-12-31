@@ -52,13 +52,15 @@ main                       openspec/changes/<feature>/     approved, not built y
 
 **The ten main states:** Home in profit; Home with the price not live; Home when data cannot open; Bitcoin screen with a live chart; Bitcoin screen that could not refresh; Buy ticket with $500 and the number pad open; Confirm buy; Order filled; Order didn’t go through; Order history with one running, one filled and one not filled order.
 
-**CI (GitHub Actions)**
+**CI (GitHub Actions)** runs on Linux only. The checks that need Xcode run on a local Mac, because waiting for GitHub's Macs would slow the work down.
 
-| When | Machine | Runs |
+| When | Where | Runs |
 |---|---|---|
-| Small pull request | Linux | Fast gate, R-1, R-3, protected files |
-| Small pull request | macOS with Xcode 27.3 | App builds in Debug and Release, Kotlin tests on the iOS simulator |
-| Pull request to `main` | Linux and macOS | Everything above, a Profile build, the Full gate, and R-10 |
+| Every pull request | GitHub, Linux | Fast gate, R-1, R-3, protected files. To `main` also R-10 |
+| Small pull request | Local Mac | `tools/full.sh`, first by the builder and then by the reviewer on the same commit |
+| Finished feature | Local Mac | `tools/full.sh`, by the verifier on the commit it proves |
+
+The reviewer puts the output of its own run in the review. It never uses the builder's. Without a pass on the Mac it may not set `agent-review` to green.
 
 | ID | Rule |
 |---|---|
