@@ -44,12 +44,12 @@ MUST: The body is 70% of its slot and never under 1 pixel wide or 1 pixel tall, 
 
 ### Requirement: C-19 Round numbers on the price scale
 
-MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), 3 or 4 lines, and fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range.
+MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), and shows 2 to 5 lines: use the smallest step that gives at most 5. It fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range.
 
 #### Scenario: Round numbers on the price scale
 
 - **WHEN** visible prices run from $71,480 to $74,210
-- **THEN** 3 or 4 round prices show, with 6% space
+- **THEN** 72,000, 73,000 and 74,000 show, with 6% space, because steps of 500 would give 6 lines
 
 ### Requirement: C-20 Live price line
 
