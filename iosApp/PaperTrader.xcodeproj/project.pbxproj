@@ -34,6 +34,21 @@
 			path = Style;
 			sourceTree = "<group>";
 		};
+		0000000000000000A0000022 /* The tests read the list of states too (F-90) */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DebugScreen.swift,
+			);
+			target = 0000000000000000A0000014 /* iosAppUITests */;
+		};
+		0000000000000000A0000021 /* Debug */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0000000000000000A0000022 /* The tests read the list of states too (F-90) */,
+			);
+			path = Debug;
+			sourceTree = "<group>";
+		};
 		0000000000000000A0000008 /* Config */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Config;
@@ -50,6 +65,7 @@
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
 				0000000000000000A0000020 /* Style */,
+				0000000000000000A0000021 /* Debug */,
 				0000000000000000A0000008 /* Config */,
 				0000000000000000A0000009 /* UITests */,
 				0000000000000000A000000B /* Products */,
@@ -135,6 +151,7 @@
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
 				0000000000000000A0000020 /* Style */,
+				0000000000000000A0000021 /* Debug */,
 			);
 			name = PaperTrader;
 			productName = PaperTrader;

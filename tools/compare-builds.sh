@@ -1,6 +1,4 @@
 #!/bin/bash
-# N-23: asks Xcode for the final settings of Release and Profile, for a phone and for a simulator.
-# Only the allowed ones may differ, and Release may have no debug tools.
 # Usage: tools/compare-builds.sh [folder to check]
 set -e -o pipefail
 cd "${1:-"$(dirname "$0")/.."}"
@@ -19,7 +17,6 @@ resolved() {
   ' <<< "$all"
 }
 
-# Folders named after the build, and values made from the allowed settings, become equal.
 comparable() {
   local id
   id=$(sed -n 's/^ *APP_BUNDLE_ID = //p' <<< "$2")

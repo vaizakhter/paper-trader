@@ -8,7 +8,6 @@ enum Layout {
 }
 
 extension View {
-  /// Everything except the chart is at most 600 points wide and centred, in any window (N-21).
   func contentWidth() -> some View {
     frame(maxWidth: Layout.contentWidth)
       .padding(.horizontal, Layout.sideMargin)

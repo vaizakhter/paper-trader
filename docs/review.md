@@ -58,7 +58,7 @@ main                       openspec/changes/<feature>/     approved, not built y
 |---|---|---|
 | Every pull request | GitHub, Linux | Fast gate, R-1, R-3, protected files. To `main` also R-10 |
 | Small pull request | Local Mac | `tools/full.sh`, first by the builder and then by the reviewer on the same commit |
-| Finished feature | Local Mac | `tools/full.sh`, by the verifier on the commit it proves |
+| Finished feature | Local Mac | `tools/full.sh --all-builds`, by the verifier on the commit it proves |
 
 The reviewer puts the output of its own run in the review. It never uses the builder's. Without a pass on the Mac it may not set `agent-review` to green.
 

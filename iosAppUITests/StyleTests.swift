@@ -1,8 +1,7 @@
 import SwiftUI
 import XCTest
 
-/// `Style/` is compiled into these tests too, so they read the values that the app uses.
-/// Expected values come from "App colours and text sizes" and N-21 in the spec.
+/// The expected values come from "App colours and text sizes" and N-21 in the spec.
 @MainActor
 final class StyleTests: XCTestCase {
   private let colours: [(name: String, colour: Color, dark: String, light: String)] = [
@@ -69,8 +68,8 @@ final class StyleTests: XCTestCase {
   }
 
   func testN21ContentIsAtMost600WideAndCentred() {
-    // Window width, then the left edge and the width of the content. The side margin is 20.
-    let cases: [(CGFloat, CGFloat, CGFloat)] = [
+    // The side margin is 20.
+    let cases: [(window: CGFloat, left: CGFloat, width: CGFloat)] = [
       (375, 20, 335), (639, 20, 599), (640, 20, 600), (641, 20.5, 600), (1024, 212, 600),
     ]
     for (window, left, width) in cases {

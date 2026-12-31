@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** What Home shows until `add-home` builds the real screen. */
 sealed interface SampleState {
     data object Loading : SampleState
 
@@ -20,7 +19,6 @@ sealed interface SampleState {
     ) : SampleState
 }
 
-/** Joins the parts of the app. There is one for the whole app. */
 class PaperTrader internal constructor(
     private val network: AutoCloseable,
     databaseDispatcher: CoroutineDispatcher,
@@ -34,7 +32,7 @@ class PaperTrader internal constructor(
         scope.launch { mutableState.value = addOpening() }
     }
 
-    // Each driver throws its own kind of exception, so K-6 turns all of them into one result here.
+    // Each driver throws its own kind of exception (K-6).
     private fun addOpening(): SampleState =
         try {
             SampleState.Opened(openDatabase().add())

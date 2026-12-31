@@ -39,4 +39,5 @@ They install side by side and never share data.
 |---|---|
 | `tools/format.sh` | Formats Kotlin and Swift |
 | `tools/fast.sh` | Lint, project rules and logic tests. Run it before every commit |
-| `tools/full.sh` | All of that, the three builds, and the tests on a simulator |
+| `tools/full.sh` | All of that, and the tests on a simulator |
+| `tools/full.sh --all-builds` | All of that, and the Profile and Release builds |

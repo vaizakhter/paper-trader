@@ -7,7 +7,11 @@ struct PaperTraderApp: App {
 
   var body: some Scene {
     WindowGroup {
-      HomeScreen(paperTrader: paperTrader)
+      #if DEBUG_TOOLS
+        DebugRoot(paperTrader: paperTrader)
+      #else
+        RunningApp(paperTrader: paperTrader)
+      #endif
     }
   }
 }

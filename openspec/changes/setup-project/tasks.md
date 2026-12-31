@@ -36,7 +36,7 @@ The Debug row, the Screens list and the Scenarios switches, empty except for the
 
 ## 5. Whole feature
 
-- [ ] 5.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
+- [ ] 5.1 Run the Full gate. Verify: `tools/full.sh --all-builds` passes on the feature branch.
 - [ ] 5.2 A verifier in a new session checks every ID. Verify: `proof/setup-project.md` has no Fail, and every Not proven has a reason.
 
 ## Workflow follow-up

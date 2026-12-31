@@ -3,14 +3,14 @@ plugins {
     alias(libs.plugins.skie)
 }
 
-// Debug and Profile link this framework, and Release links the one of `shared` (N-23).
-// Both have the same name, so Swift imports `Shared` in every build.
+// The same name as in `shared`, because Swift imports `Shared` in every build (N-23).
 kotlin {
     jvmToolchain(17)
     compilerOptions { allWarningsAsErrors = true }
 
     jvm()
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.getTest("DEBUG").linkerOpts("-lsqlite3")
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -24,8 +24,12 @@ kotlin {
         commonMain.dependencies {
             api(projects.shared)
         }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
         }
     }
 }

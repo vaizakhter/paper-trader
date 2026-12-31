@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The text sizes of "App colours and text sizes", in points at the phone's normal text size.
 enum TextSize: CGFloat, CaseIterable {
   case chartLabel = 13
   case small = 15
@@ -10,7 +9,6 @@ enum TextSize: CGFloat, CaseIterable {
 }
 
 extension View {
-  /// The system font with equal-width digits. It grows with the user's text size (F-77).
   func textSize(_ size: TextSize) -> some View {
     modifier(GrowingText(size: size))
   }

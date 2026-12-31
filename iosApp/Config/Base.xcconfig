@@ -1,5 +1,3 @@
-// Settings that every build shares.
-
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 TARGETED_DEVICE_FAMILY = 1,2
@@ -19,6 +17,5 @@ GENERATE_INFOPLIST_FILE = YES
 
 APP_BUNDLE_ID = io.github.vaizakhter.papertrader
 
-// Your Apple team and bundle ID go into Local.xcconfig, which is never committed (K-17).
-// It comes last, so that its values win.
+// Local.xcconfig comes last, so that its values win.
 #include? "Local.xcconfig"
