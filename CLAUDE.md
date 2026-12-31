@@ -44,7 +44,7 @@ The decisions are already made. Your job is to build, test and prove, not to des
 7. Use the app yourself and compare it with the requirement. Tests alone never finish a feature.
 8. Commit with the requirement ID and open a small pull request (R-1 to R-4), with the test command and its real output. "Should work" is not a result. A separate reviewer approves it (R-5 to R-8).
 9. When the feature is finished, a separate verifier checks that commit (V-11 to V-17).
-10. Before merging to `main`, the owner reads the code and must understand all of it. If something is unclear, simplify it and verify it again.
+10. The lead agent merges a pull request once its review and checks are green, and a feature into `main` once its proof has no Fail. The owner reads the code when they want. If something is unclear to them, simplify it and verify it again.
 
 **Never:**
 - Add a feature, screen, library, setting, message or animation that is not in the spec.
