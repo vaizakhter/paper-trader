@@ -84,7 +84,7 @@ MUST: Never delete or reset saved data without the user confirming.
 
 ### Requirement: F-35 Start fresh keeps old files together
 
-MUST: Start fresh closes the database, then moves the main file and its `-wal` and `-shm` files together into `Application Support/old-data/<UTC time>/`. Moving only the main file can lose recent trades. If the app is killed or a move fails halfway, the next opening finishes the move before it creates anything new. The time is written like `2026-12-31T14-32-08Z`. If that folder exists, add `-2`, `-3` and so on. Never overwrite old data.
+MUST: Start fresh closes the database, then moves the main file and its `-wal` and `-shm` files together into `Application Support/old-data/<UTC time>/`. Moving only the main file can lose recent trades. If the app is killed or a move fails halfway, the next opening finishes the move before it creates anything new. The time is when the move is finished, written like `2026-12-31T14-32-08Z`. If that folder exists, add `-2`, `-3` and so on. Never overwrite old data.
 
 #### Scenario: Start fresh keeps old files together
 
@@ -160,7 +160,7 @@ MUST: Database cannot open. The app does this: Block trading, keep the file. The
 #### Scenario: Database from a newer version, or read-only
 
 - **WHEN** the file was saved by a newer version of the app, or cannot be written to
-- **THEN** it counts as a failed open, and the file is not changed or deleted
+- **THEN** it counts as a failed open, the file is not deleted, and no saved data in it is changed
 
 ### Requirement: F-17 Every order has its own key
 
