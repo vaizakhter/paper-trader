@@ -30,6 +30,7 @@ class AmountTextTest {
     fun `F-96 other separators of a region are used as they are`() {
         assertEquals("$1\u202F234\u202F567,89", usdText(Cents(123_456_789), france))
         assertEquals("$1\u2019234\u2019567.89", usdText(Cents(123_456_789), switzerland))
+        assertEquals("$1\u066C234\u066C567\u066B89", usdText(Cents(123_456_789), arabic))
     }
 
     @Test

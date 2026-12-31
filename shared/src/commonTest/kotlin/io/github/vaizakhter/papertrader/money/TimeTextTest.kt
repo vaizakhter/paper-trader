@@ -27,7 +27,6 @@ class TimeTextTest {
         assertEquals("8:32 PM", timeText(at, germany.copy(clock24 = false)))
     }
 
-    // F-96 does not say 09:05 or 9:05. Two digits come from "00:00 UTC" in add-chart-drawing.
     @Test
     fun `F-96 every hour on the 24-hour clock`() {
         val expected =
@@ -38,7 +37,6 @@ class TimeTextTest {
         assertEquals(expected, everyHour(clock24))
     }
 
-    // One digit for the hour comes from 2:32 PM in "Region examples".
     @Test
     fun `F-96 every hour on the 12-hour clock`() {
         val expected =
@@ -48,6 +46,43 @@ class TimeTextTest {
                 listOf("6:05 PM", "7:05 PM", "8:05 PM", "9:05 PM", "10:05 PM", "11:05 PM")
 
         assertEquals(expected, everyHour(clock12))
+    }
+
+    // "14:32:08" and "2:32:08 PM" are from the design and the receipt in "Order ticket layout".
+    @Test
+    fun `F-96 the time with seconds on both clocks`() {
+        val afternoon = Instant.parse("2026-12-31T14:32:08Z")
+        val morning = Instant.parse("2026-12-31T09:05:00Z")
+
+        assertEquals("14:32:08", timeWithSecondsText(afternoon, clock24))
+        assertEquals("2:32:08 PM", timeWithSecondsText(afternoon, clock12))
+        assertEquals("09:05:00", timeWithSecondsText(morning, clock24))
+        assertEquals("9:05:00 AM", timeWithSecondsText(morning, clock12))
+    }
+
+    @Test
+    fun `F-96 the time with seconds around midnight and noon`() {
+        val midnight = Instant.parse("2026-12-31T00:00:00Z")
+        val noon = Instant.parse("2026-12-31T12:00:00Z")
+        val last = Instant.parse("2026-12-31T23:59:59.999Z")
+
+        assertEquals("00:00:00", timeWithSecondsText(midnight, clock24))
+        assertEquals("12:00:00 AM", timeWithSecondsText(midnight, clock12))
+        assertEquals("12:00:00", timeWithSecondsText(noon, clock24))
+        assertEquals("12:00:00 PM", timeWithSecondsText(noon, clock12))
+        assertEquals("23:59:59", timeWithSecondsText(last, clock24))
+        assertEquals("11:59:59 PM", timeWithSecondsText(last, clock12))
+    }
+
+    @Test
+    fun `F-96 the time with seconds uses the time zone of that moment`() {
+        // Hand: +5:30 in India, and in Germany +2:00 until 01:00 UTC, then +1:00.
+        val summer = Instant.parse("2026-10-25T00:59:59Z")
+        val winter = Instant.parse("2026-10-25T01:00:00Z")
+
+        assertEquals("6:29:59 AM", timeWithSecondsText(summer, india))
+        assertEquals("02:59:59", timeWithSecondsText(summer, germany))
+        assertEquals("02:00:00", timeWithSecondsText(winter, germany))
     }
 
     @Test
@@ -114,6 +149,13 @@ class TimeTextTest {
         val at = Instant.parse("2026-12-31T12:00:00Z")
 
         assertEquals(allRegions.map { "31 Dec 2026" }, allRegions.map { dateText(at, it) })
+    }
+
+    @Test
+    fun `F-96 the first days of a month have no 0 in front`() {
+        assertEquals("1 Jan 2027", dateText(Instant.parse("2027-01-01T12:00:00Z"), clock24))
+        assertEquals("9 Jan 2027", dateText(Instant.parse("2027-01-09T12:00:00Z"), clock24))
+        assertEquals("10 Jan 2027", dateText(Instant.parse("2027-01-10T12:00:00Z"), clock24))
     }
 
     @Test

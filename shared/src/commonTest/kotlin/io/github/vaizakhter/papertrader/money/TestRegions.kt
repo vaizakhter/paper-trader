@@ -40,7 +40,10 @@ internal val india =
 internal val france = germany.copy(thousands = '\u202F')
 internal val switzerland = germany.copy(decimalPoint = '.', thousands = '\u2019')
 
-internal val allRegions = listOf(unitedStates, germany, india, france, switzerland)
+// iOS writes these two separators where Arabic digits are used.
+internal val arabic = germany.copy(decimalPoint = '\u066B', thousands = '\u066C')
+
+internal val allRegions = listOf(unitedStates, germany, india, france, switzerland, arabic)
 
 // Source: summer time in Germany ended on 25 October 2026 at 01:00 UTC.
 private fun germanOffset(at: Instant): Duration =

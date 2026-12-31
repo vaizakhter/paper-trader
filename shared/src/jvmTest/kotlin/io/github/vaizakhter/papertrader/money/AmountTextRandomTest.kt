@@ -23,9 +23,8 @@ class AmountTextRandomTest {
     @Test
     fun `F-97 a random BTC amount is read back unchanged in every region`() {
         forRandomValues { value, region, seed ->
-            // F-98 does not say if " BTC" may be pasted.
-            val shown = btcText(Satoshis(value), region).removeSuffix(" BTC")
-            val typed = shown.replace(region.thousands.toString(), "")
+            val shown = btcText(Satoshis(value), region)
+            val typed = shown.removeSuffix(" BTC").replace(region.thousands.toString(), "")
             val expected = Amount.Btc(Satoshis(value))
 
             assertEquals(expected, readPasted(shown, AmountUnit.Btc, region), "$shown, $seed")
@@ -43,8 +42,7 @@ class AmountTextRandomTest {
             val midnight = Instant.fromEpochSeconds(day.toEpochDay() * 86_400)
             val expected = "${day.dayOfMonth} ${names[day.monthValue - 1]} ${day.year}"
 
-            // F-96 does not say if day 1 is "1" or "01", so a zero in front is not checked.
-            assertEquals(expected, dateText(midnight, utc).removePrefix("0"))
+            assertEquals(expected, dateText(midnight, utc))
 
             day = day.plusDays(1)
         }

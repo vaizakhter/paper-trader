@@ -3,7 +3,7 @@ package io.github.vaizakhter.papertrader.money
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Expected amounts: by hand from F-20, F-97 and F-98. */
+/** Expected amounts: "Reading an amount" in "Region examples", and by hand from F-20 to F-98. */
 class ReadAmountTest {
     @Test
     fun `F-20 a German phone reads a typed comma as the decimal point`() {
@@ -96,6 +96,72 @@ class ReadAmountTest {
     }
 
     @Test
+    fun `F-20 a typed dollar sign or thousands separator is refused`() {
+        assertAllRefused(
+            ::readTyped,
+            unitedStates,
+            listOf("$500", "$", "1,000", "1,000.50", "1,234,567"),
+        )
+        assertAllRefused(::readTyped, germany, listOf("1.000", "1.000,50"))
+        assertAllRefused(::readTyped, india, listOf("1,00,000"))
+    }
+
+    @Test
+    fun `F-20 a decimal point at the end or the start is read`() {
+        for (read in listOf(::readTyped, ::readPasted)) {
+            assertEquals(usd(0), read("0.", AmountUnit.Usd, unitedStates))
+            assertEquals(usd(500), read("5.", AmountUnit.Usd, unitedStates))
+            assertEquals(usd(50), read(".5", AmountUnit.Usd, unitedStates))
+            assertEquals(btc(0), read("0,", AmountUnit.Btc, germany))
+            assertEquals(btc(500_000_000), read("5,", AmountUnit.Btc, germany))
+            assertEquals(btc(50_000_000), read(",5", AmountUnit.Btc, germany))
+        }
+    }
+
+    @Test
+    fun `F-20 zeros in front do not change the amount`() {
+        for (read in listOf(::readTyped, ::readPasted)) {
+            assertEquals(usd(700), read("007", AmountUnit.Usd, unitedStates))
+            assertEquals(btc(700_000_000), read("007", AmountUnit.Btc, unitedStates))
+            assertEquals(usd(50), read("00.5", AmountUnit.Usd, unitedStates))
+            assertEquals(usd(700), read("0".repeat(40) + "7", AmountUnit.Usd, unitedStates))
+        }
+    }
+
+    @Test
+    fun `F-20 digits of another alphabet are read as 0 to 9`() {
+        // 1234567890 in Arabic, Persian, Hindi and full-width digits.
+        val texts =
+            listOf(
+                "\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660",
+                "\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9\u06F0",
+                "\u0967\u0968\u0969\u096A\u096B\u096C\u096D\u096E\u096F\u0966",
+                "\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17\uFF18\uFF19\uFF10",
+            )
+        for (read in listOf(::readTyped, ::readPasted)) {
+            for (text in texts) {
+                assertEquals(usd(123_456_789_000), read(text, AmountUnit.Usd, unitedStates))
+                assertEquals(
+                    btc(123_456_789_000_000_000),
+                    read(text, AmountUnit.Btc, unitedStates),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `F-20 digits of another alphabet keep the separators of the region`() {
+        // 0.5 and 1,234.50 in Arabic digits.
+        val half = "\u0660\u066B\u0665"
+        val grouped = "\u0661\u066C\u0662\u0663\u0664\u066B\u0665\u0660"
+
+        assertEquals(btc(50_000_000), readTyped(half, AmountUnit.Btc, arabic))
+        assertEquals(usd(123_450), readPasted(grouped, AmountUnit.Usd, arabic))
+        assertEquals(null, readTyped(half, AmountUnit.Btc, unitedStates))
+        assertEquals(null, readPasted(grouped, AmountUnit.Usd, unitedStates))
+    }
+
+    @Test
     fun `F-98 the example is refused on a US phone and read on a German phone`() {
         assertEquals(null, readPasted("1.000,50", AmountUnit.Usd, unitedStates))
         assertEquals(usd(100_050), readPasted("1.000,50", AmountUnit.Usd, germany))
@@ -123,6 +189,50 @@ class ReadAmountTest {
         assertEquals(usd(123_456), readPasted("  $1,234.56  ", AmountUnit.Usd, unitedStates))
         assertEquals(usd(123_456), readPasted(" $1.234,56 ", AmountUnit.Usd, germany))
         assertEquals(btc(978_951), readPasted(" 0.00978951 ", AmountUnit.Btc, unitedStates))
+    }
+
+    @Test
+    fun `F-98 a dollar sign is refused for an amount in BTC`() {
+        for (text in listOf("$500", " $500 ", "$0.5", "$1,000.00")) {
+            assertEquals(null, readPasted(text, AmountUnit.Btc, unitedStates), text)
+        }
+        assertEquals(null, readPasted("$0,5", AmountUnit.Btc, germany))
+    }
+
+    @Test
+    fun `F-98 a dollar sign after the number or apart from it is refused`() {
+        assertAllRefused(
+            ::readPasted,
+            unitedStates,
+            listOf("$ 500", "500$", "500 $", " $ 500 ", "$500$"),
+        )
+    }
+
+    @Test
+    fun `F-98 BTC after the number is allowed for an amount in BTC`() {
+        assertEquals(btc(50_000_000), readPasted("0.5 BTC", AmountUnit.Btc, unitedStates))
+        assertEquals(btc(50_000_000), readPasted("  0.5 BTC  ", AmountUnit.Btc, unitedStates))
+        assertEquals(btc(50_000_000), readPasted("0,5 BTC", AmountUnit.Btc, germany))
+        assertEquals(
+            btc(100_000_000_001),
+            readPasted("1,000.00000001 BTC", AmountUnit.Btc, unitedStates),
+        )
+    }
+
+    @Test
+    fun `F-98 BTC after the number is refused for an amount in USD`() {
+        assertEquals(null, readPasted("0.5 BTC", AmountUnit.Usd, unitedStates))
+        assertEquals(null, readPasted("500 BTC", AmountUnit.Usd, unitedStates))
+        assertEquals(null, readPasted("0,5 BTC", AmountUnit.Usd, germany))
+    }
+
+    @Test
+    fun `F-98 BTC without one clear amount is refused`() {
+        assertAllRefused(
+            ::readPasted,
+            unitedStates,
+            listOf("BTC", " BTC", "$0.5 BTC", "0.5 BTC BTC", "-0.5 BTC", ". BTC", "0.5 ETH"),
+        )
     }
 
     @Test
@@ -193,7 +303,18 @@ class ReadAmountTest {
             ::readPasted,
             unitedStates,
             listOf("", " ", "$", "abc", "$$5", "5$5", "-5", "-$500.00", "$-5", "+5", "1e5") +
-                listOf("5 5", "1 000", "\u20AC5", "5 USD", "5%", ".", ",", "1.2.3", "5 or 6"),
+                listOf(
+                    "5 5",
+                    "1 000",
+                    "\u20AC5",
+                    "5 USD",
+                    "5%",
+                    "5\u00B2",
+                    ".",
+                    ",",
+                    "1.2.3",
+                    "5 or 6",
+                ),
         )
     }
 
@@ -216,12 +337,11 @@ class ReadAmountTest {
         assertEquals(usd(123_456_789), readPasted("$12,34,567.89", AmountUnit.Usd, india))
     }
 
-    // F-98 does not say if " BTC" may be pasted, so these texts leave it out.
     @Test
     fun `F-97 the texts of the table are read back to the same BTC amount`() {
-        assertEquals(btc(978_951), readPasted("0.00978951", AmountUnit.Btc, unitedStates))
-        assertEquals(btc(978_951), readPasted("0,00978951", AmountUnit.Btc, germany))
-        assertEquals(btc(978_951), readPasted("0.00978951", AmountUnit.Btc, india))
+        assertEquals(btc(978_951), readPasted("0.00978951 BTC", AmountUnit.Btc, unitedStates))
+        assertEquals(btc(978_951), readPasted("0,00978951 BTC", AmountUnit.Btc, germany))
+        assertEquals(btc(978_951), readPasted("0.00978951 BTC", AmountUnit.Btc, india))
     }
 
     private fun usd(cents: Long): Amount = Amount.Usd(Cents(cents))
