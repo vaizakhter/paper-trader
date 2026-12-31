@@ -8,12 +8,12 @@ Drawing the candles, and moving through them with touch or VoiceOver.
 
 ### Requirement: C-35 The chart tool is chosen by test
 
-MUST: The drawing tool is **not decided: do not build the chart drawing yet.** The iPhone test in 3.11 chooses it. Until then, build and test `candle-data` and `bitcoin-screen`. Data rules (3.1, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
+MUST: Draw the chart with SwiftUI `Canvas`. It won the simulator test in this change's design. Before release, the same checks run on a real iPhone (CT-9). If `Canvas` fails there, stop and ask the owner. Data rules (C-1 to C-15, 3.2, C-41 to C-44) and the ruler calculation (C-48) are our own code and never depend on the tool.
 
 #### Scenario: The chart tool is chosen by test
 
-- **WHEN** the iPhone test in this change's design has not been done
-- **THEN** no chart drawing is built
+- **WHEN** the checks in this change's design have not passed on a real iPhone
+- **THEN** the app is not released
 
 ### Requirement: C-16 How the chart's height is shared
 
@@ -44,12 +44,12 @@ MUST: The body is 70% of its slot and never under 1 pixel wide or 1 pixel tall, 
 
 ### Requirement: C-19 Round numbers on the price scale
 
-MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), 3 or 4 lines, and fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range.
+MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), and shows 2 to 5 lines: use the smallest step that gives at most 5. It fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range.
 
 #### Scenario: Round numbers on the price scale
 
 - **WHEN** visible prices run from $71,480 to $74,210
-- **THEN** 3 or 4 round prices show, with 6% space
+- **THEN** 72,000, 73,000 and 74,000 show, with 6% space, because steps of 500 would give 6 lines
 
 ### Requirement: C-20 Live price line
 

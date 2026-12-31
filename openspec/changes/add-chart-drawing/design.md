@@ -26,7 +26,7 @@ Test three options, in this order:
 
 Use no other chart library. DGCharts and KSChart are UIKit, TradingView's library runs in a web view, SciChart needs a paid licence, and ChartKit and CandleKit offer less than TradingChart.
 
-Build one small throwaway screen per option on a real iPhone, in a Release build. Use the same saved candles, 150 on screen, 4 live updates a second, and the gestures in 3.4. **Use the first option that passes every check**, and stop there. Record the measured results here.
+Build one small throwaway screen per option, in a Release build. Check on the simulator first, and on a real iPhone before release. Use the same saved candles, 150 on screen, 4 live updates a second, and the gestures in 3.4. **Use the first option that passes every check**, and stop there. Record the measured results here.
 
 **The iPhone:** the owner's own, with a free Apple account. Test apps stop opening after 7 days and are then installed again. A free account allows only a few test apps at a time, so the throwaway chart app uses the Debug build's bundle ID. Write the model and iOS version beside every measured number.
 
@@ -45,13 +45,31 @@ Build one small throwaway screen per option on a real iPhone, in a Release build
 
 The small Home candles (F-84) always use SwiftUI `Canvas`, whichever option wins.
 
-**What we know about TradingChart so far**, from its page and package file only: version 0.1.4, first released in October 2026, 9 commits, one author, no other libraries, its own test suite. It has not been built or run here.
+### Simulator result: `Canvas`
+
+iPhone 17e simulator, iOS 27.2, Release build, on a Mac. 150 candles and 4 updates a second. Each number is the lowest and highest of three rounds.
+
+| | TradingChart 0.1.4 | Swift Charts | `Canvas` |
+|---|---|---|---|
+| CPU while watching, of one core | 24 to 25% | 6 to 8% | **1 to 2%** |
+| CPU while moving | 37 to 42% | 68 to 73% | **16 to 20%** |
+| Frames a second while moving, of 60 | 48 to 50 | 43 to 48 | **60** |
+| Late frames while moving | 121 to 143 ms/s | 100 to 144 ms/s | **0 ms/s** |
+| Memory of the test app | 34 MB | 28 MB | 29 MB |
+| No blank space where Binance has no candles (C-23) | **Fails** | Passes | Passes |
+| The point between the fingers stays in place (C-25) | **Fails**: it zooms around the middle | Same touch code as `Canvas`, not tried by hand | Passes |
+| Swipe glides, and a new candle or older page does not move the view | Glides, the rest was not tried | Same touch code as `Canvas`, not tried by hand | Passes |
+| Its own tests | All pass | - | - |
+
+- TradingChart places candles by time, so the 80 minutes without Binance on 24 March 2023 stay blank. This cannot be turned off without changing its code. It has no network requests, tracking or other libraries.
+- "Late frames" is a simple count of the time between frames on the main thread. It is not Apple's hitch time, so it does not prove N-9.
+- **Simulator speed does not prove phone speed.** The iPhone test decides N-9, N-10 and the final N-18.
+- Not checked for any option: VoiceOver (C-37), the crosshair by touch, the ruler, and iPad.
 
 ## Risks / Trade-offs
 
-- [The library has one author and is new] → It is pinned, used in one file, and the owner reads its code first.
-- [None of the options is smooth enough] → Stop and show the owner the numbers.
+- [`Canvas` is not smooth enough on the iPhone] → Stop and show the owner the numbers.
 
 ## Open Questions
 
-Which tool wins, and the CPU limit (N-18). Both are answered by group 1 and written into the specs before group 2 starts.
+The final CPU limit (N-18), from the iPhone test.

@@ -1,0 +1,130 @@
+model {
+  machines = machine 'State machines' {
+    summary 'Each is one pure function'
+    livePrice = machine 'Live price (2.2)' {
+      stopped = state 'Stopped'
+      connecting = state 'Connecting' { style { color store } }
+      waiting = state 'Waiting' { style { color store } }
+      live = state 'Live' { summary 'The only state that can trade' style { color ours } }
+      disconnected = state 'Disconnected' { style { color stop } }
+      stopped -[event]-> connecting 'Foreground'
+      stopped -[event]-> disconnected 'Foreground, 429 or 418 wait running'
+      connecting -[event]-> waiting 'SocketOpen'
+      waiting -[event]-> live 'GoodPrice'
+      live -[event]-> waiting 'BadPrice'
+      connecting -[event]-> disconnected 'Lost, Timeout'
+      waiting -[event]-> disconnected 'Lost, Timeout'
+      live -[event]-> disconnected 'Lost, Timeout'
+      disconnected -[event]-> connecting 'RetryDue'
+    }
+    orderFlow = machine 'Order (SM-5)' {
+      empty = state 'Empty'
+      invalid = state 'Invalid' { style { color stop } }
+      blocked = state 'Blocked' { style { color store } }
+      ready = state 'Ready' { style { color ours } }
+      confirming = state 'Confirming'
+      confirmOff = state 'ConfirmOff' { style { color store } }
+      submitting = state 'Submitting'
+      filled = state 'Filled' { style { color ours } }
+      rejected = state 'Rejected' { style { color stop } }
+      unknown = state 'Unknown' { summary 'Never resent' style { color store } }
+      empty -[event]-> invalid 'InputInvalid'
+      empty -[event]-> ready 'InputValid'
+      empty -[event]-> blocked 'InputValid, cannot trade yet'
+      invalid -[event]-> ready 'InputValid, PriceFresh'
+      invalid -[event]-> blocked 'InputValid, cannot trade yet'
+      blocked -[event]-> ready 'PriceFresh'
+      ready -[event]-> blocked 'PriceStale'
+      ready -[event]-> invalid 'InputInvalid, no longer fits'
+      blocked -[event]-> invalid 'InputInvalid, no longer fits'
+      ready -[event]-> confirming 'Review'
+      confirming -[event]-> confirmOff 'PriceStale, no longer fits'
+      confirmOff -[event]-> confirming 'PriceFresh, fits again'
+      confirming -[event]-> submitting 'Confirm'
+      submitting -[event]-> filled 'SaveOK'
+      submitting -[event]-> rejected 'SaveFailed, RuleFailed'
+      submitting -[event]-> unknown 'SaveUnknown'
+      unknown -[event]-> filled 'Check now: saved'
+      unknown -[event]-> rejected 'Check now: not saved'
+    }
+    chart = machine 'Chart (3.2)' {
+      hidden = state 'Hidden'
+      loading = state 'Loading' { style { color store } }
+      refreshing = state 'Refreshing' { style { color store } }
+      ready = state 'Ready' { style { color ours } }
+      outdated = state 'Outdated' { style { color store } }
+      failed = state 'Failed' { style { color stop } }
+      hidden -[event]-> loading 'Shown, nothing saved'
+      hidden -[event]-> refreshing 'Shown, candles saved'
+      loading -[event]-> ready 'LoadOK'
+      loading -[event]-> failed 'LoadFailed'
+      refreshing -[event]-> ready 'LoadOK'
+      refreshing -[event]-> outdated 'LoadFailed'
+      ready -[event]-> refreshing 'GapFound'
+      outdated -[event]-> refreshing 'Retry'
+      failed -[event]-> loading 'Retry'
+    }
+    database = machine 'Database (SM-1)' {
+      opening = state 'Opening' { style { color store } }
+      ready = state 'Ready' { summary 'Trading needs this' style { color ours } }
+      failed = state 'Failed' { summary 'Nothing is deleted' style { color stop } }
+      opening -[event]-> ready 'OpenOK'
+      opening -[event]-> failed 'OpenFailed'
+      ready -[event]-> failed 'ReadFailed'
+      failed -[event]-> opening 'Try again, Start fresh'
+    }
+    value = machine 'Portfolio value (SM-6)' {
+      loading = state 'Loading' { style { color store } }
+      live = state 'Live' { style { color ours } }
+      asOf = state 'AsOf' { summary 'Last price, with its time' style { color store } }
+      unpriced = state 'Unpriced' { summary 'BTC is 0, so exact' }
+      loading -[event]-> live 'WalletLoaded, price live'
+      loading -[event]-> asOf 'WalletLoaded, older price'
+      loading -[event]-> unpriced 'WalletLoaded, never a price'
+      live -[event]-> asOf 'PriceStale'
+      asOf -[event]-> live 'PriceFresh'
+      unpriced -[event]-> live 'PriceFresh'
+    }
+    history = machine 'Order history (SM-7)' {
+      loading = state 'Loading' { style { color store } }
+      empty = state 'Empty'
+      ready = state 'Ready' { style { color ours } }
+      loadingMore = state 'LoadingMore' { style { color store } }
+      moreFailed = state 'MoreFailed' { style { color stop } }
+      end = state 'End' { style { color ours } }
+      failed = state 'Failed' { style { color stop } }
+      loading -[event]-> empty 'FirstNone'
+      loading -[event]-> ready 'FirstSome, more exist'
+      loading -[event]-> end 'FirstSome, all shown'
+      loading -[event]-> failed 'FirstFailed'
+      empty -[event]-> end 'OrderSaved'
+      ready -[event]-> loadingMore 'NearEnd'
+      loadingMore -[event]-> ready 'PageOK, more exist'
+      loadingMore -[event]-> end 'PageOK, last page'
+      loadingMore -[event]-> moreFailed 'PageFailed'
+      moreFailed -[event]-> loadingMore 'Retry'
+      failed -[event]-> loading 'Retry, OrderSaved'
+    }
+    older = machine 'Older candles (SM-8)' {
+      idle = state 'Idle'
+      loading = state 'Loading' { style { color store } }
+      failed = state 'Failed' { style { color stop } }
+      end = state 'End' { style { color ours } }
+      idle -[event]-> loading 'NearStart, under 50 left'
+      loading -[event]-> idle 'PageOK'
+      loading -[event]-> end 'PageLast, or 3,000 loaded'
+      loading -[event]-> failed 'PageFailed'
+      failed -[event]-> loading 'Retry'
+    }
+  }
+}
+
+views 'States' {
+  view statePrice of machines.livePrice { title 'Live price' description 'Background leads to Stopped from every state. Timeout is 10 s.' include * autoLayout LeftRight }
+  view stateOrder of machines.orderFlow { title 'Order' description 'Not drawn: Cancel returns to the ticket, Dismiss closes a result, clearing the amount gives Empty.' include * autoLayout TopBottom }
+  view stateChart of machines.chart { title 'Chart' description 'Background leads to Hidden from every state. A new interval gives Loading, or Refreshing if candles are saved.' include * autoLayout LeftRight }
+  view stateDatabase of machines.database { title 'Database' include * autoLayout LeftRight }
+  view stateValue of machines.value { title 'Portfolio value' include * autoLayout LeftRight }
+  view stateHistory of machines.history { title 'Order history' description 'A new filter or Start fresh leads to Loading from every state.' include * autoLayout LeftRight }
+  view stateOlder of machines.older { title 'Older candles' description 'A changed interval leads to Idle from every state.' include * autoLayout LeftRight }
+}
