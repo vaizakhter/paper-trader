@@ -91,6 +91,21 @@ private fun decide(
         PriceEvent.RetryDue -> retry(memory, now)
     }
 
+internal fun networkReturns(
+    memory: PriceMemory,
+    now: Duration,
+): PriceMemory =
+    when (memory.state) {
+        PriceState.Connecting,
+        PriceState.Disconnected,
+        -> if (mustWait(memory, now)) memory else connect(memory, now)
+
+        PriceState.Stopped,
+        PriceState.Waiting,
+        is PriceState.Live,
+        -> memory
+    }
+
 internal fun nextDueEvent(memory: PriceMemory): DueEvent? =
     when (memory.state) {
         PriceState.Stopped -> {

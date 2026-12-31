@@ -4,6 +4,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
+import kotlin.concurrent.Volatile
 
 sealed interface CandleEvent {
     data class Update(
@@ -26,13 +27,15 @@ internal class CandleBuffer {
             extraBufferCapacity = CANDLE_BUFFER_SIZE,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
+
+    @Volatile
     private var lastNumber = 0L
 
     val events: Flow<CandleEvent> =
         flow {
-            var expected: Long? = null
+            var expected = lastNumber + 1
             waiting.collect {
-                if (expected != null && it.number != expected) emit(CandleEvent.Reload)
+                if (it.number != expected) emit(CandleEvent.Reload)
                 expected = it.number + 1
                 emit(it.event)
             }

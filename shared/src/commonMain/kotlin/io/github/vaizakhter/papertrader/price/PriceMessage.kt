@@ -51,6 +51,7 @@ private const val BACKUP_STREAM_HOST = "wss://stream.binance.com:9443"
 private const val TOO_MANY_REQUESTS = 429
 private const val BANNED = 418
 private val WAIT_IF_BINANCE_DOES_NOT_SAY = 60.seconds
+private val SHORTEST_ASKED_WAIT = 1.seconds
 internal const val START_INTERVAL = "15m"
 
 internal fun streamAddress(
@@ -75,8 +76,13 @@ internal fun changeIntervalMessages(
 
 internal fun askedToWait(refused: SocketEvent.Refused): Duration? =
     when (refused.status) {
-        TOO_MANY_REQUESTS, BANNED -> refused.retryAfter ?: WAIT_IF_BINANCE_DOES_NOT_SAY
-        else -> null
+        TOO_MANY_REQUESTS, BANNED -> {
+            refused.retryAfter?.takeIf { it >= SHORTEST_ASKED_WAIT } ?: WAIT_IF_BINANCE_DOES_NOT_SAY
+        }
+
+        else -> {
+            null
+        }
     }
 
 internal fun readPriceMessage(

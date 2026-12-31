@@ -21,6 +21,7 @@ import kotlin.time.TimeSource
 
 private const val SCREEN_CHANGES_PER_SECOND = 4
 private val TIME_BETWEEN_SCREEN_CHANGES = 1.seconds / SCREEN_CHANGES_PER_SECOND
+private val TIME_BETWEEN_INTERVAL_CHANGES = 1.seconds
 
 class LivePrice(
     private val socket: Socket,
@@ -67,12 +68,17 @@ class LivePrice(
         this.interval.value = interval
     }
 
-    private fun handle(event: PriceEvent) {
+    private fun handle(event: PriceEvent) =
+        follow(
+            next(memory.copy(online = network.online.value), event, appStart.elapsedNow(), random),
+        )
+
+    private fun follow(decided: PriceMemory) {
         val before = memory
-        val current = before.copy(online = network.online.value)
-        memory = next(current, event, appStart.elapsedNow(), random)
-        if (!hasConnection(memory)) connection?.cancel()
-        if (memory.connection != before.connection) {
+        memory = decided
+        val isNewConnection = memory.connection != before.connection
+        if (isNewConnection || !hasConnection(memory)) connection?.cancel()
+        if (isNewConnection) {
             connection = scope.launch { connect(memory.connection) }
         }
         if (nextDueEvent(memory)?.event != nextDueEvent(before)?.event) {
@@ -102,6 +108,7 @@ class LivePrice(
                     current = chosen
                     nextId += messages.size
                     messages.forEach { emit(it) }
+                    delay(TIME_BETWEEN_INTERVAL_CHANGES)
                 }
             }
         }
@@ -116,7 +123,11 @@ class LivePrice(
 
     private suspend fun watchNetwork() {
         network.online.collect { online ->
-            handle(if (online) PriceEvent.RetryDue else PriceEvent.Lost(memory.connection))
+            if (online) {
+                follow(networkReturns(memory, appStart.elapsedNow()))
+            } else {
+                handle(PriceEvent.Lost(memory.connection))
+            }
         }
     }
 
