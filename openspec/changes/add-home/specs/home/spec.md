@@ -111,13 +111,14 @@ The app MUST match everything below.
 
 Start: `Loading`
 
-| State | WalletLoaded | PriceFresh | PriceStale | WalletChanged |
-|---|---|---|---|---|
-| Loading | Live / AsOf / Unpriced | - | - | - |
-| Live | - | Live | AsOf | Live |
-| AsOf | - | Live | - | AsOf |
-| Unpriced | - | Live | - | Unpriced |
+| State | WalletLoaded | PriceFresh | PriceStale | WalletChanged | Reopening |
+|---|---|---|---|---|---|
+| Loading | Live / AsOf / Unpriced | - | - | - | Loading |
+| Live | - | Live | AsOf | Live | Loading |
+| AsOf | - | Live | - | AsOf | Loading |
+| Unpriced | - | Live | - | Unpriced | Loading |
 
+- `Reopening` means that SM-1 went from `Failed` to `Opening`, by Try again or Start fresh (F-95).
 - `AsOf` uses the last price and shows its time.
 - `Unpriced` means no price has ever been saved. BTC is always 0 then, because every trade saves its price (F-21).
 

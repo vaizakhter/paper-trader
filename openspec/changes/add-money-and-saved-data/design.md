@@ -48,10 +48,15 @@ sealed interface SaveResult {
     data object Unknown : SaveResult          // the database could not be read again
 }
 sealed interface OpenResult { data object Ready : OpenResult; data object CannotOpen : OpenResult; data object DoesNotMatch : OpenResult }
+data class LastPrice(val price: Price, val at: Instant)
+data class Wallet(val usd: Cents, val btc: Satoshis, val lastPrice: LastPrice?)
 interface Ledger {                            // an interface because the fakes replace it (K-2)
     suspend fun open(): OpenResult
     suspend fun startFresh(): OpenResult
-    suspend fun save(order: OrderRequest, price: Price): SaveResult
+    val wallet: StateFlow<Wallet?>            // null until open, then changes only after a save (F-23)
+    // Checks the key first (F-66). A null price means not Live: a new order is then price_lost.
+    suspend fun save(order: OrderRequest, price: Price?): SaveResult
+    suspend fun saveLastPrice(last: LastPrice)   // F-25. The caller decides when
     suspend fun find(id: String): SavedOrder?
 }
 ```
@@ -63,7 +68,7 @@ interface Ledger {                            // an interface because the fakes 
 
 Every example must fail for at least one planted bug. "Sell $100" catches normal rounding, which "Sell $200" lets pass. "Buy 0.2 BTC" catches floating point, which the other rows let pass.
 
-Bugs to plant for MT-10: round in the user's favour; use normal rounding; always round up; always round down; use floating point; skip the minimum; skip the balance recheck; allow a repeated order ID; use an old balance from memory; use the popup's opening price; save without a transaction; count a not filled order in the replay; save an unknown result as not filled; check the key last; check the key outside the transaction; accept a repeated key with a changed amount.
+Bugs to plant for MT-10: round in the user's favour; use normal rounding; always round up; always round down; use floating point; skip the minimum; skip the balance recheck; allow a repeated order ID; use an old balance from memory; use the popup's opening price; save without a transaction; count a not filled order in the replay; save an unknown result as not filled; check the key last; ask for a live price before checking the key; check the key outside the transaction; accept a repeated key with a changed amount.
 
 **Database settings in tests:** MT-2, MT-3, MT-4 and T-17 use `synchronous=OFF`, because they test sums and order, not power loss. At about 4 ms per safe save, 50,000 orders would take over 3 minutes and 1,000,000 over an hour, which does not fit the gates. MT-5, MT-6, MT-7 and T-6 use the real settings (F-39).
 
