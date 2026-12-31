@@ -35,6 +35,9 @@ sealed interface Quote {
     data object Overflow : Quote
 }
 fun quote(side: Side, amount: Amount, price: Price): Quote
+// F-11, on the USD side of the quote. The ticket and `save` both ask this function (K-4, K-8).
+// Selling the whole balance is exempt. `quote` already refuses less than 1 cent.
+fun meetsMinimum(side: Side, usd: Cents, wholeBalance: Boolean): Boolean
 
 // storage
 data class OrderRequest(
