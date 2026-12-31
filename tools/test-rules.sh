@@ -1,5 +1,6 @@
 #!/bin/bash
 # Plants one break at a time in a copy. rules.sh must find each one and name its file.
+# compare-builds.sh must find the ones that only show in the final settings.
 cd "$(dirname "$0")/.." || exit 1
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
@@ -46,6 +47,7 @@ swift=iosApp/Home/HomeScreen.swift
 kotlin=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader/app/PaperTrader.kt
 config=iosApp/Config
 project=iosApp/PaperTrader.xcodeproj/project.pbxproj
+scheme=iosApp/PaperTrader.xcodeproj/xcshareddata/xcschemes/PaperTrader.xcscheme
 
 add B-11 $swift 'import WebKit'
 add B-11 $swift 'import class UIKit.UIView'
@@ -70,6 +72,33 @@ change N-23 $project '1,/PRODUCT_NAME = PaperTrader;/s/PRODUCT_NAME = PaperTrade
 
 change K-17 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 DEVELOPMENT_TEAM = ABCDE12345;/'
 add K-17 $config/Base.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
+
+add K-17 $config/Extra.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
+change N-23 $scheme '/<ArchiveAction/s/Release/Profile/'
+change N-23 fakes/build.gradle.kts 's/isStatic = true/isStatic = true; optimized = false/'
+
+# final <file> <sed command>: plants a change that Release must not get.
+final() {
+  fresh
+  sed "$2" "$1" > "$copy/$1"
+  cmp -s "$1" "$copy/$1" && echo "The planted change did nothing: $2"
+  planted=$((planted + 1))
+  if tools/compare-builds.sh "$copy" | grep -q '^N-23: Release has the debug tools'; then
+    found=$((found + 1))
+  else
+    echo "Not found in the final settings: $2"
+  fi
+}
+
+final $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/'
+final $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/'
+final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/'
+final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/'
+
+# A person's own bundle ID is not a break.
+fresh
+echo 'APP_BUNDLE_ID = com.example.mytrader' > "$copy/$config/Local.xcconfig"
+tools/compare-builds.sh "$copy" > /dev/null || { echo "An own bundle ID must pass"; exit 1; }
 
 echo "Planted breaks: $found of $planted found"
 [ $found = $planted ]

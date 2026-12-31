@@ -30,9 +30,11 @@ forbid N-20 "no check for the iOS version" \
 
 config=iosApp/Config
 project=iosApp/PaperTrader.xcodeproj/project.pbxproj
+scheme=iosApp/PaperTrader.xcodeproj/xcshareddata/xcschemes/PaperTrader.xcscheme
 
 # K-17: Local.xcconfig is the only place for a team, and git ignores it.
-if grep -HnE 'DEVELOPMENT_TEAM' $config/{Base,Debug,Profile,Release}.xcconfig $project; then
+if grep -rn 'DEVELOPMENT_TEAM' --include='*.xcconfig' --include=project.pbxproj \
+  --exclude=Local.xcconfig iosApp; then
   echo "K-17: an Apple team belongs in Local.xcconfig"
   failed=1
 fi
@@ -74,6 +76,19 @@ awk '
   /(KOTLIN_[A-Z_]+|SWIFT_[A-Z_]+|APP_ID|APP_NAME) = / { bad = 1 }
   END { for (b in count) if (count[b] % 3 != 0) bad = 1; exit bad }
 ' $project || differs $project "the builds must differ only through their settings files"
+
+# N-23: the App Store gets Release, and speed is measured on Profile.
+for use in ArchiveAction:Release ProfileAction:Profile; do
+  grep -q "<${use%:*} buildConfiguration=\"${use#*:}\"" "$scheme" ||
+    differs "$scheme" "${use%:*} must use ${use#*:}"
+done
+
+# N-23: both Kotlin modules build their framework the same way. Only `fakes` exports `shared`.
+framework() {
+  sed -n '/^    jvmToolchain/,/^    }$/p' "$1" | grep -v 'export(projects.shared)'
+}
+[ "$(framework shared/build.gradle.kts)" = "$(framework fakes/build.gradle.kts)" ] ||
+  differs fakes/build.gradle.kts "the framework settings must match shared"
 
 [ $failed = 0 ] && echo "Rules: all passed"
 exit $failed
