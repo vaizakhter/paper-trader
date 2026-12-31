@@ -77,10 +77,46 @@ interface Ledger {                            // an interface because the fakes 
     val wallet: StateFlow<Wallet?>            // null until open, then changes only after a save (F-23)
     // Checks the key first (F-66). A null price means not Live: a new order is then price_lost.
     suspend fun save(order: OrderRequest, price: Price?): SaveResult
-    suspend fun saveLastPrice(last: LastPrice)   // F-25. The caller decides when
+    suspend fun saveLastPrice(last: LastPrice): Boolean   // F-25. false if it was not saved
     suspend fun find(id: String): SavedOrder?
 }
+// The app's Ledger. All work runs on `dispatcher`, one call at a time (F-37, F-38).
+class SqlLedger(files: DatabaseFiles, clock: Clock, dispatcher: CoroutineDispatcher) : Ledger
+// The phone's part of the ledger: one version for iOS, one for tests (K-2).
+// Paths are inside the app's folder, such as "paper-trader.db" and "old-data/2026-12-31T14-32-08Z".
+interface DatabaseFiles {
+    fun openDriver(): SqlDriver               // opens or creates paper-trader.db
+    fun exists(path: String): Boolean
+    fun move(from: String, to: String)        // makes missing folders, and fails if `to` exists
+}
+
+// SM-1, in app
+sealed interface DatabaseState {
+    data object Opening : DatabaseState
+    data object Ready : DatabaseState
+    data class Failed(val problem: DataProblem) : DatabaseState
+}
+enum class DataProblem { CannotOpen, DoesNotMatch }
+sealed interface DatabaseEvent {
+    data object OpenOK : DatabaseEvent
+    data class OpenFailed(val problem: DataProblem) : DatabaseEvent
+    data object ReadFailed : DatabaseEvent    // goes to Failed(CannotOpen)
+    data object Retry : DatabaseEvent
+    data object ResetConfirmed : DatabaseEvent
+}
+fun next(state: DatabaseState, event: DatabaseEvent): DatabaseState
+// F-25, in app: true if the last save was 5 s ago or more, or there was none
+fun lastPriceIsDue(now: Instant, savedAt: Instant?): Boolean
 ```
+
+The tables, for tests that write directly:
+
+| Table | Columns |
+|---|---|
+| `wallet`, always one row | `usd`, `btc`, `last_price`, `last_price_at` |
+| `orders` | `number`, `id`, `status`, `reason`, `side`, `asked_unit` (`usd` or `btc`), `asked`, `usd`, `btc`, `price`, `at`, `usd_after`, `btc_after` |
+
+Amounts are whole cents and satoshis, and times are UTC milliseconds. The version of the database is `PRAGMA user_version`, now 1.
 
 2. **Multiply first, divide last, on whole numbers.** BTC = cents x 100,000,000 / price. The remainder decides rounding up. Overflow is checked before multiplying.
 3. **The rules are also in the database.** Checks on the tables refuse negative balances, empty amounts and repeated keys, so wrong code cannot save them.
@@ -94,6 +130,8 @@ Bugs to plant for MT-10: round in the user's favour; use normal rounding; always
 **Database settings in tests:** MT-2, MT-3, MT-4 and T-17 use `synchronous=OFF`, because they test sums and order, not power loss. At about 4 ms per safe save, 50,000 orders would take over 3 minutes and 1,000,000 over an hour, which does not fit the gates. MT-5, MT-6, MT-7 and T-6 use the real settings (F-39).
 
 When a fuzz test fails, it prints its seed. Rerun with that seed, fix the cause, and keep that case as a permanent test.
+
+6. **Start fresh can be finished later (F-35).** The files first go into `old-data/unfinished/`, and renaming that folder to the time is the last step. So the next opening sees from the folder alone that a move was cut off. Deciding by which files are missing was rejected, because SQLite also makes and removes `-wal` and `-shm` by itself.
 
 ## Risks / Trade-offs
 
