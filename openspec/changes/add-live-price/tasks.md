@@ -25,7 +25,7 @@ Connecting, retrying, waiting for Binance and the backup host.
 
 - [ ] 3.1 Write the tests for L-1, L-14, L-15, L-16, L-17, L-18, L-19, L-20, L-21, "How failures are counted", X-8. Verify: each one fails for the right reason before the code exists.
 - [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
-- [ ] 3.3 Make LT-7, LT-8, LT-9 pass. Verify: paste the real output into the pull request.
+- [ ] 3.3 Make LT-7, LT-8, LT-9 pass. Verify: paste the real output into the pull request. LT-7 runs with 2 million updates on every change, and with 20 million when `LONG_TESTS=true` is set, which the verifier does.
 
 ## 4. status-and-speed
 

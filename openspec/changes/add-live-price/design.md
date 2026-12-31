@@ -32,10 +32,15 @@ class LivePrice(
     dispatcher: CoroutineDispatcher, random: Random, symbol: String,
 ) {
     val state: StateFlow<PriceState>          // for screens, at most 4 changes a second
-    val candles: Flow<CandleUpdate>           // passed on to the chart, never read here
+    val candles: Flow<CandleEvent>            // passed on to the chart, never read here
     suspend fun takePrice(): Price?           // the newest good price, or null if not Live
     fun enterForeground()
     fun enterBackground()
+    fun changeInterval(interval: String)      // "15m" until it is called. A reconnect keeps the last one
+}
+sealed interface CandleEvent {
+    data class Update(val update: CandleUpdate) : CandleEvent
+    data object Reload : CandleEvent          // an update was lost (L-14) or broken (2.8)
 }
 ```
 
@@ -101,10 +106,16 @@ sealed interface SocketEvent {
     data object Closed : SocketEvent          // also any error
 }
 interface Network { val online: StateFlow<Boolean> }
+// The real one. It always ends with Refused or Closed, whatever goes wrong.
+class BinanceSocket(client: HttpClient) : Socket
 ```
 
+   Part 3 may be split: 3a is the connection logic against the fake socket, and 3b is `BinanceSocket`. The tests of 3b run on the JVM against a small Ktor server on the same machine, which plays Binance (LT-8). That server is a test library only.
+
 2. **One queue handles everything (L-11).** `takePrice` goes through the same queue as prices and disconnects, so it cannot return a price that has just died.
-3. **The live price, not a locked quote.** A market order fills at the live price, so no quote with a countdown is offered.
+3. **Tries go on while the phone says it has no network (L-17, L-19).** They are not counted as failures. Waiting only for the network to return was rejected: if iOS reports it wrongly, the app would never connect.
+4. **Candle requests come with the chart.** Their failure count, their host and the L-20 wait for REST are built in `add-bitcoin-screen`, where the first request is made.
+5. **The live price, not a locked quote.** A market order fills at the live price, so no quote with a countdown is offered.
 
 An order uses the exact live WebSocket price. "Live" has no standard time limit, so we chose 10 s.
 
