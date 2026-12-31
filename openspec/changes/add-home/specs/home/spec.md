@@ -193,12 +193,12 @@ The first two use the amber Waiting icon and the style in F-58. Try again is the
 
 ### Requirement: F-77 Readable text and contrast
 
-MUST: Text is at least 15 pt, except chart labels at 13 pt. All of it grows with the user's text size. Text contrast is at least 4.5 to 1 in light and dark.
+MUST: At the iPhone's normal text size, text is at least 15 pt, except chart labels at 13 pt. All of it follows the user's text size, so it is smaller if the user chose smaller text. Text contrast is at least 4.5 to 1 in light and dark.
 
 #### Scenario: Readable text and contrast
 
 - **WHEN** Home and the Bitcoin screen are measured in light and dark
-- **THEN** text is at least 15 pt, chart labels 13 pt, and contrast at least 4.5 to 1
+- **THEN** at the normal text size, text is at least 15 pt, chart labels 13 pt, and contrast at least 4.5 to 1
 
 ### Requirement: F-78 Largest text
 
