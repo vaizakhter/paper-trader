@@ -26,13 +26,81 @@ sealed interface PriceState {
     data class Live(val price: Price) : PriceState
     data object Disconnected : PriceState
 }
-class LivePrice(socket: Socket, clock: Clock, network: Network, random: Random, symbol: String) {
+class LivePrice(
+    socket: Socket, network: Network,
+    time: TimeSource.WithComparableMarks,     // elapsed time, never the phone's clock (L-10)
+    dispatcher: CoroutineDispatcher, random: Random, symbol: String,
+) {
     val state: StateFlow<PriceState>          // for screens, at most 4 changes a second
     val candles: Flow<CandleUpdate>           // passed on to the chart, never read here
     suspend fun takePrice(): Price?           // the newest good price, or null if not Live
     fun enterForeground()
     fun enterBackground()
 }
+```
+
+   Names for part 1, `price-messages`. This one file knows Binance's format (L-22), and it decides nothing about trading.
+
+```kotlin
+sealed interface PriceMessage {
+    data class GoodPrice(val price: Price, val tradeId: Long) : PriceMessage
+    data object BadPrice : PriceMessage       // L-6, also a message that cannot be read at all
+    data class Candle(val update: CandleUpdate) : PriceMessage
+    data object BrokenCandle : PriceMessage   // a live candle that is broken by 2.8
+    data object Lost : PriceMessage           // a reply with an error, or serverShutdown
+    data object Reply : PriceMessage          // a successful reply, ignored
+}
+data class CandleUpdate(
+    val interval: String, val start: Instant,
+    val open: Price, val high: Price, val low: Price, val close: Price,
+    val volume: Satoshis, val trades: Long, val finished: Boolean,
+)
+fun readPriceMessage(text: String, symbol: String): PriceMessage
+fun isNewer(tradeId: Long, last: Long?): Boolean   // L-7. `last` is null on a new connection
+```
+
+   `Price` and `Satoshis` come from `money/` (K-4).
+
+   Names for part 2, `price-states`. One function decides everything (K-3), and `LivePrice` only runs it in its queue.
+
+```kotlin
+data class PriceMemory(
+    val state: PriceState = PriceState.Stopped,
+    val connection: Int = 0,                  // goes up by 1 on entering Connecting (L-9)
+    val lastTradeId: Long? = null,            // null again on a new connection (L-7)
+    val since: Duration = Duration.ZERO,      // when the 10 s of 2.2 started
+    val askedToWaitUntil: Duration? = null,   // the end of a 429 or 418 wait (L-20)
+)
+sealed interface PriceEvent {
+    data object Foreground : PriceEvent
+    data object Background : PriceEvent
+    data class SocketOpen(val connection: Int) : PriceEvent
+    data class Message(val connection: Int, val message: PriceMessage) : PriceEvent
+    data class Lost(val connection: Int) : PriceEvent
+    data object Timeout : PriceEvent
+    data object RetryDue : PriceEvent
+}
+// `now` is the time since the app started, as elapsed time.
+fun next(memory: PriceMemory, event: PriceEvent, now: Duration): PriceMemory
+fun priceToTrade(memory: PriceMemory, now: Duration): Price?   // null unless L-3 is true at `now`
+```
+
+   `priceToTrade` checks the 10 s itself, so a timer that fires late cannot let an old price through. The table's `GoodPrice`, `BadPrice`, `OlderPrice` and `Candle` are all `Message`, and `isNewer` tells the first and third apart.
+
+   Names for part 3, `connection`:
+
+```kotlin
+interface Socket {
+    // Collecting it connects. Cancelling it closes the connection fully before it returns (L-15).
+    fun connect(address: String, send: Flow<String>): Flow<SocketEvent>
+}
+sealed interface SocketEvent {
+    data object Open : SocketEvent
+    data class Text(val text: String) : SocketEvent
+    data class Refused(val status: Int, val retryAfter: Duration?) : SocketEvent   // 429, 418, 403, 451, 5xx
+    data object Closed : SocketEvent          // also any error
+}
+interface Network { val online: StateFlow<Boolean> }
 ```
 
 2. **One queue handles everything (L-11).** `takePrice` goes through the same queue as prices and disconnects, so it cannot return a price that has just died.

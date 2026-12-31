@@ -31,6 +31,20 @@ Open one combined stream: `/stream?streams=btcusdt@aggTrade/btcusdt@kline_<inter
 
 Candle buffer size (L-14): 64 updates.
 
+**Exact format.** A value is read only if it is written the way Binance writes it. Anything else cannot be read, and the app never guesses.
+
+| Value | Can be read |
+|---|---|
+| Price and volume | Text of plain digits, with or without a point and digits after it: `"51075.05000000"`, `"100"`. Not `"5.1e4"`, `"+51075.05"`, `"051075.05"`, `"51,075.05"`, spaces, or a JSON number |
+| Trade ID, candle start, number of trades | A whole JSON number, 0 or more. Not text |
+| Finished | `true` or `false`. Not text |
+| Interval | `k.i`, and it must be the interval in the stream name |
+
+- A readable message from another symbol, or from a kind of stream other than `aggTrade` and `kline`, is a bad price (L-6). A late candle of an interval the user has just left is not: it is ignored (C-5), and the price stays `Live`.
+- A live candle is broken if a field is missing or cannot be read, if a price in it is bad by the limits of L-6, or if its high is below its low (as in C-14). It reloads the chart and does not block trading.
+- Extra fields are ignored, so Binance can add some.
+- If a field appears twice, the last one counts, as the JSON library reads it. Binance does not send this, so the app has no check of its own for it.
+
 Other messages on this connection:
 
 | Message | Do |

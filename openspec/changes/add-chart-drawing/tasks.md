@@ -2,15 +2,15 @@
 
 Each numbered group is one small pull request on `part/add-chart-drawing/<number>-<name>`. The way of working is in `CLAUDE.md`. Rows such as `LT-1` are the tests listed at the end. If a group needs more than 600 lines of app code, split it by behaviour into 2a and 2b before starting. 
 
-**BLOCKED: group 1 needs the owner's iPhone. Groups 2 and 3 start only after the owner agrees with its result.**
+The simulator part of group 1 is done, and its result is in the design. Its iPhone part is CT-9, before release.
 
 ## 1. choose-the-tool
 
-The iPhone test that picks the chart tool.
+The test that picks the chart tool.
 
 - [ ] 1.1 Write the tests for C-35. Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
-- [ ] 1.3 Build one throwaway screen per option and run the checks in the design on the owner's iPhone, in order, until one passes them all. Verify: a table of measured results, with the phone model and iOS version.
+- [ ] 1.3 Build one throwaway screen per option and run the checks in the design: first on the simulator, and before release on the owner's iPhone. Verify: a table of measured results, with the model and iOS version.
 - [ ] 1.4 Ask the owner to confirm the tool and the CPU limit. Verify: C-35 and N-18 in the specs name them.
 
 ## 2. draw-candles

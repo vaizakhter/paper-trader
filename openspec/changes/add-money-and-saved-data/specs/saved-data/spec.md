@@ -215,12 +215,22 @@ MUST: Save a not filled order with its reason, in its own save after the trade i
 
 ### Requirement: F-66 The key is checked first
 
-MUST: Check the key first, before price, balance or minimum, inside the same database transaction that saves the order. If the key is already saved, return the saved result and change nothing.
+MUST: Check the key first, before price, balance or minimum, inside the same database transaction that saves the order. If the key is already saved, return the saved result and change nothing. This needs no live price. Only a new order needs one, and without it the new order is saved as not filled with `price_lost`.
 
 #### Scenario: The key is checked first
 
 - **WHEN** a saved key is sent again after the balance ran out
 - **THEN** the first result comes back, not "not enough"
+
+#### Scenario: A finished order arrives again without a live price
+
+- **WHEN** a filled order is sent again while the price is not `Live`
+- **THEN** its saved "filled" result comes back, and balances do not change
+
+#### Scenario: A new order arrives without a live price
+
+- **WHEN** an order with a new key is sent while the price is not `Live`
+- **THEN** it is saved as not filled with `price_lost`, and balances do not change
 
 ### Requirement: F-68 A key cannot be reused for another order
 
@@ -249,7 +259,7 @@ The app MUST match everything below.
 | Case | Result |
 |---|---|
 | Double tap on Confirm, or the same order from two threads | One order. Both get the same result. |
-| Sent again after it filled | The saved result. Balances do not change. |
+| Sent again after it filled | The saved result, also when the price is not live. Balances do not change. |
 | Sent again after it was not filled | The saved "not filled" result. It does not run again. |
 | App killed before the save finished | Nothing was saved. The app never resends by itself. |
 | App killed after the save finished | The order is on the Order history page. |
