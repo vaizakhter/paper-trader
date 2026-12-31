@@ -90,15 +90,23 @@ final() {
   fi
 }
 
-final $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/'
-final $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/'
-final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/'
-final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/'
+# Only Xcode knows the final settings. Linux has none, so the Mac checks these in CI.
+if [ "$(uname)" = Darwin ]; then
+  final $config/Base.xcconfig 's/^SWIFT_VERSION/SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS;&/;y/;/\n/'
+  final $config/Base.xcconfig 's/^SWIFT_VERSION/OTHER_SWIFT_FLAGS = -DDEBUG_TOOLS;&/;y/;/\n/'
+  final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphoneos*]" = fakes;/'
+  final $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 "KOTLIN_MODULE[sdk=iphonesimulator*]" = fakes;/'
 
-# A person's own bundle ID is not a break.
-fresh
-echo 'APP_BUNDLE_ID = com.example.mytrader' > "$copy/$config/Local.xcconfig"
-tools/compare-builds.sh "$copy" > /dev/null || { echo "An own bundle ID must pass"; exit 1; }
+  # A person's own bundle ID is not a break.
+  fresh
+  echo 'APP_BUNDLE_ID = com.example.mytrader' > "$copy/$config/Local.xcconfig"
+  tools/compare-builds.sh "$copy" > /dev/null || { echo "An own bundle ID must pass"; exit 1; }
+
+  # Neither is a folder with the name of a build.
+  mkdir "$copy/My Profile"
+  mv "$copy/iosApp" "$copy/My Profile"
+  tools/compare-builds.sh "$copy/My Profile" > /dev/null || { echo "Any folder must pass"; exit 1; }
+fi
 
 echo "Planted breaks: $found of $planted found"
 [ $found = $planted ]
