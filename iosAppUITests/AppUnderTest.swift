@@ -26,13 +26,15 @@ extension XCTestCase {
     return try XCTUnwrap(Int(text.label.dropFirst("Opened: ".count)))
   }
 
-  /// Right after turning an iPad, the audit once found low contrast that was not there.
-  func waitUntilSettled(_ app: XCUIApplication, landscape: Bool) {
+  /// Right after turning an iPad, the audit once found low contrast that was not there, and once the
+  /// edges were still black in two pictures in a row.
+  func waitUntilSettled(_ app: XCUIApplication, landscape: Bool, background: String) throws {
     let end = Date(timeIntervalSinceNow: 20)
     var last = XCUIScreen.main.screenshot().pngRepresentation
     while Date() < end {
       let next = XCUIScreen.main.screenshot().pngRepresentation
-      if (app.frame.width > app.frame.height) == landscape && next == last { return }
+      let hasTurned = (app.frame.width > app.frame.height) == landscape
+      if try hasTurned && next == last && edgeColours() == [background] { return }
       last = next
     }
     XCTFail("The screen did not come to rest")

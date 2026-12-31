@@ -60,6 +60,9 @@ add B-11 $swift 'import SafariServices'
 add N-17 $kotlin 'import androidx.compose.runtime.Composable'
 add N-17 $kotlin 'val view = platform.UIKit.UIView()'
 add N-17 $swift 'let cents = value.rounded()'
+add N-17 $swift 'let text = String(format: "%.2f", price)'
+add N-17 $swift 'let text = price.formatted(.currency(code: "USD"))'
+add N-17 $swift 'let price = NSDecimalNumber(string: text)'
 add B-10 $swift 'let currency = "USDT"'
 add N-22 $config/Base.xcconfig 'INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES'
 add N-22 $config/Base.xcconfig 'INFOPLIST_KEY_UIRequiresFullScreen = YES'
@@ -71,6 +74,8 @@ add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
 main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
 ios=${main/commonMain/iosMain}
 sql=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/SampleOpening.sq
+sqm=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/1.sqm
+fakes=fakes/src/commonMain/kotlin/io/github/vaizakhter/papertrader/fakes
 use='import io.github.vaizakhter.papertrader'
 add F-13 $main/money/New.kt 'val fee: Double? = null'
 add F-13 $main/orders/New.kt 'val fee = cents.toFloat()'
@@ -85,6 +90,12 @@ add F-13 $main/money/New.kt 'val text = "${c * 0.5}"'
 add F-13 $main/price/New.kt 'val price = text.toDoubleOrNull()'
 add F-13 $ios/storage/New.kt 'val cents: Double? = null'
 add F-13 $sql 'CREATE TABLE fee (usd REAL NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd real NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd float NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd double NOT NULL);'
+add F-13 $sql 'CREATE TABLE fee (usd numeric NOT NULL);'
+add F-13 $sqm 'ALTER TABLE wallet ADD COLUMN fee REAL;'
+add F-13 $fakes/New.kt 'val price = 72840.05'
 add F-30 $sql 'change: UPDATE savedOrder SET usd = 0;'
 add F-30 $sql "$(printf 'remove:\nDELETE\nFROM trades;')"
 add F-30 $sql 'swap: INSERT OR REPLACE INTO orders VALUES (?);'
@@ -92,6 +103,7 @@ add F-30 $sql 'add: INSERT INTO savedOrder VALUES (?) ON CONFLICT(id) DO UPDATE 
 add F-30 $sql 'remove: DROP TABLE savedOrder;'
 add F-30 $sql 'change: ALTER TABLE trades ADD COLUMN fee INTEGER;'
 add F-30 $sql 'change: UPDATE main."savedOrder" SET usd = 0;'
+add F-30 $sqm 'UPDATE savedOrder SET usd = 0;'
 add F-34 $kotlin 'val folder = NSCachesDirectory'
 add F-34 $swift 'let folder = FileManager.default.temporaryDirectory'
 add F-37 $kotlin 'val dispatcher = Dispatchers.Main'
@@ -105,6 +117,18 @@ add K-1 $main/price/New.kt 'val ledger = io.github.vaizakhter.papertrader.storag
 add K-1 $main/chart/New.kt "$use.storage.Ledger"
 add K-1 $main/orders/New.kt "$use.chart.Candle"
 add K-1 $main/storage/New.kt "$use.price.LivePrice"
+for part in money orders storage; do
+  add K-1 $main/$part/New.kt 'import io.ktor.client.HttpClient'
+done
+for part in money price chart orders app; do
+  add K-1 $main/$part/New.kt 'import app.cash.sqldelight.db.SqlDriver'
+done
+add K-1 $ios/price/New.kt 'import app.cash.sqldelight.driver.native.NativeSqliteDriver'
+add K-1 $main/orders/New.kt "$use.storage.PaperTraderDatabase"
+add B-10 $main/orders/New.kt 'val currency = "USDT"'
+add B-10 $main/app/New.kt 'val text = "Buy for $amount usdt"'
+add B-10 $main/app/New.kt 'val pair = "BTCUSDT"'
+add B-10 $main/price/New.kt 'val pair = "BTC/USDT"'
 ours='sealed interface PriceState {
     data class Live(
         val price: Price,
@@ -120,6 +144,8 @@ add K-5 $kotlin "$ours"'val a = when (state) { is Live -> 1; else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (reason) { Reason.under_minimum -> 1 else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (reason) { null, TooSmall -> 1; else -> 0 }'
 add K-5 $kotlin "$ours"'val a = when (state) { is PriceState.Live if state.price > 0 -> 1; else -> 0 }'
+add K-5 $kotlin "$ours$(printf 'val a = when {\n    state is Live -> 1\n    state is PriceState.Off -> { 2 }\n    else -> 0\n}')"
+add K-5 $kotlin "$ours"'val a = when { reason == Reason.TooSmall -> 1; else -> 0 }'
 add K-5 $kotlin "$ours$(printf 'val a = when (event) {\n    1 -> when (state) {\n        Off -> 1\n        else -> 0\n    }\n    else -> 2\n}')"
 add K-5 $kotlin "$ours$(printf 'val a = when (state) {\n    is Live -> when (state) {\n        Off -> 1\n        else -> 0\n    }\n    Off -> 2\n}')"
 add K-6 $kotlin "$(printf 'fun a() = try { b() } catch (_: Exception) {\n    // later\n}')"
@@ -164,6 +190,8 @@ good $main/orders/New.kt "$ours"'val a = when (code) { HttpStatusCode.TooSmall -
 good $main/orders/New.kt "$ours$(printf 'object Other : Closeable\nobject Low : PriceState\nval a = when (b) { Other -> 1; else -> 0 }')"
 good $main/orders/New.kt "$ours"'val a = when (error) { is IOException -> 1; else -> 0 }'
 good $main/orders/New.kt "$ours"'val a = when (size) { MAX_SIZE -> TooSmall; else -> Off }'
+good $main/orders/New.kt "$ours$(printf 'val a = when {\n    state !is Live -> 1\n    usd < minimum -> 2\n    else -> 0\n}')"
+good $main/orders/New.kt "$ours"'val a = when { usd < minimum -> TooSmall; else -> Off }'
 # Xcode writes the scheme like this when it saves.
 perl -0pi -e 's/<(\w+Action) buildConfiguration="(\w+)"/<$1\n      buildConfiguration = "$2"/g' "$copy/$scheme"
 cmp -s "$scheme" "$copy/$scheme" && echo "The scheme did not change"
@@ -173,6 +201,12 @@ good $main/money/New.kt '// 0.2 BTC at 72,840.00 rounds up'
 good $main/money/New.kt "$(printf '/**\n * Whole cents, never a Double.\n */\nval range = 1..5 // not 0.5')"
 good $main/price/New.kt 'val price = "72840.05"'
 good $main/chart/New.kt 'val pixels = 0.5'
+good $main/price/New.kt 'val pair = "BTCUSDT"'
+good $main/chart/New.kt 'val stream = "btcusdt@kline_1m"'
+good $main/orders/New.kt '// Binance has "USDT", and the app says USD'
+good $main/price/New.kt 'import io.ktor.client.HttpClient'
+good $main/chart/New.kt 'import io.ktor.client.HttpClient'
+good $main/storage/New.kt 'import app.cash.sqldelight.db.SqlDriver'
 good $main/orders/New.kt '// Never update orders'
 good $sql '-- Never update orders'
 good $sql 'add: INSERT INTO savedOrder VALUES (?) ON CONFLICT(id) DO NOTHING;'
@@ -233,6 +267,16 @@ final() {
   tools/compare-builds.sh "$own" > "$own/output" || true
 }
 
+noticed() {
+  local name=$1 message=$2
+  planted=$((planted + 1))
+  if grep -q "^$message" "$copy/final$name/output"; then
+    found=$((found + 1))
+  else
+    echo "Not found in the final settings: number $name"
+  fi
+}
+
 # Linux has no Xcode.
 if [ "$(uname)" = Darwin ]; then
   rm -rf "${copy:?}"/*
@@ -252,23 +296,19 @@ if [ "$(uname)" = Darwin ]; then
   # A folder with an odd name must not hide a difference.
   final '/C# [2]' $config/Base.xcconfig \
     's/^SWIFT_VERSION/GCC_OPTIMIZATION_LEVEL[config=Profile] = 0;&/;y/;/\n/' &
+  final 6 $config/Base.xcconfig 's/^IPHONEOS_DEPLOYMENT_TARGET = .*/IPHONEOS_DEPLOYMENT_TARGET = 18.0/' &
+  final 7 $config/Base.xcconfig 's/^TARGETED_DEVICE_FAMILY = .*/TARGETED_DEVICE_FAMILY = 1/' &
+  final 8 $config/Debug.xcconfig 's/^APP_ID = .*/APP_ID = $(APP_BUNDLE_ID)/' &
+  final 9 $config/Release.xcconfig 's/^SWIFT_OPTIMIZATION_LEVEL = .*/SWIFT_OPTIMIZATION_LEVEL = -Onone/' &
+  final 10 $config/Release.xcconfig 's/^KOTLIN_FRAMEWORK_BUILD_TYPE = .*/KOTLIN_FRAMEWORK_BUILD_TYPE = debug/' &
   wait
-  for number in 1 2 3 4; do
-    planted=$((planted + 1))
-    if grep -q '^N-23: Release has the debug tools' "$copy/final$number/output"; then
-      found=$((found + 1))
-    else
-      echo "Not found in the final settings: number $number"
-    fi
-  done
-  for name in 5 '/C# [2]'; do
-    planted=$((planted + 1))
-    if grep -q '^N-23: Release and Profile have different' "$copy/final$name/output"; then
-      found=$((found + 1))
-    else
-      echo "Not found in the final settings: number $name"
-    fi
-  done
+  for number in 1 2 3 4; do noticed $number 'N-23: Release has the debug tools'; done
+  for name in 5 '/C# [2]'; do noticed "$name" 'N-23: Release and Profile have different'; done
+  noticed 6 'N-19: debug must have IPHONEOS_DEPLOYMENT_TARGET'
+  noticed 7 'N-19: debug must have TARGETED_DEVICE_FAMILY'
+  noticed 8 'N-23: the three builds need three bundle IDs'
+  noticed 9 'N-23: release must have SWIFT_OPTIMIZATION_LEVEL'
+  noticed 10 'N-23: release must have KOTLIN_FRAMEWORK_BUILD_TYPE'
   if ! grep -q 'iphonesimulator: .* compared' "$copy/final/C# Profile [1]/fakes/output"; then
     echo "An own bundle ID and any folder must pass"
     exit 1
