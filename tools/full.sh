@@ -16,12 +16,14 @@ device=$(xcrun simctl list devices available | grep "^ *$simulator (" | tail -1 
 xcrun simctl bootstatus "$device" -b > /dev/null
 # ui_tests <light or dark> [only this test class]
 ui_tests() {
-  local log=build/apps/ui-tests-$1.log
+  local log=build/apps/ui-tests-$1.log summary
   xcrun simctl ui "$device" appearance "$1"
   xcodebuild test -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
     -destination "id=$device" -derivedDataPath build/apps ${2:+"-only-testing:$2"} \
     > "$log" 2>&1 || { tail -60 "$log"; exit 1; }
-  echo "Screen tests, $1:$(grep -E 'Executed [1-9][0-9]* tests?' "$log" | tail -1)"
+  # No test at all is not a pass.
+  summary=$(grep -E 'Executed [1-9][0-9]* tests?' "$log" | tail -1)
+  echo "Screen tests, $1:$summary"
 }
 ui_tests dark iosAppUITests/ScreenTests
 ui_tests light

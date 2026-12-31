@@ -7,7 +7,7 @@ The repository has specs, `CLAUDE.md`, the rules in `docs/`, lint settings and d
 ## Goals / Non-Goals
 
 **Goals:**
-- One command each for lint, the Fast gate and the Full gate, the same on a computer and in CI.
+- One command each for lint, the Fast gate and the Full gate. CI runs lint and the Fast gate with the same commands. The Full gate runs on a local Mac.
 - Debug, Profile and Release builds that differ only as the spec says.
 
 **Non-Goals:**
@@ -26,7 +26,7 @@ The repository has specs, `CLAUDE.md`, the rules in `docs/`, lint settings and d
 | `tools/rules.sh` | The searches in T-15 |
 | `tools/fast.sh` | Lint, then every Fast gate test |
 | `tools/full.sh` | Fast, then the Full gate |
-| `tools/pr-check.sh` | R-1 size, R-3 test files, R-9 protected files, R-10 proof commit |
+| `tools/pr-check.sh` | R-1 size, R-3 test files, R-9 protected files, R-10 proof commit, R-13 last part, and which branch may go where |
 
 3. **`fakes/` is a separate Kotlin module.** The Debug and Profile apps link a framework that contains it; Release links one that does not. A build flag inside one framework was rejected, because the code would still be in the file.
 4. **The debug list is Swift data.** Each state has a name and a function that makes its screen. The screenshot tests read the same list.

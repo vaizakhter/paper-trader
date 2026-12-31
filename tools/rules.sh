@@ -38,28 +38,29 @@ forbid N-20 "no check for the iOS version" \
 
 # Kotlin that ships: not the tests.
 code=(shared/src/*Main fakes/src/*Main)
-main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
 
-forbid F-13 "money is never floating point" \
-  '\b(Double|Float)\b|\.to(Double|Float)\(|^[^/*"]*\b[0-9][0-9_]*\.[0-9]' \
-  kt $main/{money,price,orders,storage,app}
-forbid F-13 "money is never floating point" '\b(REAL|FLOAT|DOUBLE|NUMERIC)\b' sq shared
 forbid F-34 "the database is never in a cache or temporary folder" \
   'NSCachesDirectory|NSTemporaryDirectory|[cC]achesDirectory|temporaryDirectory' \
   'kt swift' "${code[@]}" iosApp
 forbid F-37 "the database is never on the main thread" \
-  'Dispatchers\.Main|\brunBlocking\b' kt "${code[@]}"
+  'Dispatchers\.Main|\bMainScope\b|\brunBlocking\b' kt "${code[@]}"
 forbid K-7 "every task has an owner" '\bGlobalScope\b' kt shared fakes
 forbid K-6 "never ignore an error" '\brunCatching\b' kt "${code[@]}"
 forbid K-6 "never ignore an error" '\btry\?' swift iosApp
 forbid K-14 "no forced values" '!!' kt shared fakes
 forbid N-16 "only HTTPS and WSS" \
   '\b(http|ws)://|NSAllowsArbitraryLoads|NSExceptionAllowsInsecure' \
-  'kt swift plist xcconfig pbxproj' "${code[@]}" iosApp
+  'kt swift xcconfig pbxproj' "${code[@]}" iosApp
+# Every plist names Apple's http:// address in its first lines, before any value.
+forbid N-16 "only HTTPS and WSS" \
+  '(^|>)[^<"]*\b(http|ws)://|NSAllowsArbitraryLoads|NSExceptionAllowsInsecure' plist iosApp
 forbid N-16 "no keys" \
   'PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|([kK]ey|KEY|[sS]ecret|SECRET|[pP]assword|PASSWORD|[tT]oken|TOKEN) *(: *String *)?= *"[^"]' \
   'kt kts swift plist xcconfig pbxproj properties toml yml' "${code[@]}" iosApp gradle .github \
   gradle.properties build.gradle.kts shared/build.gradle.kts fakes/build.gradle.kts
+forbid N-16 "no keys" \
+  '([kK]ey|KEY|[sS]ecret|SECRET|[pP]assword|PASSWORD|[tT]oken|TOKEN)(\[[^]]*\])*( *= *[^ ]|</key>)' \
+  'plist xcconfig properties' iosApp gradle gradle.properties
 forbid N-16 "no tracking" \
   '[fF]irebase|[cC]rashlytics|[sS]entry|[aA]mplitude|[mM]ixpanel|[aA]ppsflyer|AdSupport|AppTrackingTransparency|identifierForVendor' \
   'kt kts swift plist toml pbxproj' shared fakes iosApp gradle
@@ -67,8 +68,8 @@ forbid N-16 "no tracking" \
 # K-1: what each part may not know, from the table in docs/code.md.
 part() {
   local name=$1 others=$2
-  forbid K-1 "$name may not use this part" \
-    "^import io\.github\.vaizakhter\.papertrader\.($others)\." kt "$main/$name"
+  forbid K-1 "$name may not use this part" "\bio\.github\.vaizakhter\.papertrader\.($others)\." \
+    kt shared/src/*Main/kotlin/io/github/vaizakhter/papertrader/"$name"
 }
 part money 'price|chart|orders|storage|app'
 part price 'orders|storage|app'
@@ -77,32 +78,109 @@ part orders 'chart|app'
 part storage 'price|app'
 forbid N-23 "shared never uses the fakes" 'papertrader\.fakes|projects\.fakes' 'kt kts' shared
 
-# These can span several lines, so grep cannot find them.
-# K-5: `else` in a `when` that has a branch for a type or a name with a capital letter.
+# These need the code without its comments, or can span several lines, so grep cannot find them.
+# F-13: floating-point types and numbers, everywhere in `shared` but in the chart, and in SQL.
+# K-5: `else` in a `when` that has a branch for one of our states: a sealed type, a type that
+# belongs to it, or a value of an enum. A type is known by its last names, not by its imports.
 # K-6: a `catch` with nothing in it, or only a comment. F-30: SQL that changes saved orders.
 if ! find shared fakes iosApp \( -name build -prune \) -o -type f \
-  \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -ne '
+  \( -name '*.kt' -o -name '*.swift' -o -name '*.sq' \) -print0 | xargs -0 perl -0777 -e '
   sub found {
-    my ($id, $what, $at) = @_;
-    my $line = 1 + (substr($_, 0, $at) =~ tr/\n//);
-    print "$id: $what\n$ARGV:$line\n";
+    my ($id, $what, $file, $text, $at) = @_;
+    my $line = 1 + (substr($text, 0, $at) =~ tr/\n//);
+    print "$id: $what\n$file:$line\n";
     $bad = 1;
   }
-  if ($ARGV =~ /\.kt$/) {
-    while (/\bwhen\s*(\((?:[^()]|(?1))*\))\s*(\{(?:[^{}]|(?2))*\})/g) {
-      my ($at, $body) = ($-[0], substr($2, 1, -1));
-      1 while $body =~ s/\{[^{}]*\}//g;
-      found("K-5", "no else in a when over our states", $at)
-        if $body =~ /^\s*else\s*->/m && $body =~ /^\s*(is\s|[A-Z][a-z]\w*\s*(\.|,|->))/m;
+  # Empties the comments, and the strings too if asked. Lines keep their numbers. What a string
+  # calculates in ${ } is code, so it stays.
+  sub without {
+    my ($text, $file, $strings) = @_;
+    my $string = $file =~ /\.sq$/ ? qr/\x27[^\x27]*\x27/ :
+      qr/""".*?"""|"(?:\\.|[^"\\\n])*"|\x27(?:\\.[0-9a-fA-F]*|[^\x27\\\n])\x27/s;
+    my $comment = $file =~ /\.sq$/ ? qr/--[^\n]*|\/\*.*?\*\//s : qr/\/\/[^\n]*|\/\*.*?\*\//s;
+    $text =~ s{($string)|($comment)}{
+      my ($kept, $gone) = ($1, $2);
+      if (defined $gone) { $gone =~ tr/\n//cd; " $gone" }
+      elsif ($strings) {
+        (my $lines = $kept) =~ tr/\n//cd;
+        "\"\"" . join(" ", $kept =~ /\$(\{[^{}]*\})/g) . $lines;
+      }
+      else { $kept }
+    }ge;
+    return $text;
+  }
+  for my $file (@ARGV) {
+    open(my $in, "<", $file) or die "$file: $!";
+    my $text = <$in>;
+    $sql{$file} = without($text, $file, 0);
+    $code{$file} = without($text, $file, 1);
+  }
+
+  my $round = qr/(\((?:[^()]|(?-1))*\))/;
+  my $curly = qr/(\{(?:[^{}]|(?-1))*\})/;
+  my @kotlin = grep { /\.kt$/ } @ARGV;
+  for (@code{@kotlin}) {
+    $ours{$1} = 1 while /\bsealed\s+(?:interface|class)\s+(\w+)/g;
+    while (/\benum\s+class\s+(\w+)\s*$round?[^{}]*$curly/g) {
+      $ours{$1} = 1;
+      my $values = substr($3, 1, -1);
+      1 while $values =~ s/\([^()]*\)|\{[^{}]*\}//g;
+      $values =~ s/;.*//s;
+      $ours{$_} = 1 for $values =~ /(\w+)\s*(?:,|$)/g;
     }
   }
-  while (/\bcatch\s*(?:\([^)]*\))?\s*\{(?:\s|\/\/[^\n]*\n|\/\*.*?\*\/)*\}/gs) {
-    found("K-6", "never ignore an error", $-[0]);
+  for (@code{@kotlin}) {
+    while (/\b(?:class|object|interface)\s+(\w+)(?:<[^>]*>)?\s*$round?\s*:\s*(?=([^{}=;]*))/g) {
+      my ($name, $parents) = ($1, $3);
+      $parents =~ s/\b(?:class|object|interface|val|var|fun)\b.*//s;
+      $ours{$name} = 1 if grep { $ours{$_} } $parents =~ /\w+/g;
+    }
   }
-  while (/\b(?:UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|DROP\s+TABLE|ALTER\s+TABLE)\s+["`]?\w*(?:order|trade|ledger)/gi) {
-    found("F-30", "saved orders are never changed or deleted", $-[0]);
+  # State.Live is ours if State is. Live alone is ours if Live is.
+  sub is_ours {
+    my @names = split(/\./, $_[0]);
+    return $ours{@names > 1 ? $names[-2] : $names[0]};
   }
-  END { exit($bad ? 1 : 0) }
+
+  for my $file (@ARGV) {
+    for ($code{$file}) {
+      if ($file =~ m{^shared/src/\w+Main/.*\.kt$} && $file !~ m{/papertrader/chart/}) {
+        while (/\b(?:to|is)?(?:Double|Float)(?:Array|OrNull)?\b|\b\d[\d_]*(?:\.\d|[eE][-+]?\d|[fF]\b)|(?<![\w.)\]])\.\d/g) {
+          found("F-13", "money is never floating point", $file, $_, $-[0]);
+        }
+      }
+      if ($file =~ /^shared\/.*\.sq$/) {
+        while (/\b(?:REAL|FLOAT|DOUBLE|NUMERIC)\b/g) {
+          found("F-13", "money is never floating point", $file, $_, $-[0]);
+        }
+      }
+      # The lookahead does not use up the text, so a `when` inside another one is found too.
+      while ($file =~ /\.kt$/ && /\bwhen\s*(?=$round\s*$curly)/g) {
+        my ($at, $body) = ($-[0], substr($2, 1, -1));
+        1 while $body =~ s/\{[^{}]*\}|\([^()]*\)//g;
+        next unless $body =~ /\belse\s*->/;
+        my @branches = split(/->/, $body);
+        pop @branches;
+        for (@branches) {
+          s/\sif\b[^\n;]*$//;
+          next unless /((?:(?:!?is\s+)?[\w.]+(?:<[^<>]*>)?\s*,\s*)*(?:!?is\s+)?[\w.]+(?:<[^<>]*>)?)\s*,?\s*$/;
+          next unless grep { is_ours($_) } $1 =~ /[\w.]+/g;
+          found("K-5", "no else in a when over our states", $file, $code{$file}, $at);
+          last;
+        }
+      }
+      while (/\bcatch\b(?:\s*\([^)]*\)|[^(){}\n]*)\s*\{\s*\}/g) {
+        found("K-6", "never ignore an error", $file, $_, $-[0]);
+      }
+    }
+    for ($sql{$file}) {
+      my $orders = qr/\s+["`\w.]*(?:order|trade|ledger)/i;
+      while (/\b(?:(?:UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM|(?:INSERT\s+OR\s+)?REPLACE\s+INTO|DROP\s+TABLE(?:\s+IF\s+EXISTS)?|ALTER\s+TABLE)$orders|INSERT\s+(?:OR\s+\w+\s+)?INTO$orders[^;]*?\bDO\s+UPDATE\b)/gi) {
+        found("F-30", "saved orders are never changed or deleted", $file, $_, $-[0]);
+      }
+    }
+  }
+  exit($bad ? 1 : 0);
 '; then
   failed=1
 fi
