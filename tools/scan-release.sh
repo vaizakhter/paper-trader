@@ -9,6 +9,9 @@ names=$(find "${folders[@]}" -name '*.kt' -o -name '*.swift' | sed -E 's#.*/##; 
 failed=0
 
 [ -n "$names" ] || { echo "F-87: no debug names to look for"; exit 1; }
+for folder in "$1" "$2"; do
+  ls -d "$folder"/*.app > /dev/null 2>&1 || { echo "F-87: no app in $folder"; exit 1; }
+done
 for name in $names; do
   if grep -raq "$name" "$1"/*.app; then
     echo "F-87: $name is in the Release app"

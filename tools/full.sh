@@ -12,5 +12,5 @@ tools/build-apps.sh Debug Profile Release
 xcodebuild test -project iosApp/PaperTrader.xcodeproj -scheme PaperTrader \
   -destination "platform=iOS Simulator,name=$simulator" -derivedDataPath build/apps \
   > build/apps/ui-tests.log 2>&1 || { tail -60 build/apps/ui-tests.log; exit 1; }
-grep -E 'Executed [0-9]+ tests?' build/apps/ui-tests.log | tail -1
+grep -E 'Executed [1-9][0-9]* tests?' build/apps/ui-tests.log | tail -1
 echo "Full gate: passed in $((SECONDS / 60)) min $((SECONDS % 60)) s"
