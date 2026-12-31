@@ -4,10 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Every expected value comes from the words of F-11: at least $5.00 on the USD side, exactly
- * $5.00 is allowed, and only the 100% Sell button is exempt.
- */
+/** Expected values: the words of F-11. */
 class MinimumTest {
     @Test
     fun `F-11 buying for 4 dollars 99 is refused`() {

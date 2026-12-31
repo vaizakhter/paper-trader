@@ -2,21 +2,17 @@ package io.github.vaizakhter.papertrader.money
 
 private const val SATOSHIS_IN_1_BTC = 100_000_000L
 
-/** Both sides of a trade, or why there is no trade. */
 sealed interface Quote {
     data class Ok(
         val usd: Cents,
         val btc: Satoshis,
     ) : Quote
 
-    /** One side would be 0. */
     data object TooSmall : Quote
 
-    /** The sum does not fit in a 64-bit number (F-16). */
     data object Overflow : Quote
 }
 
-/** Works out the side that the user did not type, and rounds it against the user (F-14, F-15). */
 fun quote(
     side: Side,
     amount: Amount,
@@ -40,7 +36,7 @@ fun quote(
     return if (usd == 0L || btc == 0L) Quote.TooSmall else Quote.Ok(Cents(usd), Satoshis(btc))
 }
 
-/** Asked before multiplying, because a product that is too large turns into a wrong number (F-16). */
+// A product that is too large turns into a wrong number without any error (F-16).
 private fun fits(
     first: Long,
     second: Long,

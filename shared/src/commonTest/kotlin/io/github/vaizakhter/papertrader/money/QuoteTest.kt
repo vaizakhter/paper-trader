@@ -4,23 +4,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Every sum is cents x 100,000,000 / price for BTC, and satoshis x price / 100,000,000 for USD.
- * "Hand" means calculated by hand from the requirement, with the exact result before rounding.
- */
 class QuoteTest {
-    // The price of "Worked money examples": $51,075.05.
+    // From "Worked money examples".
     private val examplePrice = Price(5_107_505)
 
-    // The lowest and highest good price: above zero and at most $1,000,000 (add-live-price).
+    // From L-6: above zero and at most $1,000,000.
     private val lowestPrice = Price(1)
     private val highestPrice = Price(100_000_000)
 
-    // 31,252,369 x 295,125,532,303 = 9,223,372,036,854,775,807, the largest 64-bit number.
+    // Hand: 31,252,369 x 295,125,532,303 = 9,223,372,036,854,775,807, the largest 64-bit number.
     private val priceAtLimit = Price(31_252_369)
     private val satoshisAtLimit = 295_125_532_303
 
-    // "Worked money examples": both sides come from the table.
+    // The next 6 results are the table of "Worked money examples".
 
     @Test
     fun `F-14 buying for 500 dollars gives the BTC of the worked example`() {
@@ -52,7 +48,7 @@ class QuoteTest {
         assertEquals(ok(usd = 25_537, btc = 500_000), sellBtc(500_000))
     }
 
-    // A sum without a remainder is not rounded. Hand: at $50,000.00, $500.00 is 0.01 BTC.
+    // Hand, for the next 4: at $50,000.00, $500.00 is 0.01 BTC.
 
     @Test
     fun `F-14 buying in USD without a remainder is exact`() {
@@ -73,8 +69,6 @@ class QuoteTest {
     fun `F-15 selling in BTC without a remainder is exact`() {
         assertEquals(ok(usd = 50_000, btc = 1_000_000), sellBtc(1_000_000, Price(5_000_000)))
     }
-
-    // The lowest and highest price (MT-1).
 
     @Test
     fun `F-14 buying in USD works at the lowest price`() {
@@ -100,8 +94,6 @@ class QuoteTest {
         assertEquals(ok(usd = 1, btc = 1), sellUsd(1, highestPrice))
     }
 
-    // Too small: one side would be 0 (design, decision 1).
-
     @Test
     fun `F-15 selling 19 satoshis is too small`() {
         // Hand: 19 x 5,107,505 / 100,000,000 = 0.97 cents, rounded down to 0.
@@ -126,8 +118,6 @@ class QuoteTest {
         assertEquals(ok(usd = 1, btc = 1), sellBtc(1, highestPrice))
     }
 
-    // An amount of 0 makes both sides 0.
-
     @Test
     fun `F-14 buying for 0 dollars is too small`() {
         assertEquals(Quote.TooSmall, buyUsd(0))
@@ -148,7 +138,7 @@ class QuoteTest {
         assertEquals(Quote.TooSmall, sellBtc(0))
     }
 
-    // F-13. Hand: 300,070,000,001 x 30,000,001 = 9,002,100,300,100,000,001. That is
+    // Hand: 300,070,000,001 x 30,000,001 = 9,002,100,300,100,000,001. That is
     // 90,021,003,001 cents and a remainder of 1, which a floating-point number cannot hold.
 
     @Test
@@ -167,12 +157,12 @@ class QuoteTest {
         )
     }
 
-    // F-16 with design decision 2: multiply first, and check the overflow before multiplying.
-    // For USD amounts, hand: the largest 64-bit number / 100,000,000 = 92,233,720,368.54.
+    // Design decision 2 checks the overflow before multiplying, so these limits are on the product.
+    // Hand, for USD amounts: the largest 64-bit number / 100,000,000 = 92,233,720,368.54.
 
     @Test
     fun `F-16 buying for the largest USD amount that fits works`() {
-        // At $1,000,000.00, 1 cent is 1 satoshi.
+        // Hand: at $1,000,000.00, 1 cent is 1 satoshi.
         assertEquals(
             ok(usd = 92_233_720_368, btc = 92_233_720_368),
             buyUsd(92_233_720_368, highestPrice),
@@ -186,7 +176,7 @@ class QuoteTest {
 
     @Test
     fun `F-16 selling for the largest USD amount that fits works`() {
-        // At $1,000,000.00, 1 cent is 1 satoshi. Nothing is added, so nothing overflows.
+        // Hand: at $1,000,000.00, 1 cent is 1 satoshi.
         assertEquals(
             ok(usd = 92_233_720_368, btc = 92_233_720_368),
             sellUsd(92_233_720_368, highestPrice),
@@ -250,9 +240,6 @@ class QuoteTest {
         assertEquals(Quote.Overflow, sellBtc(Long.MAX_VALUE))
     }
 
-    // F-11: the USD side that the minimum is measured on. The sums do not refuse a small order
-    // themselves: they only know "too small" when one side would be 0 (design, decision 1).
-
     @Test
     fun `F-11 amounts around 5 dollars keep their exact USD side`() {
         // Hand: 9,769.94, 9,789.52 and 9,809.09 satoshis, rounded down.
@@ -281,7 +268,7 @@ class QuoteTest {
         assertEquals(ok(usd = 40, btc = 784), sellBtc(784))
     }
 
-    // M-3. The loss is counted in 100,000,000ths of a cent, so it is a whole number.
+    // A loss is below 1 cent, so these two count it in 100,000,000ths of a cent.
 
     @Test
     fun `M-3 a purchase never gains and costs less than 1 cent`() {
@@ -309,8 +296,6 @@ class QuoteTest {
         }
     }
 
-    // M-4: the side that the user typed comes back unchanged.
-
     @Test
     fun `M-4 a typed USD amount is executed exactly`() {
         for (cents in listOf(500L, 50_000, 50_001, 999_999)) {
@@ -326,8 +311,6 @@ class QuoteTest {
             assertEquals(Satoshis(satoshis), assertOk(sellBtc(satoshis)).btc)
         }
     }
-
-    // M-5: the whole balance is one side of the sum, so nothing of it is left.
 
     @Test
     fun `M-5 buying with all of 10000 dollars spends every cent`() {

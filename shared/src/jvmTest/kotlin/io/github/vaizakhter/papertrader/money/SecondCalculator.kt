@@ -2,10 +2,7 @@ package io.github.vaizakhter.papertrader.money
 
 import java.math.BigInteger
 
-/**
- * MT-2: a slow calculator with exact fractions, written only from the words of F-14 and F-15.
- * It works in whole dollars and whole BTC, as the user thinks, and rounds once at the very end.
- */
+/** Source: the words of F-14 and F-15, not the formula in the design (MT-2). */
 internal object SecondCalculator {
     private val centsInADollar = Fraction.of(100)
     private val satoshisInABitcoin = Fraction.of(100_000_000)
@@ -47,7 +44,6 @@ internal object SecondCalculator {
         }
     }
 
-    /** M-3: what the trade costs the user at its own price, in cents. Below 0 is a gain. */
     fun lossInCents(
         side: Side,
         trade: Quote.Ok,
@@ -62,14 +58,12 @@ internal object SecondCalculator {
     }
 }
 
-/** An exact fraction. The bottom is always above 0. */
 internal class Fraction private constructor(
     private val top: BigInteger,
     private val bottom: BigInteger,
 ) : Comparable<Fraction> {
     operator fun times(other: Fraction) = Fraction(top * other.top, bottom * other.bottom)
 
-    /** Only for a divisor above 0. */
     operator fun div(other: Fraction) = Fraction(top * other.bottom, bottom * other.top)
 
     operator fun minus(other: Fraction) =
@@ -78,7 +72,7 @@ internal class Fraction private constructor(
     override fun compareTo(other: Fraction): Int =
         (top * other.bottom).compareTo(other.top * bottom)
 
-    /** Only for a fraction that is not below 0. */
+    // BigInteger rounds towards 0, so this is wrong for a fraction below 0.
     fun roundedDown(): Long = (top / bottom).longValueExact()
 
     fun roundedUp(): Long {
