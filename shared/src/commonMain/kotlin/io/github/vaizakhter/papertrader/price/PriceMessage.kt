@@ -44,6 +44,11 @@ data class CandleUpdate(
 private const val HIGHEST_GOOD_CENTS = 1_000_000_00L
 private const val CENT_DECIMALS = 2
 private const val SATOSHI_DECIMALS = 8
+private const val MAIN_STREAM_HOST = "wss://data-stream.binance.vision"
+private const val START_INTERVAL = "15m"
+
+internal fun streamAddress(symbol: String): String =
+    "$MAIN_STREAM_HOST/stream?streams=$symbol@aggTrade/$symbol@kline_$START_INTERVAL"
 
 internal fun readPriceMessage(
     text: String,
