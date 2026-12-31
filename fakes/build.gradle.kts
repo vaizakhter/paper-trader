@@ -14,6 +14,8 @@ kotlin {
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            binaryOption("bundleId", "io.github.vaizakhter.papertrader.kotlin")
+            linkTaskProvider.configure { toolOptions.allWarningsAsErrors = true }
             export(projects.shared)
         }
     }

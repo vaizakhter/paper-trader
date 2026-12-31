@@ -19,35 +19,61 @@ forbid() {
 }
 
 forbid B-11 "screens are SwiftUI only" \
-  'import (UIKit|WebKit)|WKWebView|UIViewControllerRepresentable|UIViewRepresentable' swift iosApp
+  'import .*(UIKit|WebKit|SafariServices)|WKWebView|UIViewControllerRepresentable|UIViewRepresentable' \
+  swift iosApp
 forbid N-17 "no UI library in Kotlin" \
-  'import (androidx\.compose|org\.jetbrains\.compose|platform\.(UIKit|SwiftUI|WebKit))' kt shared fakes
+  'androidx\.compose|org\.jetbrains\.compose|platform\.(UIKit|SwiftUI|WebKit)' kt shared fakes
 forbid N-17 "no sums or rounding in Swift" \
   '\.rounded\(|\b(round|floor|ceil|trunc)\(|\bDecimal\b|NumberFormatter' swift iosApp
-forbid N-20 "no check for the iOS version" '[#@](un)?available' swift iosApp
+forbid N-20 "no check for the iOS version" \
+  '[#@](un)?available|operatingSystemVersion|isOperatingSystemAtLeast|systemVersion' swift iosApp
 
-# N-23: Profile is Release plus these settings and nothing else.
-expected="APP_ID APP_NAME KOTLIN_MODULE SWIFT_ACTIVE_COMPILATION_CONDITIONS"
-actual=$(sed -nE 's/^([A-Z_]+).*=.*/\1/p' iosApp/Config/Profile.xcconfig | sort | paste -sd' ' -)
-if [ "$actual" != "$expected" ] ||
-  ! grep -q '^#include "Release.xcconfig"$' iosApp/Config/Profile.xcconfig; then
-  echo "N-23: iosApp/Config/Profile.xcconfig differs from Release in: $actual"
+config=iosApp/Config
+project=iosApp/PaperTrader.xcodeproj/project.pbxproj
+
+# K-17: Local.xcconfig is the only place for a team, and git ignores it.
+if grep -HnE 'DEVELOPMENT_TEAM' $config/{Base,Debug,Profile,Release}.xcconfig $project; then
+  echo "K-17: an Apple team belongs in Local.xcconfig"
   failed=1
 fi
 
-# N-23: a setting written in the project file must be the same in all three builds.
-project=iosApp/PaperTrader.xcodeproj/project.pbxproj
-awk '
-  /isa = XCBuildConfiguration;/ { inside = 1; block = "" }
-  inside && /buildSettings = \{/ { reading = 1; next }
-  reading && /^\t\t\t\};/ { count[block]++; reading = 0; inside = 0 }
-  reading { block = block $0 "\n" }
-  END { for (b in count) if (count[b] % 3 != 0) exit 1 }
-' "$project" || { echo "N-23: $project: builds have different settings"; failed=1; }
+# differs <file> <what is wrong>
+differs() {
+  echo "N-23: $1: $2"
+  failed=1
+}
 
-# N-23: Release never links the fakes.
-grep -q '^KOTLIN_MODULE = shared$' iosApp/Config/Release.xcconfig ||
-  { echo "N-23: iosApp/Config/Release.xcconfig must link shared"; failed=1; }
+# The lines of a settings file that are not empty and not a comment.
+settings() {
+  grep -vE '^[[:space:]]*(//.*)?$' "$1"
+}
+
+# N-23: Profile is Release plus exactly these lines.
+[ "$(settings $config/Profile.xcconfig)" = '#include "Release.xcconfig"
+APP_ID = $(APP_BUNDLE_ID).profile
+APP_NAME = Paper Trader P
+KOTLIN_MODULE = fakes
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS' ] ||
+  differs $config/Profile.xcconfig "must be Release plus the names, the fakes and DEBUG_TOOLS"
+
+# N-23, F-87: Release has no fakes and no debug tools.
+[ "$(settings $config/Release.xcconfig | grep -E '#include|KOTLIN_MODULE|DEBUG_TOOLS')" = \
+  '#include "Base.xcconfig"
+KOTLIN_MODULE = shared' ] ||
+  differs $config/Release.xcconfig "must include only Base and link only shared"
+
+# N-23: in the project file each build uses its own settings file, and all three have the same
+# settings there. The settings that make the builds different are only in the settings files.
+awk '
+  /isa = XCBuildConfiguration;/ { inside = 1; block = ""; file = "" }
+  inside && /baseConfigurationReferenceRelativePath = / { file = $3; sub(/\.xcconfig;$/, "", file) }
+  inside && /buildSettings = \{/ { reading = 1; next }
+  reading && /^\t\t\t\};/ { count[block]++; reading = 0 }
+  reading { block = block $0 "\n" }
+  inside && /^\t\t\tname = / { name = $3; sub(/;$/, "", name); if (name != file) bad = 1; inside = 0 }
+  /(KOTLIN_[A-Z_]+|SWIFT_[A-Z_]+|APP_ID|APP_NAME) = / { bad = 1 }
+  END { for (b in count) if (count[b] % 3 != 0) bad = 1; exit bad }
+' $project || differs $project "the builds must differ only through their settings files"
 
 [ $failed = 0 ] && echo "Rules: all passed"
 exit $failed

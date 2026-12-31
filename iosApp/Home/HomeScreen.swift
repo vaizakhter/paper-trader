@@ -20,6 +20,7 @@ struct HomeScreen: View {
   private var text: String {
     switch onEnum(of: state) {
     case .loading: "Opening"
+    case .failed: "Could not open"
     case .opened(let opened): "Opened: \(opened.times)"
     }
   }

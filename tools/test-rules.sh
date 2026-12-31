@@ -1,50 +1,75 @@
 #!/bin/bash
-# Plants one break for each search in rules.sh, in a copy. Each must be found, with its file.
+# Plants one break at a time in a copy. rules.sh must find each one and name its file.
 cd "$(dirname "$0")/.." || exit 1
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
-failed=0
+planted=0
+found=0
 
 fresh() {
   rm -rf "${copy:?}"/*
-  tar -cf - --exclude=build --exclude=.gradle shared fakes iosApp | tar -xf - -C "$copy"
+  tar -cf - --exclude=build --exclude=.gradle --exclude=Local.xcconfig \
+    shared fakes iosApp | tar -xf - -C "$copy"
 }
 
-# expect <requirement> <file> <line to add>
-expect() {
-  fresh
-  printf '%s\n' "$3" >> "$copy/$2"
+# check <requirement> <file> <what was planted>
+check() {
+  planted=$((planted + 1))
   local output
-  if output=$(tools/rules.sh "$copy") ||
-    ! grep -q "^$1:" <<< "$output" || ! grep -q "$2" <<< "$output"; then
+  if ! output=$(tools/rules.sh "$copy") &&
+    grep -q "^$1:" <<< "$output" && grep -q "$2" <<< "$output"; then
+    found=$((found + 1))
+  else
     echo "Not found: $1 in $2: $3"
-    failed=1
   fi
 }
 
+# add <requirement> <file> <line>: plants a line at the end of a file.
+add() {
+  fresh
+  printf '%s\n' "$3" >> "$copy/$2"
+  check "$1" "$2" "$3"
+}
+
+# change <requirement> <file> <sed command>: plants a change inside a file.
+change() {
+  fresh
+  sed "$3" "$2" > "$copy/$2"
+  cmp -s "$2" "$copy/$2" && echo "The planted change did nothing: $3"
+  check "$1" "$2" "$3"
+}
+
 fresh
-tools/rules.sh "$copy" > /dev/null || { echo "The unchanged copy must pass"; failed=1; }
+tools/rules.sh "$copy" > /dev/null || { echo "The unchanged copy must pass"; exit 1; }
 
 swift=iosApp/Home/HomeScreen.swift
 kotlin=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader/app/PaperTrader.kt
-expect B-11 $swift 'import WebKit'
-expect N-17 $kotlin 'import androidx.compose.runtime.Composable'
-expect N-17 $swift 'let cents = value.rounded()'
-expect N-20 $swift 'if #available(iOS 18, *) {}'
-expect N-23 iosApp/Config/Profile.xcconfig 'SWIFT_OPTIMIZATION_LEVEL = -Onone'
-
-fresh
-sed 's/^KOTLIN_MODULE = shared/KOTLIN_MODULE = fakes/' iosApp/Config/Release.xcconfig \
-  > "$copy/iosApp/Config/Release.xcconfig"
-tools/rules.sh "$copy" | grep -q '^N-23: iosApp/Config/Release' ||
-  { echo "Not found: Release links fakes"; failed=1; }
-
-fresh
+config=iosApp/Config
 project=iosApp/PaperTrader.xcodeproj/project.pbxproj
-awk '/buildSettings = \{/ && !done { print; print "\t\t\t\tSWIFT_VERSION = 5.0;"; done = 1; next } 1' \
-  $project > "$copy/$project"
-tools/rules.sh "$copy" | grep -q "^N-23: $project" ||
-  { echo "Not found: a setting in one build only"; failed=1; }
 
-[ $failed = 0 ] && echo "Planted breaks: 7 of 7 found"
-exit $failed
+add B-11 $swift 'import WebKit'
+add B-11 $swift 'import class UIKit.UIView'
+add B-11 $swift 'import SafariServices'
+add N-17 $kotlin 'import androidx.compose.runtime.Composable'
+add N-17 $kotlin 'val view = platform.UIKit.UIView()'
+add N-17 $swift 'let cents = value.rounded()'
+add N-20 $swift 'if #available(iOS 18, *) {}'
+add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
+
+add N-23 $config/Profile.xcconfig 'SWIFT_OPTIMIZATION_LEVEL = -Onone'
+add N-23 $config/Profile.xcconfig ' SWIFT_OPTIMIZATION_LEVEL = -Onone'
+add N-23 $config/Profile.xcconfig '#include "Debug.xcconfig"'
+add N-23 $config/Release.xcconfig 'KOTLIN_MODULE = fakes'
+add N-23 $config/Release.xcconfig 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG_TOOLS'
+add N-23 $config/Release.xcconfig '#include "Debug.xcconfig"'
+change N-23 $config/Release.xcconfig 's/^KOTLIN_MODULE = shared/KOTLIN_MODULE = fakes/'
+change N-23 $project 's/RelativePath = Release.xcconfig/RelativePath = Debug.xcconfig/'
+change N-23 $project 's/RelativePath = Profile.xcconfig/RelativePath = Debug.xcconfig/'
+change N-23 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 KOTLIN_MODULE = fakes;/'
+change N-23 $project '1,/PRODUCT_NAME = PaperTrader;/s/PRODUCT_NAME = PaperTrader;/PRODUCT_NAME = Other;/'
+
+change K-17 $project 's/\(PRODUCT_NAME = PaperTrader;\)/\1 DEVELOPMENT_TEAM = ABCDE12345;/'
+add K-17 $config/Base.xcconfig 'DEVELOPMENT_TEAM = ABCDE12345'
+
+echo "Planted breaks: $found of $planted found"
+[ $found = $planted ]

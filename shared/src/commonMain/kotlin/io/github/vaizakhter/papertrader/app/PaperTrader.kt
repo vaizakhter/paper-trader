@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 sealed interface SampleState {
     data object Loading : SampleState
 
+    data object Failed : SampleState
+
     data class Opened(
         val times: Long,
     ) : SampleState
@@ -29,8 +31,16 @@ class PaperTrader internal constructor(
     val state: StateFlow<SampleState> = mutableState.asStateFlow()
 
     fun open() {
-        scope.launch { mutableState.value = SampleState.Opened(openDatabase().add()) }
+        scope.launch { mutableState.value = addOpening() }
     }
+
+    // Each driver throws its own kind of exception, so K-6 turns all of them into one result here.
+    private fun addOpening(): SampleState =
+        try {
+            SampleState.Opened(openDatabase().add())
+        } catch (_: Exception) {
+            SampleState.Failed
+        }
 
     fun close() {
         scope.cancel()
