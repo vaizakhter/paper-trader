@@ -62,6 +62,8 @@ data class OrderRequest(
     val id: String, val side: Side, val amount: Amount,
     val wholeBalance: Boolean,                // true only for 100%
 )
+// price_moved: the balance is not enough at this price. A sum that overflows (F-16) is always more than
+// the balance, so it is price_moved too.
 enum class Reason { price_moved, under_minimum, too_small, price_lost, save_failed }
 sealed interface SaveResult {
     data class Filled(val order: SavedOrder) : SaveResult
