@@ -8,6 +8,8 @@ struct Screens: View {
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
   var chooseTab: (TimeTab) -> Void = { _ in }
+  var ticket: TicketState?
+  var trader: PaperTrader?
 
   var body: some View {
     NavigationStack {
@@ -18,7 +20,9 @@ struct Screens: View {
       .toolbar(.hidden, for: .navigationBar)
       // A flag, and not a path, so that a second tap cannot push a second screen (F-83).
       .navigationDestination(isPresented: $isBitcoinOpen) {
-        BitcoinScreen(card: state.card, chart: state.chart, chooseTab: chooseTab)
+        BitcoinScreen(
+          card: state.card, chart: state.chart, chooseTab: chooseTab,
+          canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, trader: trader)
       }
     }
   }

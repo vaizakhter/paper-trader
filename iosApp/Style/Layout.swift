@@ -15,6 +15,9 @@ enum Layout {
   static let largeTabGap: CGFloat = 8
   static let tradeButtonGap: CGFloat = 10
   static let barPadding: CGFloat = 12
+  static let sheetCorner: CGFloat = 22
+  static let sheetGap: CGFloat = 12
+  static let segmentInset: CGFloat = 3
 }
 
 extension View {

@@ -4,6 +4,7 @@ import SwiftUI
 struct RunningApp: View {
   let paperTrader: PaperTrader
   @State private var home: HomeState
+  @State private var ticket: TicketState?
   @State private var isQuestionOpen = false
   @State private var isBitcoinOpen = false
   @Environment(\.scenePhase) private var scenePhase
@@ -17,11 +18,16 @@ struct RunningApp: View {
     Screens(
       state: home, isQuestionOpen: $isQuestionOpen, isBitcoinOpen: $isBitcoinOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
-      chooseTab: { paperTrader.chooseTab(tab: $0) }
+      chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, trader: paperTrader
     )
     .task {
       for await newState in paperTrader.home {
         home = newState
+      }
+    }
+    .task {
+      for await newTicket in paperTrader.ticket {
+        ticket = newTicket
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in

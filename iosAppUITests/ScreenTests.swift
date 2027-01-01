@@ -36,8 +36,8 @@ final class ScreenTests: XCTestCase {
       ? [UIDeviceOrientation.portrait, .landscapeLeft] : [.portrait]
     {
       XCUIDevice.shared.orientation = orientation
-      // The system's alert makes everything behind it darker.
-      let background = screen == .question ? nil : expected
+      // The system's alert makes everything behind it darker, and the ticket covers the bottom.
+      let background = screen == .question || screen?.isTicket == true ? nil : expected
       try waitUntilSettled(
         app, landscape: orientation == .landscapeLeft, background: background,
         isMoving: screen == nil)
@@ -62,7 +62,7 @@ final class ScreenTests: XCTestCase {
 
   /// The other states have the same layout, only with other values.
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
-    [nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive]
+    [nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive, .ticketReady]
       .contains(screen)
   }
 
@@ -153,11 +153,20 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNotLive: bitcoin("51,075 dollars, reconnecting")
     case .bitcoinNoPrice: bitcoin("connecting")
     case .bitcoinBusy: bitcoin("51,075 dollars, retry 14:35")
+    case .bitcoinNoData: bitcoin("51,075 dollars, live")
+    case .ticketBuy, .ticketReady: ticket("51,075 dollars, live", "$10,000.00")
+    case .ticketSell: ticket("51,075 dollars, live", "0.00978951 BTC")
+    case .ticketNotLive: ticket("51,075 dollars, reconnecting", "$10,000.00")
     }
   }
 
   /// F-80: the title, then the price and status. The tabs and Buy and Sell are buttons.
   private func bitcoin(_ price: String) -> [String] { ["BTC USD", price] }
+
+  /// "Order ticket layout": the price line, then the parts of the sheet that exist by now.
+  private func ticket(_ price: String, _ available: String) -> [String] {
+    bitcoin(price) + ["Market order", "Available, \(available)"]
+  }
 
   /// "Home layout", with the values of "What Home shows in each state" and 2.3.
   private func textsInsideItems(of screen: DebugScreen) -> [String] {
@@ -189,6 +198,9 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNotLive: ["$51,075.05", "Reconnecting"]
     case .bitcoinNoPrice: [" ", "Connecting"]
     case .bitcoinBusy: ["$51,075.05", "Retry 14:35"]
+    case .bitcoinNoData: ["$51,075.05 ▲", "Live"]
+    case .ticketBuy, .ticketSell, .ticketReady: ["$51,075.05 ▲", "Live", "Available"]
+    case .ticketNotLive: ["$51,075.05", "Reconnecting", "Available"]
     }
   }
 
@@ -204,6 +216,9 @@ final class ScreenTests: XCTestCase {
   }
 
   private func buttonLabels(of screen: DebugScreen) -> [String] {
+    if screen.isTicket {
+      return ["Buy", "Sell", "Close", screen == .ticketReady ? "Buy BTC" : "Enter an amount"]
+    }
     if screen.isBitcoin {
       return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]
     }
@@ -247,12 +262,16 @@ final class ScreenTests: XCTestCase {
     guard app.frame.size == CGSize(width: 390, height: 844) else { return }
     let file = URL(filePath: #filePath).deletingLastPathComponent()
       .appending(
-        path: "../screenshots/\(screen.isBitcoin ? "bitcoin-screen" : "home")/\(fileName)")
+        path: "../screenshots/\(folder(of: screen))/\(fileName)")
     guard let approved = UIImage(contentsOfFile: file.path(percentEncoded: false)) else {
       return XCTFail("There is no approved picture \(fileName)")
     }
     let share = try shareOfDifferentPixels(picture, approved)
     XCTAssertLessThanOrEqual(share, 0.001, "\(fileName) differs from the approved picture")
+  }
+
+  private func folder(of screen: DebugScreen) -> String {
+    screen.isTicket ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
   }
 
   /// Saved at 2 pixels per point (R-18).
