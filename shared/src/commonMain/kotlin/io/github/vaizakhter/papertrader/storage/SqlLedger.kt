@@ -23,7 +23,8 @@ internal class SqlLedger(
     private val files: DatabaseFiles,
     private val clock: Clock,
     dispatcher: CoroutineDispatcher,
-) : Ledger {
+) : Ledger,
+    OrderPages {
     private val oneAtATime = dispatcher.limitedParallelism(1)
     private val oldData = OldData(files, clock)
     private var openDriver: SqlDriver? = null
@@ -67,6 +68,20 @@ internal class SqlLedger(
         withContext(oneAtATime) {
             val driver = checkNotNull(openDriver) { "The database is not open" }
             SavedOrders(PaperTraderDatabase(driver).ordersQueries).find(id)
+        }
+
+    override suspend fun page(
+        filter: OrderFilter,
+        before: Long?,
+    ): OrderPage? =
+        withContext(oneAtATime) {
+            val driver = openDriver ?: return@withContext null
+            // Each driver throws its own kind of exception (K-6).
+            try {
+                SavedOrders(PaperTraderDatabase(driver).ordersQueries).page(filter, before)
+            } catch (_: Exception) {
+                null
+            }
         }
 
     // Each driver throws its own kind of exception (K-6).

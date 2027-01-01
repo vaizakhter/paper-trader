@@ -43,3 +43,14 @@ SELECT * FROM orders WHERE id = ?;
 
 filled:
 SELECT * FROM orders WHERE status = 'filled' ORDER BY number;
+
+page:
+SELECT * FROM orders
+WHERE number < :before
+    AND (:side IS NULL OR side = :side)
+    AND (:status IS NULL OR status = :status)
+ORDER BY number DESC
+LIMIT :count;
+
+hasAny:
+SELECT EXISTS (SELECT 1 FROM orders);
