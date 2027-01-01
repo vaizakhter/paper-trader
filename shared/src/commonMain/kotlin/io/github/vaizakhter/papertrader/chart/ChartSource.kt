@@ -29,7 +29,7 @@ interface CandleSource {
     suspend fun get(address: String): CandleReply
 }
 
-class BinanceCandleSource(
+internal class BinanceCandleSource(
     client: HttpClient,
 ) : CandleSource {
     private val client = client.config { followRedirects = false }
