@@ -10,6 +10,7 @@ Everything that needs the finished app or a real iPhone.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 List the files each change in the "Extendable" table of `docs/code.md` would touch. Verify: the list matches the table.
 - [ ] 1.4 Make LT-11, LT-12, T-13, T-16, T-19 pass. Verify: paste the real output into the pull request.
+- [ ] 1.5 The owner decides how large an amount on Home can get, a question from `proof/add-home.md`. At the largest text size, a profit above about $100 million breaks inside the number. Above about $922 million of bitcoin, the sum does not fit, and Home shows gray bars for ever. Answers: accept it and write the limit into "What Home shows in each state", or fix it. Verify: the spec says which.
 
 ## 2. Whole feature
 

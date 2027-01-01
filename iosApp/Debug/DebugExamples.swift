@@ -2,13 +2,95 @@
   import Shared
   import SwiftUI
 
-  extension DebugScreen {
-    @MainActor @ViewBuilder var example: some View {
-      switch self {
-      case .sampleOpening: HomeScreen(state: SampleStateLoading.shared)
-      case .sampleFailed: HomeScreen(state: SampleStateFailed.shared)
-      case .sampleOpened: HomeScreen(state: SampleStateOpened(times: 3))
+  struct DebugExample: View {
+    let screen: DebugScreen
+    @State private var isQuestionOpen: Bool
+
+    init(screen: DebugScreen) {
+      self.screen = screen
+      _isQuestionOpen = State(initialValue: screen == .question)
+    }
+
+    /// The buttons of an example do nothing (F-89), so an alert can close but not open.
+    var body: some View {
+      HomeScreen(
+        state: state,
+        isQuestionOpen: Binding(
+          get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }))
+    }
+
+    /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
+    private var state: HomeState {
+      switch screen {
+      case .newUser:
+        example(portfolio: fresh, card: live)
+      case .inProfit:
+        example(portfolio: profit, card: live)
+      case .atALoss:
+        example(
+          portfolio: PortfolioReady(
+            total: "$9,992.05",
+            isTotalQuiet: false, line: PortfolioLineDown(amount: "$7.95"),
+            usd: "$9,500.00",
+            btc: "0.00963391 BTC"), card: live)
+      case .notLive:
+        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
+      case .opening:
+        example(portfolio: PortfolioLoading.shared, card: live)
+      case .noPriceYet:
+        example(
+          portfolio: fresh,
+          card: PriceCard(
+            price: nil, direction: nil, status: PriceStatusConnecting.shared, retryTime: nil))
+      case .cannotOpen, .question:
+        example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
+      case .doesNotMatch:
+        example(portfolio: PortfolioFailed(problem: .doesNotMatch), card: live)
+      case .falling:
+        example(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
+      case .waiting:
+        example(portfolio: saved, card: card(PriceStatusWaiting.shared))
+      case .offline:
+        example(portfolio: saved, card: card(PriceStatusOffline.shared))
+      case .busy:
+        example(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
       }
+    }
+
+    private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {
+      HomeState(portfolio: portfolio, card: card, startingBalance: "$10,000")
+    }
+
+    private var fresh: PortfolioReady {
+      PortfolioReady(
+        total: "$10,000.00",
+        isTotalQuiet: false, line: PortfolioLineSame(amount: "$0.00"),
+        usd: "$10,000.00",
+        btc: "0.00000000 BTC")
+    }
+
+    private var profit: PortfolioReady {
+      holding(PortfolioLineUp(amount: "$9.73"), isTotalQuiet: false)
+    }
+
+    private var saved: PortfolioReady {
+      holding(PortfolioLineAsOf(time: "14:32"), isTotalQuiet: true)
+    }
+
+    private var live: PriceCard { card(PriceStatusLive.shared, direction: .up) }
+
+    private func holding(_ line: PortfolioLine, isTotalQuiet: Bool) -> PortfolioReady {
+      PortfolioReady(
+        total: "$10,009.73",
+        isTotalQuiet: isTotalQuiet, line: line,
+        usd: "$9,500.00",
+        btc: "0.00998003 BTC")
+    }
+
+    private func card(
+      _ status: PriceStatus, direction: PriceDirection? = nil, retryTime: String? = nil
+    ) -> PriceCard {
+      PriceCard(price: "$51,075.05", direction: direction, status: status, retryTime: retryTime)
     }
   }
 #endif

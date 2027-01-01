@@ -1,9 +1,0 @@
-CREATE TABLE sampleOpening (
-    id INTEGER PRIMARY KEY AUTOINCREMENT
-);
-
-add:
-INSERT INTO sampleOpening DEFAULT VALUES;
-
-count:
-SELECT COUNT(*) FROM sampleOpening;

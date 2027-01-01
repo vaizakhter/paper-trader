@@ -20,6 +20,8 @@ enum PriceStatusText {
     }
   }
 
+  var spoken: String { word.prefix(1).lowercased() + word.dropFirst() }
+
   var message: String? {
     switch self {
     case .live: nil
