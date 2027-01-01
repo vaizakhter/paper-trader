@@ -6,7 +6,7 @@ Each numbered group is one small pull request on `part/add-trading/<number>-<nam
 
 The order ticket: amounts, units, percentages and when the button works.
 
-- [ ] 1.1 Write the tests for "Order ticket layout", F-10, F-12, F-46, F-47, F-48, F-49, F-50, F-51, F-52, F-54, X-14. Verify: each one fails for the right reason before the code exists.
+- [ ] 1.1 Write the tests for "Order ticket layout", F-10, F-12, F-46, F-47, F-48, F-49, F-50, F-51, F-52, F-54, X-14, F-97 with an amount typed, and that only the 100% Sell button sets `wholeBalance`. Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 
@@ -14,7 +14,7 @@ The order ticket: amounts, units, percentages and when the button works.
 
 The order state machine and the engine.
 
-- [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2. Verify: each one fails for the right reason before the code exists.
+- [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2, V-9 (Debug builds stop if M-1 or M-2 is broken after an order), and a cancelled `save`, which may have traded. Verify: each one fails for the right reason before the code exists.
 - [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Make MT-4, T-9 pass. Verify: paste the real output into the pull request.
 
