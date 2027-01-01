@@ -2,8 +2,11 @@ package io.github.vaizakhter.papertrader.chart
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
@@ -49,6 +52,74 @@ class ChartRaceTest {
             assertEquals(ChartState.Loading, chart.state.value)
             assertTrue(chart.candles.value.isEmpty(), "15m candles on the 1h chart")
             assertEquals(null, chart.updatedAt.value)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `3-2 the candles are there before the chart is Ready`() =
+        chartTest {
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(2)) }
+            val candlesWhenReady = mutableListOf<Int>()
+            test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
+                chart.state.collect { state ->
+                    if (state == ChartState.Ready) candlesWhenReady += chart.candles.value.size
+                }
+            }
+
+            chart.show()
+            runCurrent()
+
+            assertEquals(listOf(2), candlesWhenReady)
+        }
+
+    @Test
+    fun `3-2 a change of interval while Hidden fetches nothing`() =
+        chartTest {
+            chart.changeInterval("1h")
+            runCurrent()
+
+            assertEquals(ChartState.Hidden, chart.state.value)
+            assertTrue(source.addresses.isEmpty())
+        }
+
+    @Test
+    fun `C-3 a save that is running ends when the app goes to background`() =
+        chartTest {
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(2)) }
+            val save = CompletableDeferred<Unit>()
+            store.heldSave = save
+            chart.show()
+            runCurrent()
+
+            chart.hide()
+            runCurrent()
+            save.complete(Unit)
+            runCurrent()
+
+            assertEquals(parsedCandles(klinesText(2), "15m"), store.saved["15m"]?.candles)
+        }
+
+    // The flow of `online` skips a value that changes back before it is read.
+    @Test
+    fun `C-15 a network loss that is too short to be seen does not stop the tries`() =
+        chartTest(random = MaxRandom) {
+            source.onGet = { _, number ->
+                if (number == 1) {
+                    // In the chart's own queue, so that it comes before the chart reads the flow.
+                    CoroutineScope(currentCoroutineContext() + Job()).launch {
+                        network.online.value = true
+                    }
+                    network.online.value = false
+                }
+                CandleReply.Failed
+            }
+            chart.show()
+            runCurrent()
+            assertEquals(1, source.addresses.size)
+
+            pass(1.minutes)
+
+            assertTrue(source.addresses.size > 3, "${source.addresses.size} tries")
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)

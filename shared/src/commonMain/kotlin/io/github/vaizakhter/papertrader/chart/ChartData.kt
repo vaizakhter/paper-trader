@@ -256,8 +256,16 @@ class ChartData(
         fetched: List<CandleUpdate>,
     ): List<CandleUpdate> =
         shown
-            .filter { it.start >= fetched.last().start }
+            .filter { isNewer(it, than = fetched.last()) }
             .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return fetched }
+
+    private fun isNewer(
+        candle: CandleUpdate,
+        than: CandleUpdate,
+    ): Boolean {
+        val hasMore = candle.finished || candle.trades > than.trades
+        return candle.start > than.start || (candle.start == than.start && hasMore)
+    }
 
     private suspend fun save(
         interval: String,

@@ -291,4 +291,30 @@ class LiveCandlesTest {
             pass(5.seconds)
             assertEquals(shown.last(), chart.candles.value.last())
         }
+
+    @Test
+    fun `C-9 a fetched candle replaces the shown one with as many trades`() =
+        chartTest {
+            openLive()
+            val fresh = klinesText(3, firstPrice = 5_100_000L)
+            source.onGet = { _, _ -> CandleReply.Ok(fresh) }
+
+            price.sendReload()
+
+            assertEquals(parsedCandles(fresh, "15m"), chart.candles.value)
+        }
+
+    @Test
+    fun `C-8 a reply does not make a finished candle unfinished`() =
+        chartTest {
+            openLive()
+            val final = last.copy(finished = true)
+            price.send(final)
+            price.sendReload()
+
+            price.send(final.later())
+
+            assertEquals(listOf(final, final.later()), chart.candles.value.takeLast(2))
+            assertEquals(2, source.addresses.size)
+        }
 }
