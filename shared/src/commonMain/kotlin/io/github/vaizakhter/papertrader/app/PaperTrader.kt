@@ -11,12 +11,15 @@ import io.github.vaizakhter.papertrader.storage.Ledger
 import io.github.vaizakhter.papertrader.storage.OpenResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -36,9 +39,11 @@ internal class PaperTrader(
     private val clock: Clock,
     private var region: Region,
     dispatcher: CoroutineDispatcher,
+    private val keepAwakeFor: (Job) -> Unit = {},
     private val network: AutoCloseable,
 ) {
     private val scope = CoroutineScope(dispatcher.limitedParallelism(1))
+    private val oneMoveAtATime = Mutex()
     private var database: DatabaseState = DatabaseState.Opening
     private var portfolio = PortfolioState.Loading
     private var shown = livePrice.shown.value
@@ -67,8 +72,8 @@ internal class PaperTrader(
     }
 
     fun enterForeground() {
-        livePrice.enterForeground()
         scope.launch {
+            oneMoveAtATime.withLock { livePrice.enterForeground() }
             if (isOpeningStarted) return@launch
             isOpeningStarted = true
             opened(ledger.open())
@@ -76,8 +81,14 @@ internal class PaperTrader(
     }
 
     fun enterBackground() {
-        scope.launch { save() }
-        livePrice.enterBackground()
+        val leaving =
+            scope.launch {
+                oneMoveAtATime.withLock {
+                    save()
+                    livePrice.enterBackground()
+                }
+            }
+        keepAwakeFor(leaving)
     }
 
     fun tryAgain() {
@@ -95,10 +106,11 @@ internal class PaperTrader(
         }
     }
 
-    fun close() {
+    fun close(): Job {
         livePrice.enterBackground()
         scope.cancel()
         network.close()
+        return ledger.close()
     }
 
     private fun reopen(
