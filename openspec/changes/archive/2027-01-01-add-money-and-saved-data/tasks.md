@@ -6,47 +6,47 @@ Each numbered group is one small pull request on `part/add-money-and-saved-data/
 
 Types for cents, satoshis and price, and every rounding rule.
 
-- [ ] 1.1 Write the tests for F-13, F-14, F-15, F-16, F-11, M-3, M-4, M-5, "Worked money examples". Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
-- [ ] 1.3 Confirm that the worked examples catch every rounding bug listed in the design. Verify: a table of bug against example, with at least one failure for each bug.
-- [ ] 1.4 Make MT-2 pass. Verify: paste the real output into the pull request.
+- [x] 1.1 Write the tests for F-13, F-14, F-15, F-16, F-11, M-3, M-4, M-5, "Worked money examples". Verify: each one fails for the right reason before the code exists.
+- [x] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
+- [x] 1.3 Confirm that the worked examples catch every rounding bug listed in the design. Verify: a table of bug against example, with at least one failure for each bug.
+- [x] 1.4 Make MT-2 pass. Verify: paste the real output into the pull request.
 
 ## 2. amounts-as-text
 
 Reading typed amounts and writing every number, date and time for the phone's region.
 
-- [ ] 2.1 Write the tests for F-20, F-96, F-97, F-98, "Region examples". Verify: each one fails for the right reason before the code exists.
-- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
-- [ ] 2.3 Make MT-1 pass. Verify: paste the real output into the pull request.
+- [x] 2.1 Write the tests for F-20, F-96, F-97, F-98, "Region examples". Verify: each one fails for the right reason before the code exists.
+- [x] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
+- [x] 2.3 Make MT-1 pass. Verify: paste the real output into the pull request.
 
 ## 3. database-and-start
 
 Tables, settings, opening, first balances and start fresh.
 
-- [ ] 3.1 Write the tests for B-3, B-8, F-22, F-34, F-39, F-37, F-38, F-27, F-35, F-25, SM-1, "Accepted limits of saved data", X-12. Verify: each one fails for the right reason before the code exists.
-- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
-- [ ] 3.3 Make T-6 pass. Verify: paste the real output into the pull request.
+- [x] 3.1 Write the tests for B-3, B-8, F-22, F-34, F-39, F-37, F-38, F-27, F-35, F-25, SM-1, "Accepted limits of saved data", X-12. Verify: each one fails for the right reason before the code exists.
+- [x] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
+- [x] 3.3 Make T-6 pass. Verify: paste the real output into the pull request.
 
 ## 4. orders-in-the-ledger
 
 Saving an order and both balances together, exactly once.
 
-- [ ] 4.1 Write the tests for F-17, F-21, F-29, "Fields of a saved order", F-30, F-65, F-66, F-68, F-69, "When the same order arrives twice", M-1, M-2, M-6, M-7, M-8, M-10, X-9, X-15. Verify: each one fails for the right reason before the code exists.
-- [ ] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
-- [ ] 4.3 Make MT-3, MT-5, MT-6, MT-7, MT-8 pass. Verify: paste the real output into the pull request.
+- [x] 4.1 Write the tests for F-17, F-21, F-29, "Fields of a saved order", F-30, F-65, F-66, F-68, F-69, "When the same order arrives twice", M-1, M-2, M-6, M-7, M-8, M-10, X-9, X-15. Verify: each one fails for the right reason before the code exists.
+- [x] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
+- [x] 4.3 Make MT-3, MT-5, MT-6, MT-7, MT-8 pass. Verify: paste the real output into the pull request.
 
 ## 5. check-on-open
 
 Replaying the ledger at each start.
 
-- [ ] 5.1 Write the tests for F-24, F-31, F-45, X-16. Verify: each one fails for the right reason before the code exists.
-- [ ] 5.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
-- [ ] 5.3 Make MT-10, T-3 pass. Verify: paste the real output into the pull request.
+- [x] 5.1 Write the tests for F-24, F-31, F-45, X-16. Verify: each one fails for the right reason before the code exists.
+- [x] 5.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
+- [x] 5.3 Make MT-10, T-3 pass. Verify: paste the real output into the pull request.
 
 ## 6. Whole feature
 
-- [ ] 6.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
-- [ ] 6.2 A verifier in a new session checks every ID. Verify: `proof/add-money-and-saved-data.md` has no Fail, and every Not proven has a reason.
+- [x] 6.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
+- [x] 6.2 A verifier in a new session checks every ID. Verify: `proof/add-money-and-saved-data.md` has no Fail, and every Not proven has a reason.
 
 ## Workflow follow-up
 
