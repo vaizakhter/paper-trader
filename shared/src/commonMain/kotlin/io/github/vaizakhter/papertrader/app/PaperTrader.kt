@@ -28,6 +28,7 @@ import io.github.vaizakhter.papertrader.storage.OpenResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,9 @@ class PaperTrader internal constructor(
             update()
         }
     }
+
+    // The screen asks this after an edit: a refused letter changes nothing, so the flow is silent.
+    suspend fun ticketNow(): TicketState? = scope.async { mutableTicket.value }.await()
 
     fun openTicket(side: Side) =
         changeTicket { if (database is DatabaseState.Failed) it else emptyTicket(side) }

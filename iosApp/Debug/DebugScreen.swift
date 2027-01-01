@@ -24,6 +24,12 @@
     case ticketSell = "Order ticket, sell, empty"
     case ticketReady = "Order ticket, buy, ready"
     case ticketNotLive = "Order ticket, price not live"
+    case ticketNotLiveShare = "Order ticket, price not live with a share"
+    case ticketWhole = "Order ticket, sell, whole balance"
+    case ticketUnderMinimum = "Order ticket, buy, under the minimum"
+    case ticketNotEnough = "Order ticket, buy, not enough"
+    case ticketTooSmall = "Order ticket, sell, too small"
+    case ticketNothing = "Order ticket, sell, nothing to spend"
 
     static let launchArgument = "debugScreen"
 
@@ -37,7 +43,13 @@
       .contains(self) || isTicket
     }
 
-    var isTicket: Bool { [.ticketBuy, .ticketSell, .ticketReady, .ticketNotLive].contains(self) }
+    var isTicket: Bool {
+      [
+        .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketNotLiveShare, .ticketWhole,
+        .ticketUnderMinimum, .ticketNotEnough, .ticketTooSmall, .ticketNothing,
+      ]
+      .contains(self)
+    }
 
     var next: Self? { Self.allCases.drop { $0 != self }.dropFirst().first }
   }
