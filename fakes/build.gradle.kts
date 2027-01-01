@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.skie)
@@ -37,4 +40,12 @@ kotlin {
 
 skie {
     analytics { disableUpload = true }
+}
+
+// Gradle has own settings for -q, which the gates use, and names no failing test there.
+tasks.withType<Test>().configureEach {
+    testLogging.quiet {
+        events(TestLogEvent.FAILED)
+        exceptionFormat = TestExceptionFormat.FULL
+    }
 }
