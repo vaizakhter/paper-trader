@@ -7,6 +7,7 @@ import io.github.vaizakhter.papertrader.storage.TestPhone
 import io.github.vaizakhter.papertrader.storage.testLedger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -20,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.TimeSource
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TicketNowTest {
     private val folder: File = Files.createTempDirectory("now").toFile()
 

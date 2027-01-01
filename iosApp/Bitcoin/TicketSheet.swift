@@ -232,7 +232,8 @@ struct TicketSheet: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       SpokenWords.item(
-        name, value.replacingOccurrences(of: TicketWords.about, with: TicketWords.spokenAbout)))
+        name, value.replacingOccurrences(of: TicketWords.about, with: TicketWords.spokenAbout))
+    )
     .accessibilityAddTraits(.isStaticText)
   }
 
