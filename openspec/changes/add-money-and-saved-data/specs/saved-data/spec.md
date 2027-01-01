@@ -264,7 +264,7 @@ MUST: Same key with a different side, amount or unit: refuse it with `save_faile
 #### Scenario: A key cannot be reused for another order
 
 - **WHEN** the key of a $500 buy is sent with $600
-- **THEN** it is refused and logged, and nothing changes
+- **THEN** it is refused, and nothing changes
 
 ### Requirement: F-69 The database blocks a second copy
 

@@ -93,6 +93,8 @@ interface Ledger {                            // an interface because the fakes 
     // Checks the key first (F-66). A null price means not Live: a new order is then PriceLost.
     suspend fun save(order: OrderRequest, price: Price?): SaveResult
     suspend fun saveLastPrice(last: LastPrice): Boolean   // F-25. false if it was not saved
+    // null only if the table was read and the order is not there. It throws if it cannot read,
+    // because a wrong "not there" could lead to a second trade (SM-5).
     suspend fun find(id: String): SavedOrder?
 }
 // The app's Ledger. All work runs on `dispatcher`, one call at a time (F-37, F-38).

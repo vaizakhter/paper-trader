@@ -110,7 +110,7 @@ sealed interface SocketEvent {
 interface Network { val online: StateFlow<Boolean> }
 // The real one. It always ends with Refused or Closed, whatever goes wrong. Closing takes at most 2 s:
 // then it is cut off, because a close that never ends would block every later try.
-class BinanceSocket(client: HttpClient) : Socket
+internal class BinanceSocket(client: HttpClient) : Socket
 ```
 
    Part 3 may be split: 3a is the connection logic against the fake socket, and 3b is `BinanceSocket`. The tests of 3b run on the JVM against a small Ktor server on the same machine, which plays Binance (LT-8). That server is a test library only.
@@ -131,4 +131,6 @@ We use the live price, not a locked quote, because a market order fills at the l
 ## Risks / Trade-offs
 
 - [Binance changes its messages] → LT-10 and T-14 run against the real Binance before each proof.
+- [iOS does not wait for the server's answer to a close] → Accepted. The app sends the close and uses nothing of the old connection afterwards. On the local test server the old connection ended about 30 ms later. L-15 is about connections that stay open, and none does.
+- [iOS repeats a try by itself if the line drops before any answer] → Accepted. The server can see up to 3 requests for one try, and the app counts one failure. After a refusal iOS does not repeat, so L-20 holds.
 - [Trading pauses about 18 times a week although nothing is broken] → Accepted, because a frozen price must not look live.
