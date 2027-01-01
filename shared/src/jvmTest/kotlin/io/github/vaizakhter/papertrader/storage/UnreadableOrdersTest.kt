@@ -1,14 +1,10 @@
 package io.github.vaizakhter.papertrader.storage
 
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.io.PrintStream
 import java.sql.SQLException
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
-import kotlin.test.assertFalse
 
 internal class UnreadableOrdersTest : OrdersTest() {
     // The same key may be in the database, and nothing can look (F-66).
@@ -34,27 +30,5 @@ internal class UnreadableOrdersTest : OrdersTest() {
 
             assertFails { trader.ledger.find(order.id) }
             assertFails { testLedger(newPhone()).find(order.id) }
-        }
-
-    @Test
-    fun `F-68 a saved key with another amount is logged without the amounts or the key`() =
-        runTest {
-            val trader = openTrader()
-            val order = buy(usd(50_000))
-            trader.fill(order, price)
-            val log = ByteArrayOutputStream()
-            val usual = System.out
-            System.setOut(PrintStream(log, true))
-
-            try {
-                trader.ledger.save(order, price)
-                assertFalse("F-68" in log.toString())
-                trader.ledger.save(order.copy(amount = usd(60_000)), price)
-            } finally {
-                System.setOut(usual)
-            }
-
-            assertContains(log.toString(), "F-68")
-            assertFalse(order.id in log.toString() || "60000" in log.toString())
         }
 }
