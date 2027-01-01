@@ -18,6 +18,7 @@ enum Layout {
   static let sheetCorner: CGFloat = 22
   static let sheetGap: CGFloat = 12
   static let segmentInset: CGFloat = 3
+  static let caretRoom: CGFloat = 6
 }
 
 extension View {

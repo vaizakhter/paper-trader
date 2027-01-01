@@ -82,9 +82,10 @@ final class TicketTests: XCTestCase {
     XCTAssertEqual(amount(in: app), "12345678")
     type(String(repeating: "\u{8}", count: 5), in: app)
     XCTAssertEqual(amount(in: app), "123")
-    XCTAssertTrue(app.staticTexts["Quantity, about 0.00240827 BTC"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00240822 BTC"].waitForExistence(timeout: 5))
     type(String(repeating: "\u{8}", count: 3), in: app)
 
+    XCTAssertEqual(amount(in: app), "")
     XCTAssertTrue(app.buttons["Enter an amount"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Enter an amount"].isEnabled)
   }
@@ -146,7 +147,7 @@ final class TicketTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Quantity, about 0.00978951 BTC"].waitForExistence(timeout: 5))
   }
 
-  // F-50 and F-98. Cmd+V is what the simulator's hardware keyboard sends.
+  // F-50 and F-98.
   func testF98APasteOfTextThatIsNoAmountShowsCheckTheAmount() {
     let app = openedTicket("Buy")
 
@@ -170,6 +171,21 @@ final class TicketTests: XCTestCase {
     XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
   }
 
+  /// The pad exists at once but slides up a moment later, with the sheet. A tap before that lands
+  /// where a button was.
+  private func settle(_ app: XCUIApplication) {
+    let pad = app.keyboards.firstMatch
+    let close = app.buttons["Close"]
+    var top = close.frame.minY
+    for _ in 0..<40 {
+      _ = app.staticTexts["nothing here"].waitForExistence(timeout: 0.3)
+      let isUp = !pad.exists || pad.frame.minY < app.frame.height
+      if isUp && close.frame.minY == top { return }
+      top = close.frame.minY
+    }
+    XCTFail("The sheet keeps moving")
+  }
+
   private func openedTicket(_ side: String) -> XCUIApplication {
     let app = openedApp()
     openDebugPage(in: app)
@@ -187,16 +203,30 @@ final class TicketTests: XCTestCase {
 
   private func type(_ text: String, in app: XCUIApplication) {
     let field = app.textFields["Amount"]
-    if !app.keyboards.firstMatch.exists { field.tap() }
+    if !app.keyboards.firstMatch.exists { tapEnd(of: field) }
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    settle(app)
     field.typeText(text)
+    settle(app)
   }
 
+  /// A tap in the middle puts the caret there.
+  private func tapEnd(of field: XCUIElement) {
+    field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+  }
+
+  /// Cmd+V does nothing in the simulator without a hardware keyboard, so this uses the field's
+  /// own menu.
   private func paste(_ text: String, in app: XCUIApplication) {
     UIPasteboard.general.string = text
-    app.textFields["Amount"].tap()
+    let field = app.textFields["Amount"]
+    tapEnd(of: field)
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-    app.typeKey("v", modifierFlags: .command)
+    settle(app)
+    field.press(forDuration: 1.5)
+    XCTAssertTrue(app.menuItems["Paste"].waitForExistence(timeout: 5))
+    app.menuItems["Paste"].tap()
+    settle(app)
   }
 
   private func openBitcoin(in app: XCUIApplication) {

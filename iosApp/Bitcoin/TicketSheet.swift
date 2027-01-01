@@ -6,7 +6,6 @@ struct TicketSheet: View {
   let trader: PaperTrader?
   @State private var text: String
   @State private var edits = 0
-  @State private var answered = 0
   @State private var partsHeight = CGFloat.infinity
   @FocusState private var isTyping: Bool
   @Environment(\.dynamicTypeSize) private var textSize
@@ -46,7 +45,7 @@ struct TicketSheet: View {
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
     .sensoryFeedback(.impact(weight: .light), trigger: state.share)
     .onChange(of: Self.digits(of: state.field)) { _, new in
-      if answered == edits { text = new }
+      if trader == nil { text = new } else { send { _ in } }
     }
     .onChange(of: message) {
       if let message { AccessibilityNotification.Announcement(message).post() }
@@ -128,16 +127,17 @@ struct TicketSheet: View {
         if state.unit == .usd && state.problem != .checkAmount {
           Text(TicketWords.dollar).foregroundStyle(text.isEmpty ? Color.quietText : .mainText)
         }
-        // The hidden text gives the field the width of its number, so "$" stays beside it.
+        // The hidden text gives the field the width of its number, so "$" stays beside it. Without
+        // room for the caret, the field shrinks its digits.
         Text(text.isEmpty ? TicketWords.zero : text)
           .oneLineNumber()
-          .padding(.trailing, 2)
+          .padding(.trailing, Layout.caretRoom)
           .hidden()
           .overlay {
             TextField(TicketWords.zero, text: typed)
               .keyboardType(.decimalPad)
               .focused($isTyping)
-              .multilineTextAlignment(.trailing)
+              .multilineTextAlignment(.leading)
               .minimumScaleFactor(0.3)
               .accessibilityLabel(TicketWords.amount)
           }
@@ -295,7 +295,8 @@ struct TicketSheet: View {
     }
   }
 
-  /// The state arrives a moment later, so only the answer to the newest edit sets the field.
+  /// The state arrives a moment later, so only the answer to the newest edit sets the field. A state
+  /// that arrives after newer typing is not used: it only asks again.
   private func send(_ action: (PaperTrader) -> Void) {
     guard let trader else { return }
     action(trader)
@@ -307,7 +308,6 @@ struct TicketSheet: View {
       do {
         let now = try await asked.ticketNow()
         guard edit == edits else { return }
-        answered = edit
         if let now { text = Self.digits(of: now.field) }
       } catch is CancellationError {
         // The app was closed, and this sheet goes with it.
