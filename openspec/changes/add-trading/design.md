@@ -125,6 +125,59 @@ fun Ticket.event(market: Market?): TicketEvent                // `InputCleared`,
 
 **Where the ideas come from:** Binance Spot has Buy and Sell tabs, an order type, amount, percentages, available balance and a "Buy BTC" button. Coinbase Advanced keeps price, candles and Buy/Sell on one screen. The colours and layout are our own.
 
+7. **After Review, `PaperTrader` gives the sheet its next step, and the screen only draws it.** Names for the test writer, all in `app/`:
+
+   ```kotlin
+   val order: StateFlow<OrderStep?>   // null while the ticket shows, or nothing at all
+   val banner: StateFlow<OrderStep?>  // Filled or Failed, and only while the sheet is closed (F-62)
+
+   sealed interface OrderStep {
+       data class Confirm(
+           val side: Side,
+           val market: PriceCard,           // stands still at the order's price while saving
+           val quantity: TicketNumber,
+           val total: TicketNumber,
+           val usdAfter: TicketNumber?,     // null shows "--"
+           val btcAfter: TicketNumber?,
+           val isConfirmOn: Boolean,
+           val isPlacing: Boolean,          // Submitting. The 0.3 s before its spinner belong to the screen
+           val problem: OrderProblem?,      // ConfirmOff
+       ) : OrderStep
+       data class Filled(                   // only values of the saved trade
+           val side: Side, val quantity: String, val price: String, val total: String,
+           val time: String, val usd: String, val btc: String,
+       ) : OrderStep
+       data class Failed(
+           val problem: OrderProblem,
+           val balances: BalanceTexts?,     // null for NotSure, which never says "unchanged"
+       ) : OrderStep
+   }
+
+   sealed interface OrderProblem {
+       data class Short(val missing: String) : OrderProblem   // "$0.10", or BTC for a sell
+       data object UnderMinimum : OrderProblem
+       data object TooSmall : OrderProblem
+       data object PriceNotLive : OrderProblem
+       data object SaveFailed : OrderProblem
+       data object NotSure : OrderProblem                     // Unknown
+   }
+   data class BalanceTexts(val usd: String, val btc: String)
+
+   fun review()           // the button of the ticket
+   fun confirm()
+   fun backToTicket()     // Cancel, Try again and Change amount: the amount stays
+   fun hide()             // Hide, or swiped down while placing: the order goes on
+   fun closeOrder()       // Done and Close
+   fun openResult()       // a tap on the banner
+   fun bannerSeen()       // it left by itself or was swiped up, which counts as Dismiss
+   fun checkNow()
+   ```
+
+   - `quantity` and `total` have the signs of the receipt in F-19: `+` for what comes in, `-` for what goes out.
+   - Kotlin knows whether the sheet is open, so a result goes to `order` or to `banner`, never to both. The screen counts the banner's 4 s, because only it knows about VoiceOver.
+   - `openTicket` while an order runs, or its result was not seen, opens that order instead (F-61).
+   - `OrderEngine.checkSaved()` returns whether the look-up worked. If not, `checkNow` sends `ReadFailed` to SM-1, and the next one opens the database again (3.1a).
+
 ## Risks / Trade-offs
 
 - [The price moves between looking and tapping] → The user is told that the final price is set at Confirm, and the receipt shows it.
