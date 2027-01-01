@@ -2,6 +2,7 @@ package io.github.vaizakhter.papertrader.storage
 
 import io.github.vaizakhter.papertrader.money.Price
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Instant
 
 internal interface Ledger {
     val wallet: StateFlow<Wallet?>
@@ -18,6 +19,14 @@ internal interface Ledger {
     suspend fun find(id: String): SavedOrder?
 
     suspend fun saveLastPrice(last: LastPrice): Boolean
+
+    suspend fun saveCandles(
+        interval: String,
+        candles: List<SavedCandle>,
+        fetchedAt: Instant,
+    ): Boolean
+
+    suspend fun readCandles(interval: String): SavedCandleSet?
 }
 
 internal sealed interface OpenResult {

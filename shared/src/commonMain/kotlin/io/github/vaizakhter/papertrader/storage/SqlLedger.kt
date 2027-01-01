@@ -50,6 +50,23 @@ internal class SqlLedger(
             true
         }
 
+    override suspend fun saveCandles(
+        interval: String,
+        candles: List<SavedCandle>,
+        fetchedAt: Instant,
+    ): Boolean =
+        withContext(oneAtATime) {
+            val driver = openDriver ?: return@withContext false
+            SavedCandles(PaperTraderDatabase(driver).candlesQueries)
+                .save(interval, candles, fetchedAt)
+        }
+
+    override suspend fun readCandles(interval: String): SavedCandleSet? =
+        withContext(oneAtATime) {
+            val driver = openDriver ?: return@withContext null
+            SavedCandles(PaperTraderDatabase(driver).candlesQueries).read(interval)
+        }
+
     // Nothing can be read while the database is closed, so the order may be saved already (F-66).
     override suspend fun save(
         order: OrderRequest,
@@ -133,6 +150,8 @@ private fun prepare(driver: SqlDriver): Wallet? {
                 usd = STARTING_BALANCES.usd.value,
                 btc = STARTING_BALANCES.btc.value,
             )
+        } else if (version < newest) {
+            PaperTraderDatabase.Schema.migrate(driver, version, newest)
         }
         // SQLite reports a read-only file only at a write, so this also runs for an old file (X-12).
         driver.set("user_version", "$newest")

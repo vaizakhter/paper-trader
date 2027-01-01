@@ -45,7 +45,7 @@ data class CandleUpdate(
 
 private const val HIGHEST_GOOD_CENTS = 1_000_000_00L
 private const val CENT_DECIMALS = 2
-private const val SATOSHI_DECIMALS = 8
+internal const val SATOSHI_DECIMALS = 8
 private const val MAIN_STREAM_HOST = "wss://data-stream.binance.vision"
 private const val BACKUP_STREAM_HOST = "wss://stream.binance.com:9443"
 private const val TOO_MANY_REQUESTS = 429
@@ -119,7 +119,7 @@ private fun request(
     id: Int,
 ): String = """{"method":"$method","params":["$stream"],"id":$id}"""
 
-private fun readJson(text: String): JsonElement? =
+internal fun readJson(text: String): JsonElement? =
     try {
         Json.parseToJsonElement(text)
     } catch (_: SerializationException) {
@@ -171,12 +171,12 @@ private fun readCandleUpdate(
     )
 }
 
-private fun readGoodPrice(value: JsonElement?): Price? =
+internal fun readGoodPrice(value: JsonElement?): Price? =
     readSmallestUnits(value, CENT_DECIMALS)
         ?.takeIf { it in 1..HIGHEST_GOOD_CENTS }
         ?.let { Price(it) }
 
-private fun readSmallestUnits(
+internal fun readSmallestUnits(
     value: JsonElement?,
     decimals: Int,
 ): Long? {
@@ -189,7 +189,7 @@ private fun readSmallestUnits(
 }
 
 // The library's own readers also accept numbers in quotes, 1e3 and TRUE, which 2.8 forbids.
-private fun readWholeNumber(value: JsonElement?): Long? =
+internal fun readWholeNumber(value: JsonElement?): Long? =
     readUnquoted(value)?.takeIf { isWholeNumber(it) }?.toLongOrNull()
 
 private fun readTrueOrFalse(value: JsonElement?): Boolean? =
