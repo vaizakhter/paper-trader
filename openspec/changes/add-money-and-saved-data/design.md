@@ -63,8 +63,20 @@ data class OrderRequest(
     val wholeBalance: Boolean,                // true only for 100%
 )
 // price_moved: the balance is not enough at this price. A sum that overflows (F-16) is always more than
-// the balance, so it is price_moved too.
+// the balance, so it is price_moved too. If several fit, the first of this list wins:
+// price_lost, too_small, under_minimum, price_moved.
 enum class Reason { price_moved, under_minimum, too_small, price_lost, save_failed }
+data class SavedOrder(
+    val number: Long, val id: String, val side: Side, val asked: Amount, val at: Instant,
+    val outcome: Outcome,
+)
+sealed interface Outcome {
+    data class Filled(
+        val usd: Cents, val btc: Satoshis, val price: Price,
+        val usdAfter: Cents, val btcAfter: Satoshis,
+    ) : Outcome
+    data class NotFilled(val reason: Reason) : Outcome
+}
 sealed interface SaveResult {
     data class Filled(val order: SavedOrder) : SaveResult
     data class NotFilled(val reason: Reason) : SaveResult
@@ -89,6 +101,7 @@ class SqlLedger(files: DatabaseFiles, clock: Clock, dispatcher: CoroutineDispatc
 interface DatabaseFiles {
     fun openDriver(): SqlDriver               // opens or creates paper-trader.db
     fun exists(path: String): Boolean
+    fun size(path: String): Long              // 0 if the file is missing (F-27)
     fun move(from: String, to: String)        // makes missing folders, and fails if `to` exists
 }
 
