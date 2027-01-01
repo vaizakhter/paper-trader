@@ -28,7 +28,7 @@ This is the **Bitcoin screen**, opened from Home (F-83). From top to bottom. Do 
  [     Buy     ] [     Sell     ]
 ```
 
-- **▲ and ▼** compare the price with the last different price shown. Before a second price arrives there is no arrow. The price keeps that colour until the direction changes.
+- **▲ and ▼** compare the price with the last different price shown. Before a second price arrives there is no arrow. Only the arrow is green or red, and it keeps that colour until the direction changes. The price itself stays in the main text colour, as on Home.
 - **Few numbers:** show nothing on this screen beyond this layout. No 24-hour stats, no balances, no portfolio total, no second copy of the price.
 - **Pinned:** the title and price row stay at the top, and Buy and Sell stay at the bottom with a thin line above them. Only the chart and time tabs between them can scroll, so the price is always visible beside Buy and Sell.
 - **Chart height:** fills the space that is left, but never under 300 pt. When everything fits, as on most iPhones, nothing scrolls or bounces. In landscape or with large text, the middle part scrolls.
@@ -41,7 +41,7 @@ This is the **Bitcoin screen**, opened from Home (F-83). From top to bottom. Do 
 
 ### Requirement: C-2 Five time tabs
 
-MUST: Offer 1m, 15m, 1h, 4h and 1d. Start on 15m.
+MUST: Offer 1m, 15m, 1h, 4h and 1d. Start on 15m. VoiceOver reads them as "1 minute", "15 minutes", "1 hour", "4 hours" and "1 day".
 
 Why: Close to Binance's own row; 15m shows a trend and still moves.
 
