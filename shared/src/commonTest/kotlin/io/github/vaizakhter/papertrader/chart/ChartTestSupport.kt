@@ -70,6 +70,7 @@ internal class TestStore : CandleStore {
     val saves = mutableListOf<Triple<String, List<CandleUpdate>, Instant>>()
     var readThrows = false
     var heldRead: CompletableDeferred<Unit>? = null
+    var heldSave: CompletableDeferred<Unit>? = null
     var saveThrows = false
     var saveResult = true
 
@@ -84,6 +85,7 @@ internal class TestStore : CandleStore {
         candles: List<CandleUpdate>,
         fetchedAt: Instant,
     ): Boolean {
+        heldSave?.await()
         if (saveThrows) throw IllegalStateException("The disk is full")
         saves += Triple(interval, candles, fetchedAt)
         if (!saveResult) return false
