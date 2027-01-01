@@ -71,7 +71,11 @@ internal class OrderThreadsTest : SavedDataTest() {
                         { engine.confirm() },
                         { repeat(20) { engine.handle(TicketEvent.PriceFresh(market)) } },
                     )
-                    val result = engine.state.first { it !is OrderState.Submitting }
+                    val result =
+                        engine.state.first {
+                            it !is OrderState.Confirming &&
+                                it !is OrderState.Submitting
+                        }
 
                     assertIs<OrderState.Filled>(result, "Round $round")
                     assertEquals(round + 1, ledger.sent.size, "Round $round")

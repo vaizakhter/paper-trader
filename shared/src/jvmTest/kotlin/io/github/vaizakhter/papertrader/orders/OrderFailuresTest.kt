@@ -1,5 +1,7 @@
 package io.github.vaizakhter.papertrader.orders
 
+import io.github.vaizakhter.papertrader.money.Price
+import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.orders.OrderState.Empty
 import io.github.vaizakhter.papertrader.orders.OrderState.Filled
 import io.github.vaizakhter.papertrader.orders.OrderState.Ready
@@ -22,6 +24,9 @@ internal class OrderFailuresTest : SavedDataTest() {
     private val phone by lazy { newPhone() }
     private val setup by lazy { OrderSetup(phone) }
     private val order = buy500.withKey("key-1")
+
+    // 0.0001 BTC is $5.11 at $51,075.05 and $4.90 at $49,000.00.
+    private val small = btcInput(Side.Buy, 10_000)
 
     private fun OrderSetup.becomeUnknown(isSaved: Boolean) {
         openPopup()
@@ -94,6 +99,47 @@ internal class OrderFailuresTest : SavedDataTest() {
             assertEquals(listOf("key-1"), ledger.sent)
         }
 
+    // The order would fill at the price of Confirm, so only the saved row can give this reason.
+    private fun OrderSetup.saveAsUnderMinimum() {
+        val saved = wait { trader.ledger.save(small.withKey("key-1"), Price(4_900_000)) }
+        assertEquals(SaveResult.NotFilled(Reason.UnderMinimum), saved)
+    }
+
+    private fun OrderSetup.assertSavedReason() {
+        assertEquals(Rejected(small.withKey("key-1"), Reason.UnderMinimum), state)
+        assertEquals(newUser, wallet)
+        assertEquals(listOf("under_minimum"), rows.map { it.reason })
+    }
+
+    @Test
+    fun `SM-5 an unclear save finds the saved rejection at once, with its reason`() =
+        with(setup) {
+            saveAsUnderMinimum()
+            openPopup(small)
+            failOnce { it.isSaved }
+
+            confirm()
+
+            assertSavedReason()
+        }
+
+    @Test
+    fun `SM-5 Check now finds the saved rejection, with its reason`() =
+        with(setup) {
+            saveAsUnderMinimum()
+            openPopup(small)
+            failFrom { true }
+            confirm()
+            assertEquals(Unknown(small.withKey("key-1")), state)
+            repair()
+            assertEquals(OpenResult.Ready, reopen())
+
+            wait { engine.checkSaved() }
+
+            assertSavedReason()
+            assertEquals(listOf("key-1"), ledger.sent)
+        }
+
     @Test
     fun `SM-5 it stays Unknown while the order cannot be looked for`() =
         with(setup) {
@@ -129,7 +175,7 @@ internal class OrderFailuresTest : SavedDataTest() {
             ledger.beforeSave = { awaitCancellation() }
             confirm()
             wait { engine.checkSaved() }
-            assertEquals(Submitting(order), state)
+            assertEquals(Submitting(order, Price(PRICE)), state)
         }
 
     @Test
@@ -152,7 +198,7 @@ internal class OrderFailuresTest : SavedDataTest() {
             time.runCurrent()
 
             assertTrue(check.isCompleted)
-            assertEquals(Submitting(buy500.withKey("key-2")), state)
+            assertEquals(Submitting(buy500.withKey("key-2"), Price(PRICE)), state)
         }
 
     @Test
@@ -215,6 +261,6 @@ internal class OrderFailuresTest : SavedDataTest() {
             time.runCurrent()
 
             assertEquals(listOf("filled"), rows.map { it.status })
-            assertEquals(Submitting(order), state)
+            assertEquals(Submitting(order, Price(PRICE)), state)
         }
 }

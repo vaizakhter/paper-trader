@@ -84,7 +84,8 @@ internal val sampleStates =
         ConfirmOff(order, Reason.PriceLost),
         ConfirmOff(order, Reason.PriceMoved),
         ConfirmOff(order, Reason.UnderMinimum),
-        Submitting(order),
+        Submitting(order, Price(5_107_505)),
+        Submitting(order, price = null),
         Filled(savedOrder),
         Rejected(order, Reason.PriceMoved),
         Rejected(order, Reason.SaveFailed),
@@ -102,7 +103,8 @@ internal val sampleEvents =
         PriceFresh(tooExpensive),
         PriceStale,
         Review("key-2"),
-        Confirm,
+        Confirm(Price(5_107_505)),
+        Confirm(price = null),
         Cancel,
         SaveOK(savedOrder),
         SaveFailed,
@@ -136,7 +138,7 @@ internal fun nameOf(event: OrderEvent): String =
         is PriceFresh -> "PriceFresh"
         PriceStale -> "PriceStale"
         is Review -> "Review"
-        Confirm -> "Confirm"
+        is Confirm -> "Confirm"
         Cancel -> "Cancel"
         is SaveOK -> "SaveOK"
         SaveFailed -> "SaveFailed"

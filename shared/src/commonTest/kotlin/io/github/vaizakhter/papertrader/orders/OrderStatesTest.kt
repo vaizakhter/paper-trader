@@ -1,5 +1,6 @@
 package io.github.vaizakhter.papertrader.orders
 
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.orders.OrderEvent.Confirm
 import io.github.vaizakhter.papertrader.orders.OrderEvent.Review
@@ -39,16 +40,10 @@ internal class OrderStatesTest {
         event: OrderEvent,
     ) = assertEquals(expected, nextOrderState(state, event), "$event in $state")
 
-    // `Ready` without a market cannot go on with `InputValid`: `PriceStale` came first.
-    private fun isPossible(
-        state: OrderState,
-        event: OrderEvent,
-    ) = !(state is Ready && event is InputValid && event.market == null)
-
     @Test
     fun `SM-5 every event in every state gives the state in the table`() {
         for (state in sampleStates) {
-            for (event in sampleEvents.filter { isPossible(state, it) }) {
+            for (event in sampleEvents) {
                 val next = nextOrderState(state, event)
 
                 assertEquals(expectedName(state, event), nameOf(next), "$event in $state")
@@ -70,7 +65,12 @@ internal class OrderStatesTest {
         for (state in listOf(Empty, Invalid(input, Reason.PriceMoved), Ready(input))) {
             assertNext(Ready(otherInput), state, InputValid(otherInput, fits))
         }
-        for (state in listOf(Empty, Invalid(input, Reason.PriceMoved), Blocked(input))) {
+        for (state in listOf(
+            Empty,
+            Invalid(input, Reason.PriceMoved),
+            Blocked(input),
+            Ready(input),
+        )) {
             assertNext(Blocked(otherInput), state, InputValid(otherInput, market = null))
         }
         for (state in listOf(
@@ -94,6 +94,13 @@ internal class OrderStatesTest {
                 Triple(small, atMinimum, null),
                 Triple(small, underMinimum, Reason.UnderMinimum),
                 Triple(small.copy(wholeBalance = true), underMinimum, null),
+                // $4.90 with $1.00 left, and $4.99 with no BTC left: the minimum comes first.
+                Triple(
+                    btcInput(Side.Buy, 10_000),
+                    market(4_900_000, usd = 100),
+                    Reason.UnderMinimum,
+                ),
+                Triple(small, market(4_999_999), Reason.UnderMinimum),
                 Triple(btcInput(Side.Sell, 20_001), atMinimum, Reason.PriceMoved),
                 Triple(btcInput(Side.Sell, 1, wholeBalance = true), atMinimum, Reason.TooSmall),
             )
@@ -126,7 +133,12 @@ internal class OrderStatesTest {
             val key = asked.withKey("key-2")
 
             assertNext(Confirming(key), Ready(asked), Review("key-2"))
-            assertNext(Submitting(key), Confirming(key), Confirm)
+            assertNext(
+                Submitting(key, Price(5_107_505)),
+                Confirming(key),
+                Confirm(Price(5_107_505)),
+            )
+            assertNext(Submitting(key, null), Confirming(key), Confirm(null))
         }
     }
 
@@ -145,13 +157,15 @@ internal class OrderStatesTest {
 
     @Test
     fun `SM-5 a result keeps the order and its reason`() {
-        for (state in listOf(Submitting(order), Unknown(order))) {
+        for (state in listOf(Submitting(order, Price(5_107_505)), Unknown(order))) {
             assertNext(Filled(savedOrder), state, SaveOK(savedOrder))
             assertNext(Rejected(order, Reason.SaveFailed), state, SaveFailed)
             assertNext(Unknown(order), state, SaveUnknown)
         }
         for (reason in Reason.entries - Reason.SaveFailed) {
-            assertNext(Rejected(order, reason), Submitting(order), RuleFailed(reason))
+            val rejected = Rejected(order, reason)
+            assertNext(rejected, Submitting(order, Price(5_107_505)), RuleFailed(reason))
+            assertNext(rejected, Unknown(order), RuleFailed(reason))
         }
     }
 

@@ -26,7 +26,7 @@ private val table =
             ),
         "Ready" to
             row(
-                "Empty | Invalid | Ready | Ready / Invalid | Blocked | Confirming | " +
+                "Empty | Invalid | Ready / Blocked | Ready / Invalid | Blocked | Confirming | " +
                     "- | - | - | - | - | - | -",
             ),
         "Confirming" to
@@ -55,7 +55,7 @@ private val table =
             ),
         "Unknown" to
             row(
-                "- | - | - | - | - | - | - | - | Filled | Rejected | Unknown | - | " +
+                "- | - | - | - | - | - | - | - | Filled | Rejected | Unknown | Rejected | " +
                     "Empty",
             ),
     )

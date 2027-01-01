@@ -83,8 +83,17 @@ internal class RandomPlayer(
     private fun send(event: TicketEvent) {
         note("$event in ${setup.state}")
         expected = expectedName(setup.state, event)
+        val reason = expectedReason(setup.state, event)
         setup.engine.handle(event)
+        if (reason != null) assertEquals(reason, reasonIn(setup.state), "after $event")
     }
+
+    private fun reasonIn(state: OrderState): Reason? =
+        when (state) {
+            is OrderState.Invalid -> state.reason
+            is OrderState.ConfirmOff -> state.reason
+            else -> null
+        }
 
     private fun newPrice() {
         if (!setup.feed.isOpen) return pass(1.seconds)
@@ -128,20 +137,11 @@ internal class RandomPlayer(
     private fun type() {
         val input = randomInput()
         val now = market
-        val reasons = now?.let { reasonsAgainst(input, it) }.orEmpty()
+        val against = now?.let { reasonAgainst(input, it) }
         when {
             random.nextInt(20) == 0 -> send(TicketEvent.InputInvalid(null, null))
-            reasons.isEmpty() -> typeValid(input, now)
-            else -> send(TicketEvent.InputInvalid(input, reasons.first()))
-        }
-    }
-
-    private fun typeValid(
-        input: OrderInput,
-        market: Market?,
-    ) {
-        if (setup.state !is OrderState.Ready || market != null) {
-            send(TicketEvent.InputValid(input, market))
+            against == null -> send(TicketEvent.InputValid(input, now))
+            else -> send(TicketEvent.InputInvalid(input, against))
         }
     }
 
@@ -179,7 +179,7 @@ internal class RandomPlayer(
     private fun confirm() {
         note("confirm in ${setup.state}")
         val before = setup.state
-        expected = expectedName(before, OrderEvent.Confirm)
+        expected = expectedName(before, OrderEvent.Confirm(livePrice))
         val ending = if (random.nextInt(3) == 0) Ending.entries.random(random) else Ending.Works
         val wait = if (random.nextBoolean()) 0 else random.nextLong(1L..5_000)
         if (before is OrderState.Confirming) {
@@ -276,6 +276,7 @@ internal class RandomPlayer(
         seen += nameOf(state)
         assertEquals(expected, nameOf(state))
         assertEquals(running != null, state is Submitting)
+        if (state is Submitting) assertEquals(running?.price, state.price)
         if (isOpen) assertEquals(model.wallet, setup.ledger.wallet.value)
         assertEquals(confirmed, setup.ledger.sent.size)
     }

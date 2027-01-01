@@ -1,5 +1,6 @@
 package io.github.vaizakhter.papertrader.orders
 
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.orders.OrderState.Confirming
 import io.github.vaizakhter.papertrader.orders.OrderState.Filled
@@ -77,11 +78,65 @@ internal class OrderEngineTest : SavedDataTest() {
             openPopup()
             confirm()
 
-            price(6_000_000)
-            engine.handle(TicketEvent.PriceFresh(market(6_000_000)))
+            for (cents in listOf(6_000_000L, 4_000_000L)) {
+                price(cents)
+                engine.handle(TicketEvent.PriceFresh(market(cents)))
+                assertEquals(Submitting(buy500.withKey("key-1"), Price(PRICE)), state)
+            }
             pass(2.seconds)
 
             assertEquals(PRICE, rows.single().price)
+        }
+
+    @Test
+    fun `M-9 the order trades at the price it shows, also when the next price follows at once`() =
+        with(setup) {
+            openPopup()
+            val screen = CoroutineScope(Dispatchers.Unconfined)
+            screen.launch {
+                engine.state.collect { if (it is Submitting) feed.send(PRICE + 1) }
+            }
+            ledger.beforeSave = { delay(1.seconds) }
+
+            confirm()
+            val shown = assertIs<Submitting>(state).price
+            pass(1.seconds)
+            screen.cancel()
+
+            assertEquals(Price(PRICE + 1), feed.livePrice.shown.value.lastPrice)
+            assertEquals(Price(PRICE), shown)
+            assertEquals(PRICE, rows.single().price)
+        }
+
+    @Test
+    fun `F-67 a tap on Confirm never confirms the next popup`() =
+        with(setup) {
+            openPopup()
+
+            engine.confirm()
+            engine.handle(TicketEvent.Cancel)
+            engine.review()
+            time.runCurrent()
+
+            assertEquals(Confirming(buy500.withKey("key-2")), state)
+            assertEquals(emptyList(), ledger.sent)
+        }
+
+    @Test
+    fun `L-3 the order keeps that there was no live price at Confirm`() =
+        with(setup) {
+            ledger.beforeSave = { delay(1.seconds) }
+            openPopup()
+            feed.livePrice.enterBackground()
+            confirm()
+
+            feed.livePrice.enterForeground()
+            time.runCurrent()
+            price(PRICE)
+
+            assertEquals(Submitting(buy500.withKey("key-1"), price = null), state)
+            pass(1.seconds)
+            assertEquals(rejected(Reason.PriceLost), state)
         }
 
     @Test
@@ -193,8 +248,6 @@ internal class OrderEngineTest : SavedDataTest() {
                 openPopup()
 
                 engine.confirm()
-
-                assertEquals(Submitting(buy500.withKey("key-1")), state)
                 assertEquals(emptyList(), rows)
                 if (length.isPositive()) {
                     pass(length - 1.milliseconds)
@@ -221,7 +274,7 @@ internal class OrderEngineTest : SavedDataTest() {
             engine.handle(TicketEvent.InputValid(buy500, market(PRICE)))
             engine.review()
             confirm()
-            assertEquals(Submitting(buy500.withKey("key-1")), state)
+            assertEquals(Submitting(buy500.withKey("key-1"), Price(PRICE)), state)
             pass(2.seconds)
             feed.livePrice.enterForeground()
             pass(5.seconds)

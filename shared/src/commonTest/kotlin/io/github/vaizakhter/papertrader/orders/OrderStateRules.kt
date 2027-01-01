@@ -24,12 +24,25 @@ internal fun expectedName(
     }
 }
 
+/** The reason of the next state, or null when this event does not check the order again. */
+internal fun expectedReason(
+    state: OrderState,
+    event: OrderEvent,
+): Reason? {
+    val asked = askedIn(state)
+    val market = marketOf(event)
+    val isIgnored = cell(nameOf(state), nameOf(event)) == listOf("-")
+    val isKept = expectedName(state, event) in listOf("Invalid", "ConfirmOff")
+    if (isIgnored || !isKept || asked == null || market == null) return null
+    return reasonAgainst(asked, market)
+}
+
 private fun nameFor(
     options: List<String>,
     asked: OrderInput?,
     market: Market?,
 ): String {
-    val fits = market != null && asked != null && reasonsAgainst(asked, market).isEmpty()
+    val fits = market != null && asked != null && reasonAgainst(asked, market) == null
     val names =
         when {
             fits -> listOf("Ready", "Confirming")
@@ -68,12 +81,12 @@ internal fun inputOf(order: OrderRequest) = OrderInput(order.side, order.amount,
 
 /**
  * The balance rule and the $5 minimum (F-11, F-15), for sums far below the limits of a Long.
- * More than one reason can be true, and the spec does not say which one shows.
+ * With two reasons the minimum comes first, as in the ledger.
  */
-internal fun reasonsAgainst(
+internal fun reasonAgainst(
     asked: OrderInput,
     market: Market,
-): Set<Reason> {
+): Reason? {
     val cents = market.price.cents
     val (usd, btc) =
         when (val amount = asked.amount) {
@@ -95,9 +108,10 @@ internal fun reasonsAgainst(
             Side.Sell -> btc > has.btc.value
         }
     val isExempt = asked.side == Side.Sell && asked.wholeBalance
-    return buildSet {
-        if (usd == 0L || btc == 0L) add(Reason.TooSmall)
-        if (isShort) add(Reason.PriceMoved)
-        if (usd < 500 && !isExempt) add(Reason.UnderMinimum)
+    return when {
+        usd == 0L || btc == 0L -> Reason.TooSmall
+        usd < 500 && !isExempt -> Reason.UnderMinimum
+        isShort -> Reason.PriceMoved
+        else -> null
     }
 }
