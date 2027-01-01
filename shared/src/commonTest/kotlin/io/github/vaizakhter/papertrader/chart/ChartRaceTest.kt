@@ -2,7 +2,10 @@ package io.github.vaizakhter.papertrader.chart
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,6 +49,26 @@ class ChartRaceTest {
             assertEquals(ChartState.Loading, chart.state.value)
             assertTrue(chart.candles.value.isEmpty(), "15m candles on the 1h chart")
             assertEquals(null, chart.updatedAt.value)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `3-6 the chart is never Ready without candles when the interval changes`() =
+        chartTest {
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(2)) }
+            chart.show()
+            runCurrent()
+            val statesWithoutCandles = mutableListOf<ChartState>()
+            test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
+                chart.candles.collect { candles ->
+                    if (candles.isEmpty()) statesWithoutCandles += chart.state.value
+                }
+            }
+
+            chart.changeInterval("1h")
+            runCurrent()
+
+            assertEquals(listOf<ChartState>(ChartState.Loading), statesWithoutCandles)
         }
 
     // The network goes and returns during the read, and its return fetches (L-19).

@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,16 +146,16 @@ class RealBinanceCandlesTest {
                     )
                 val store =
                     object : CandleStore {
-                        private var saved: SavedCandles? = null
+                        private val saved = ConcurrentHashMap<String, SavedCandles>()
 
-                        override suspend fun read(interval: String): SavedCandles? = saved
+                        override suspend fun read(interval: String): SavedCandles? = saved[interval]
 
                         override suspend fun save(
                             interval: String,
                             candles: List<CandleUpdate>,
                             fetchedAt: kotlin.time.Instant,
                         ): Boolean {
-                            saved = SavedCandles(fetchedAt, candles)
+                            saved[interval] = SavedCandles(fetchedAt, candles)
                             return true
                         }
                     }
@@ -187,10 +188,11 @@ class RealBinanceCandlesTest {
                 withTimeout(20.seconds) {
                     chart.state.first {
                         it == ChartState.Ready &&
-                            chart.candles.value.all { c -> c.interval == "1h" }
+                            chart.candles.value.any { c -> c.interval == "1h" }
                     }
                 }
                 assertEquals(300, chart.candles.value.size)
+                assertTrue(chart.candles.value.all { it.interval == "1h" })
                 assertTrue(live.state.value is PriceState.Live)
                 chart.hide()
                 live.enterBackground()

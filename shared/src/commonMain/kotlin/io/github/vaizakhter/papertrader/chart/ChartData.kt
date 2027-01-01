@@ -105,8 +105,8 @@ class ChartData(
             currentInterval = interval
             price.changeInterval(interval)
             stopFetch()
-            showCandles(interval, fetched = null)
             move(ChartEvent.IntervalChanged(saved = false))
+            showCandles(interval, fetched = null)
             if (isOpen) showSavedAndFetch()
         }
     }
