@@ -2,11 +2,9 @@ package io.github.vaizakhter.papertrader.app
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import io.github.vaizakhter.papertrader.price.createBinanceClient
 import io.github.vaizakhter.papertrader.storage.PaperTraderDatabase
 import io.github.vaizakhter.papertrader.storage.SampleOpenings
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
-import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlin.experimental.ExperimentalObjCRefinement
@@ -21,7 +19,7 @@ fun createPaperTrader(): PaperTrader =
 @HiddenFromObjC
 fun createPaperTrader(openDriver: () -> SqlDriver): PaperTrader =
     PaperTrader(
-        network = HttpClient(Darwin) { install(WebSockets) },
+        network = createBinanceClient(),
         databaseDispatcher = Dispatchers.IO,
         openDatabase = { SampleOpenings(openDriver()) },
     )
