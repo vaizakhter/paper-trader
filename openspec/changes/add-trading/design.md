@@ -79,7 +79,7 @@ class OrderEngine(
     fun review()                   // takes a new key
     fun confirm()                  // returns at once, and runs `execute` once in `scope` (F-59)
     suspend fun execute(order: OrderRequest): SaveResult   // filled, not filled or unknown (F-59)
-    suspend fun checkSaved()       // in `Unknown`, after SM-1 `Retry`: looks for the key
+    suspend fun checkSaved(): Boolean  // in `Unknown`, after SM-1 `Retry`: looks for the key. False only when the look-up failed
 }
 ```
 
