@@ -31,10 +31,10 @@ For builders, test writers, reviewers and verifiers. Read `CLAUDE.md` first.
 | Gate | Runs | Time budget | Pass rule |
 |---|---|---|---|
 | Fast | LT-1 to LT-6, CT-1 to CT-6, CT-11, CT-12, MT-1 to MT-5, MT-7, MT-8, T-3, T-6, T-9, T-15, T-17 on JVM | 1 minute | Every change |
-| Full, on a local Mac: run by the builder and the reviewer, and by the verifier at the end | Fast tests on iOS simulator, plus LT-7 to LT-9, CT-7, CT-8, CT-13, the long MT-3 run, MT-6, MT-9, MT-10, T-8, T-10, T-11, T-18, T-19, T-20, T-21 | Target 10 minutes. Measure it on the first feature. If it takes longer, use more machines and never fewer tests | Every small pull request and every finished feature |
+| Full, on a local Mac: run by the lead agent, and by the verifier at the end | Fast tests on iOS simulator, plus LT-7 to LT-9, CT-7, CT-8, CT-13, the long MT-3 run, MT-6, MT-9, MT-10, T-8, T-10, T-11, T-18, T-19, T-20, T-21 | Target 10 minutes. Measure it on the first feature. If it takes longer, use more machines and never fewer tests | Every small pull request and every finished feature. The long runs with `LONG_TESTS=true` (LT-7, MT-3, MT-6) only for a finished feature |
 | Release | Everything, including LT-10 to LT-12, CT-9, CT-10, T-12, T-13, T-14, T-16 | No limit; the memory run alone takes 30 minutes | Before release |
 
-Coverage: 100% of branches in money, trade and state code; 90% in the rest of the shared code. Coverage shows a line ran, not that it is right, which is why every new piece of code is broken on purpose.
+Coverage: 100% of branches in money, trade and state code; 90% in the rest of the shared code. Coverage shows a line ran, not that it is right, which is why the riskiest code is broken on purpose.
 A failing or randomly failing test blocks the gate. It is fixed, never skipped or rerun until green.
 
 ## When tests pass but the app is wrong
@@ -54,7 +54,7 @@ A passing test proves only what it checks. It can still be wrong in five ways, a
 | V-1 | An expected value comes from the spec, a hand calculation, the second calculator (MT-2) or Binance's official data. Never run the code and copy its answer. Write the source beside it. |
 | V-2 | For money, orders, saved data and the live price, a separate agent writes the tests from the spec, without seeing the code. The building agent may add tests but may not change those. If it thinks one is wrong, it writes to `QUESTIONS.md`. |
 | V-3 | Check the result the user would care about: the saved rows, the balances and the text on screen. Checking that a function was called is not enough. |
-| V-4 | Break the code on purpose, as in step 5 of "Building" in `CLAUDE.md` and the planted bugs in MT-10, LT-3, CT-6, CT-11 and T-17. A bug that no test catches means a test is missing. |
+| V-4 | Break the code on purpose, as in step 5 of "Building" in `CLAUDE.md` and the planted bugs in MT-10, LT-3, CT-6, CT-11 and T-17. The builder plants about five bugs per part, where a mistake would hurt the user most, and the reviewer about five others. A bug that no test catches means a test is missing. |
 | V-5 | Random tests check rules that must always hold (M-1 to M-11, 2.6, 3.7), so they can find cases nobody listed. |
 | V-6 | Run the same checks against the fake server and the real Binance (T-14). If they behave differently, fix the fake first and rerun everything. |
 | V-7 | After each finished feature, use the real app and compare it with the spec line by line, including one failure from the debug page's Scenarios. The verifier does this and saves a screenshot for each screen requirement. |

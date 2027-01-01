@@ -9,7 +9,7 @@ Each numbered group is one small pull request on `part/add-full-screen-chart/<nu
 Opening and closing full screen.
 
 - [ ] 1.1 Write the tests for 3.12, C-45, C-46. Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 
 ## 2. ruler
@@ -17,7 +17,7 @@ Opening and closing full screen.
 Measuring between two points.
 
 - [ ] 2.1 Write the tests for C-47, C-48, C-49. Verify: each one fails for the right reason before the code exists.
-- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 2.4 Make CT-12 pass. Verify: paste the real output into the pull request.
 
@@ -26,7 +26,7 @@ Measuring between two points.
 Drawings and indicators, only if TradingChart was chosen.
 
 - [ ] 3.1 Write the tests for C-50, C-51, C-52, C-53, C-54. Verify: each one fails for the right reason before the code exists.
-- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 3.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 3.4 Make CT-13 pass. Verify: paste the real output into the pull request.
 

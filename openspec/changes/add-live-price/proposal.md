@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 3 of 10. Needs: 1 setup-project.
+Feature 3 of 11. Needs: 1 setup-project.
 
 ## Why
 

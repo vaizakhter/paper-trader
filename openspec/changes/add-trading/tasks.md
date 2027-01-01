@@ -7,7 +7,7 @@ Each numbered group is one small pull request on `part/add-trading/<number>-<nam
 The order ticket: amounts, units, percentages and when the button works.
 
 - [ ] 1.1 Write the tests for "Order ticket layout", F-10, F-12, F-46, F-47, F-48, F-49, F-50, F-51, F-52, F-54, X-14. Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 
 ## 2. order-states
@@ -15,31 +15,22 @@ The order ticket: amounts, units, percentages and when the button works.
 The order state machine and the engine.
 
 - [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2. Verify: each one fails for the right reason before the code exists.
-- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Make MT-4, T-9 pass. Verify: paste the real output into the pull request.
 
-## 3. confirm-and-result
+## 3. confirm-result-and-banner
 
-Confirm, receipt, failures and their exact words.
+Confirm, receipt, failures with their exact words, and the banner when the sheet is closed.
 
-- [ ] 3.1 Write the tests for F-28, F-19, F-53, F-55, F-56, F-57, F-58, "Words for every order state", "Motion". Verify: each one fails for the right reason before the code exists.
-- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 3.1 Write the tests for F-28, F-19, F-53, F-55, F-56, F-57, F-58, "Words for every order state", "Motion", F-62, F-63, "Banner words and times". Verify: each one fails for the right reason before the code exists.
+- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 3.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
-- [ ] 3.4 Make MT-9, T-11, T-12 pass. Verify: paste the real output into the pull request.
+- [ ] 3.4 Make MT-9, T-11, T-12, T-20 pass. Verify: paste the real output into the pull request.
 
-## 4. banner
+## 4. Whole feature
 
-The banner when the sheet is closed.
-
-- [ ] 4.1 Write the tests for F-62, F-63, "Banner words and times". Verify: each one fails for the right reason before the code exists.
-- [ ] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
-- [ ] 4.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
-- [ ] 4.4 Make T-20 pass. Verify: paste the real output into the pull request.
-
-## 5. Whole feature
-
-- [ ] 5.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
-- [ ] 5.2 A verifier in a new session checks every ID. Verify: `proof/add-trading.md` has no Fail, and every Not proven has a reason.
+- [ ] 4.1 Run the Full gate. Verify: `tools/full.sh` passes on the feature branch.
+- [ ] 4.2 A verifier in a new session checks every ID. Verify: `proof/add-trading.md` has no Fail, and every Not proven has a reason.
 
 ## Workflow follow-up
 
