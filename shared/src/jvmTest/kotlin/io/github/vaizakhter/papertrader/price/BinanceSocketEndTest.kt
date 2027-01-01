@@ -9,7 +9,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class BinanceSocketEndTest {
@@ -107,9 +106,8 @@ class BinanceSocketEndTest {
             assertEquals(listOf(SocketEvent.Open, SocketEvent.Closed), connection.rest())
         }
 
-    // The specs do not say what a binary message means, only that the connection has one end.
     @Test
-    fun `LT-8 a binary message does not break the one end`() =
+    fun `L-6 a binary message is an unreadable text and does not end the connection`() =
         socketTest {
             val connection = connect()
             val line = binance.requests.receive().accept()
@@ -117,10 +115,10 @@ class BinanceSocketEndTest {
             line.write(frame(BINARY, byteArrayOf(0, -1, 2)))
             line.close()
 
-            val events = connection.rest()
-            assertEquals(SocketEvent.Open, events.first())
-            assertEquals(SocketEvent.Closed, events.last())
-            assertEquals(1, events.count { it == SocketEvent.Closed })
+            assertEquals(
+                listOf(SocketEvent.Open, SocketEvent.Text(""), SocketEvent.Closed),
+                connection.rest(),
+            )
         }
 
     @Test
@@ -167,9 +165,8 @@ class BinanceSocketEndTest {
             }
         }
 
-    // The specs do not say how long these wait, only that 429 is never a normal failure (L-20).
     @Test
-    fun `L-20 a Retry-After that is a date or too long is still a 429`() =
+    fun `L-20 a Retry-After that is a date or too long waits 60 s`() =
         socketTest {
             val date = "Fri, 01 Jan 2027 00:00:00 GMT"
             for (retryAfter in listOf(date, "99999999999999999999")) {
@@ -178,20 +175,22 @@ class BinanceSocketEndTest {
                 binance.requests.receive().refuse(429, retryAfter)
 
                 val refused = assertIs<SocketEvent.Refused>(connection.rest().single())
-                assertEquals(429, refused.status, retryAfter)
+                assertEquals(60.seconds, askedToWait(refused), retryAfter)
             }
         }
 
     @Test
-    fun `LT-8 every other reply than an open socket is one end`() =
+    fun `LT-8 every other reply than an open socket is Refused`() =
         socketTest {
             for (status in listOf(200, 204, 302, 400, 401, 404)) {
                 val connection = connect()
 
                 binance.requests.receive().refuse(status)
 
-                val end = connection.rest().single()
-                assertTrue(end is SocketEvent.Refused || end == SocketEvent.Closed, "$status")
+                assertEquals(
+                    listOf<SocketEvent>(SocketEvent.Refused(status, retryAfter = null)),
+                    connection.rest(),
+                )
             }
         }
 }
