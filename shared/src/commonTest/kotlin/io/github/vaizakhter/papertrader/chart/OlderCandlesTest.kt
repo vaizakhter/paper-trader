@@ -11,6 +11,7 @@ import io.github.vaizakhter.papertrader.chart.OlderState.Failed
 import io.github.vaizakhter.papertrader.chart.OlderState.Idle
 import io.github.vaizakhter.papertrader.chart.OlderState.Loading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -455,4 +456,40 @@ class OlderCandlesTest {
 
             assertEquals(Loading, chart.older.value)
         }
+
+    @Test
+    fun `C-41 a page that loads during a normal fetch repeats no candle`() {
+        // How many candles the normal reply is behind or ahead, and what the chart shows at the end.
+        for ((moved, first) in listOf(-1 to 400, 0 to 400, 1 to 400, 301 to 1_001)) {
+            chartTest {
+                val history = History(1_000)
+                open(history)
+                price.send(
+                    chart.candles.value
+                        .last()
+                        .copy(finished = true),
+                )
+                val page = CompletableDeferred<Unit>()
+                source.onGet = { address, _ ->
+                    if ("endTime" in address) page.await()
+                    CandleReply.Ok(history.reply(address))
+                }
+                lookAt(0)
+                history.newest += moved
+                price.sendReload()
+                assertEquals(ChartState.Ready, chart.state.value, "$moved")
+
+                page.complete(Unit)
+                runCurrent()
+
+                val last = maxOf(999, history.newest)
+                assertEquals(
+                    history.candles(first, last).map { it.start },
+                    chart.candles.value.map { it.start },
+                    "$moved",
+                )
+                assertEquals(Idle, chart.older.value, "$moved")
+            }
+        }
+    }
 }

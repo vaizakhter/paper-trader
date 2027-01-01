@@ -169,8 +169,11 @@ class ChartData(
             return
         }
         failuresOfHost = 0
-        val room = (MOST_CANDLES - shownCandles.value.size).coerceAtLeast(0)
-        shownCandles.value = page.takeLast(room) + shownCandles.value
+        val shown = shownCandles.value
+        // A normal fetch during the wait can have added candles at the start.
+        val older = page.filter { it.start < shown.first().start }
+        val room = (MOST_CANDLES - shown.size).coerceAtLeast(0)
+        shownCandles.value = older.takeLast(room) + shown
         val isLast = page.size < CANDLE_LIMIT || shownCandles.value.size >= MOST_CANDLES
         shownOlder.value =
             nextOlder(shownOlder.value, if (isLast) OlderEvent.PageLast else OlderEvent.PageOk)
