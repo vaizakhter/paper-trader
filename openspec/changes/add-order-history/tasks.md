@@ -6,6 +6,8 @@ Each numbered group is one small pull request on `part/add-order-history/<number
 
 Reading the ledger page by page, and the screen with cards, days, filters and details.
 
+Two pull requests: 1a is the logic in Kotlin, without a screen: F-33, F-40, F-41, F-43, F-44, F-70, F-71, SM-7, N-11, B-9, the order of F-42, the headings of F-72, M-11 for what is read, and T-17. 1b is the screen, and connects it to the app. It comes after `add-trading`.
+
 - [ ] 1.1 Write the tests for F-33, F-40, F-41, F-42, F-43, F-44, F-70, F-71, SM-7, N-11, B-9, F-32, F-64, F-72, "Order history layout and details", M-11. Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
