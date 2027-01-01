@@ -14,8 +14,12 @@ import io.github.vaizakhter.papertrader.storage.OrderRequest
 import io.github.vaizakhter.papertrader.storage.TestPhone
 import io.github.vaizakhter.papertrader.storage.testLedger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -390,6 +394,21 @@ class TicketStateTest {
         }
 
     @Test
+    fun `SM-5 the order never turns on while Home is still loading the saved data`() =
+        ticketTest {
+            feed.livePrice.enterForeground()
+            pass()
+            price(PRICE)
+            typeNew(Side.Buy, "500")
+            val homeWhenOn = homeWhenOrderIsOn()
+
+            act { enterForeground() }
+
+            assertOn()
+            assertFalse(Portfolio.Loading in homeWhenOn)
+        }
+
+    @Test
     fun `F-94 no ticket opens when the saved data cannot open`() =
         ticketTest {
             phone.opensDatabase = false
@@ -449,6 +468,16 @@ private class TicketApp(
     fun act(action: PaperTrader.() -> Unit) {
         app.action()
         test.runCurrent()
+    }
+
+    fun homeWhenOrderIsOn(): List<Portfolio> {
+        val seen = mutableListOf<Portfolio>()
+        test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
+            app.ticket.filterNotNull().filter { it.isOrderOn }.collect {
+                seen += app.home.value.portfolio
+            }
+        }
+        return seen
     }
 
     fun price(cents: Long) {
