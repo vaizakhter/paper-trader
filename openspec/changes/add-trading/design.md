@@ -89,6 +89,34 @@ class OrderEngine(
 3. **A confirmation step, although it adds a tap.** It shows the live price and what the balances will be. Without it, a wrong tap trades at once.
 4. **The engine does not decide on a missing price.** It passes the result of `takePrice` to `Ledger.save`, even when it is null. The ledger checks the key first, so a finished order returns its saved result (F-66).
 5. **After an unclear save, look for the key.** Sending the order again was rejected, because it is the one way to trade twice.
+6. **What is typed is one value with plain functions, and the screen only passes on taps.** Names for the test writer:
+
+```kotlin
+// Everything here is internal, in `orders/Ticket.kt`.
+
+enum class Share { Quarter, Half, ThreeQuarters, Max }
+
+data class Ticket(val side: Side, val unit: AmountUnit, val entry: Entry)
+
+sealed interface Entry {
+    data object Nothing
+    data class Typed(val text: String, val amount: Amount?)   // null: not an amount
+    data class Part(val share: Share, val amount: Amount)     // always of the balance being spent
+}
+
+fun openTicket(side: Side): Ticket                            // empty, in USD (F-47)
+fun Ticket.type(text: String, region: Region): Ticket         // drops characters no amount can have (F-50)
+fun Ticket.paste(text: String, region: Region): Ticket        // refuses instead of dropping (F-98)
+fun Ticket.switchSide(side: Side): Ticket                     // clears the entry, keeps the unit
+fun Ticket.switchUnit(unit: AmountUnit, price: Price, region: Region): Ticket   // F-48
+fun Ticket.choose(share: Share, balances: Balances): Ticket   // F-10. No change when nothing can be spent
+fun Ticket.changeRegion(from: Region, to: Region): Ticket     // F-97: same value, new text
+fun Ticket.event(market: Market?): TicketEvent                // `InputCleared`, `InputInvalid` or `InputValid`
+```
+
+   - `Typed.text` is what the field shows: digits and the region's decimal point, without sign, unit or thousands separators. After `switchUnit` it has all decimals of the unit, such as `500.00`.
+   - `switchUnit` rounds down in both directions. Text that is not an amount stays as it is and is read again in the new unit. A `Part` stays the same, whichever unit is shown.
+   - `event` sets `wholeBalance` only for `Max` of a sell. SM-5 checks the minimum and the balance, not the ticket.
 
 **Where the ideas come from:** Binance Spot has Buy and Sell tabs, an order type, amount, percentages, available balance and a "Buy BTC" button. Coinbase Advanced keeps price, candles and Buy/Sell on one screen. The colours and layout are our own.
 

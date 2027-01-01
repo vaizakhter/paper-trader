@@ -98,7 +98,7 @@ The app MUST match everything below.
 | `AsOf` | Total in quiet text, and "as of 14:32" in place of the profit or loss. Balances stay normal, because they do not depend on the price. |
 | `Unpriced` | BTC is 0, so the total is the USD balance and is exact. No "as of", nothing gray. |
 
-If the balance is 0 BTC, the total never needs a price, so it always looks as in `Live`. Numbers shrink to fit one line and are never cut.
+If the balance is 0 BTC, the total never needs a price, so it always looks as in `Live`. Numbers shrink to fit one line and are never cut. This holds for amounts up to $10 million. Above that, a number may break at the largest text size, and with more than about $922 million of bitcoin Home keeps its gray bars. Nobody reaches this from $10,000 at real prices.
 
 #### Scenario: Example
 
