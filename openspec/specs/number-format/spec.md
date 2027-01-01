@@ -35,7 +35,7 @@ MUST: Region changes only how a number looks, never its value. Saved data and su
 
 ### Requirement: F-98 Pasted text is never guessed
 
-MUST: Pasted text may have a "$", spaces around it, and the region's thousands separators if they are in the right places. Anything else shows "Check the amount". Never guess: in the US "1.000,50" is refused, not read as 1.
+MUST: Pasted text of two or more characters may have a "$", spaces around it, and the region's thousands separators if they are in the right places. Anything else in such a paste shows "Check the amount". Never guess: in the US "1.000,50" is refused, not read as 1. A one-character edit is typing and follows F-50.
 
 #### Scenario: Pasted text is never guessed
 
