@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private val STARTING_BALANCES = Balances(Cents(1_000_000), Satoshis(0))
+internal val STARTING_BALANCES = Balances(Cents(1_000_000), Satoshis(0))
 
 // SQLite reads FULL back as 2, and ON as 1.
 private val SAFE_SETTINGS = mapOf("journal_mode" to "wal", "synchronous" to "2", "fullfsync" to "1")

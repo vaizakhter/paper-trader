@@ -1,6 +1,6 @@
 package io.github.vaizakhter.papertrader.fakes
 
-import io.github.vaizakhter.papertrader.app.PaperTrader
+import io.github.vaizakhter.papertrader.app.SampleApp
 import io.github.vaizakhter.papertrader.app.SampleState
 import io.github.vaizakhter.papertrader.app.createPaperTrader
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -48,7 +48,7 @@ class RestartAppTest {
             deleteScenarioFile()
         }
 
-    private suspend fun PaperTrader.openAndWait(): SampleState {
+    private suspend fun SampleApp.openAndWait(): SampleState {
         open()
         return state.first { it != SampleState.Loading }.also { close() }
     }

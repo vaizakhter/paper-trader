@@ -12,13 +12,13 @@ import kotlin.native.HiddenFromObjC
 
 private const val DATABASE_NAME = "sample.db"
 
-fun createPaperTrader(): PaperTrader =
+fun createPaperTrader(): SampleApp =
     createPaperTrader { NativeSqliteDriver(PaperTraderDatabase.Schema, DATABASE_NAME) }
 
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
-fun createPaperTrader(openDriver: () -> SqlDriver): PaperTrader =
-    PaperTrader(
+fun createPaperTrader(openDriver: () -> SqlDriver): SampleApp =
+    SampleApp(
         network = createBinanceClient(),
         databaseDispatcher = Dispatchers.IO,
         openDatabase = { SampleOpenings(openDriver()) },
