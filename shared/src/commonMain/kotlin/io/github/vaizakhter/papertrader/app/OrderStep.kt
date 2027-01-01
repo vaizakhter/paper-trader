@@ -143,7 +143,7 @@ internal fun resultStep(
 ): OrderStep? =
     when (state) {
         is OrderState.Filled -> {
-            filledStep(state.order, balances, region)
+            filledStep(state.order, balances, confirmPrice ?: market?.price, region)
         }
 
         is OrderState.Rejected -> {
@@ -174,6 +174,7 @@ internal fun resultStep(
 private fun filledStep(
     saved: SavedOrder,
     balances: Balances?,
+    price: Price?,
     region: Region,
 ): OrderStep =
     when (val outcome = saved.outcome) {
@@ -194,7 +195,7 @@ private fun filledStep(
         is Outcome.NotFilled -> {
             val order = OrderRequest(saved.id, saved.side, saved.asked, wholeBalance = false)
             OrderStep.Failed(
-                problem = problemFor(outcome.reason, order, null, balances, region),
+                problem = problemFor(outcome.reason, order, price, balances, region),
                 balances = balanceTexts(balances, region),
             )
         }

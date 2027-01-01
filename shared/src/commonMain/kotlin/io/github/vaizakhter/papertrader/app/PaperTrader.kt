@@ -413,12 +413,22 @@ class PaperTrader internal constructor(
         val card = home.value.card
         val shown =
             if (isPlacing && price != null) card.copy(price = priceText(price, region)) else card
+        val stepBalances = if (isPlacing) engine.balancesAtConfirm else balances()
         mutableBanner.value = null
         mutableOrder.value =
             if (isPlacing && !sheetOpen) {
                 null
             } else {
-                confirmStep(order, reason, isPlacing, price, market(), balances(), shown, region)
+                confirmStep(
+                    order,
+                    reason,
+                    isPlacing,
+                    price,
+                    market(),
+                    stepBalances ?: balances(),
+                    shown,
+                    region,
+                )
             }
     }
 

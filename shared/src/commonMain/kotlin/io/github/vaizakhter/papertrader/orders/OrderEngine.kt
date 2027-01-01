@@ -30,6 +30,9 @@ internal class OrderEngine(
     private val mutableState = MutableStateFlow<OrderState>(OrderState.Empty)
     val state: StateFlow<OrderState> = mutableState.asStateFlow()
     internal var priceAtConfirm: Price? = null
+        private set
+    internal var balancesAtConfirm: Balances? = null
+        private set
 
     fun handle(event: TicketEvent) = change(event)
 
@@ -42,6 +45,7 @@ internal class OrderEngine(
             val submitting = nextOrderState(tapped, OrderEvent.Confirm(taking))
             if (mutableState.compareAndSet(tapped, submitting)) {
                 priceAtConfirm = taking
+                balancesAtConfirm = balances()
                 change(eventOf(execute(tapped.order)))
             }
         }
