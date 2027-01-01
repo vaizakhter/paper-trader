@@ -5,6 +5,8 @@ extension XCTestCase {
   func openedApp(
     showing screen: DebugScreen? = nil, textSize: String = "UICTContentSizeCategoryL"
   ) -> XCUIApplication {
+    // A run that was stopped can leave the simulator turned, and then a swipe skips rows of a list.
+    XCUIDevice.shared.orientation = .portrait
     let app = XCUIApplication()
     app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
     if let screen {
@@ -41,6 +43,25 @@ extension XCTestCase {
     app.buttons[choice].tap()
   }
 
+  /// Only on the simulator can a test reach the files of the app.
+  func appFolder() throws -> URL {
+    let files = FileManager.default
+    let apps = URL(filePath: NSHomeDirectory()).deletingLastPathComponent()
+    let bundle = "io.github.vaizakhter.papertrader.debug"
+    let folder = try files.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil).first {
+      let about = $0.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+      return NSDictionary(contentsOf: about)?["MCMMetadataIdentifier"] as? String == bundle
+    }
+    return try XCTUnwrap(folder).appending(path: "Library/Application Support")
+  }
+
+  /// Each save changes the wal file (F-27).
+  func timeOfSave(in file: String) throws -> Date {
+    let path = try appFolder().appending(path: "\(file)-wal").path(percentEncoded: false)
+    let time = try FileManager.default.attributesOfItem(atPath: path)[.modificationDate]
+    return try XCTUnwrap(time as? Date)
+  }
+
   /// A list has only the rows near the screen in its tree.
   func scroll(to row: XCUIElement, in app: XCUIApplication) {
     for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
@@ -57,8 +78,7 @@ extension XCTestCase {
       let next = XCUIScreen.main.screenshot().pngRepresentation
       let hasTurned = (app.frame.width > app.frame.height) == landscape
       let edges = try edgeColours()
-      // A page that scrolls can have a letter at the edge, so the background need not be alone.
-      let isRight = background.map { edges.contains($0) && !edges.contains("000000") } ?? true
+      let isRight = background.map { edges == [$0] } ?? true
       if hasTurned && (isMoving || next == last) && isRight { return }
       last = next
     }
@@ -68,9 +88,18 @@ extension XCTestCase {
 
   /// On iOS 27.2, app.screenshot() is cropped wrongly in landscape.
   func edgeColours() throws -> Set<String> {
-    let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+    let screenshot = XCUIScreen.main.screenshot().image
+    let image = try XCTUnwrap(screenshot.cgImage)
     let (right, bottom) = (image.width - 5, image.height - 5)
-    let points = [4, right].flatMap { x in [4, image.height / 2, bottom].map { (x, $0) } }
+    let corners = [(4, 4), (4, bottom), (right, 4), (right, bottom)]
+    // The pixels stay in portrait when the screen turns. On a page that scrolls, only the left and
+    // right edges never have a letter.
+    let isTurned = screenshot.size.width > screenshot.size.height
+    let middles =
+      isTurned
+      ? [(image.width / 2, 4), (image.width / 2, bottom)]
+      : [(4, image.height / 2), (right, image.height / 2)]
+    let points = corners + middles
     return Set(try points.map { try colour(of: image, x: $0.0, y: $0.1) })
   }
 

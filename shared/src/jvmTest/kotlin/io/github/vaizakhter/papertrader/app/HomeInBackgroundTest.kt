@@ -10,6 +10,7 @@ import io.github.vaizakhter.papertrader.storage.testLedger
 import io.github.vaizakhter.papertrader.storage.walletRows
 import io.github.vaizakhter.papertrader.storage.withDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -36,6 +38,7 @@ class HomeInBackgroundTest {
     private val phone = TestPhone(folder)
     private val events = Channel<SocketEvent>(Channel.UNLIMITED)
     private var openSockets = 0
+    private val awakeFor = mutableListOf<Job>()
 
     @AfterTest
     fun deleteFolder() {
@@ -55,6 +58,35 @@ class HomeInBackgroundTest {
             assertEquals(51_076_00L, walletRows(phone.database).single()[2])
             assertEquals(setOf(1), socketsDuringSave.toSet())
             assertEquals(0, openSockets)
+        }
+
+    @Test
+    fun `X-8 iOS is asked for time until the last price is saved`() =
+        homeTest { app ->
+            openWithTwoPrices(app)
+            val wasAwake = mutableListOf<Boolean>()
+            phone.beforeEachStep = { wasAwake += awakeFor.singleOrNull()?.isActive == true }
+
+            app.enterBackground()
+            pass()
+
+            assertEquals(setOf(true), wasAwake.toSet())
+            assertTrue(awakeFor.single().isCompleted)
+        }
+
+    @Test
+    fun `F-37 X-8 closing the app during a save waits until the price is saved`() =
+        homeTest { app ->
+            openWithTwoPrices(app)
+            var closing: Job? = null
+            phone.beforeEachStep = { if (closing == null) closing = app.close() }
+
+            app.enterBackground()
+            pass()
+
+            assertEquals(51_076_00L, walletRows(phone.database).single()[2])
+            assertEquals(true, closing?.isCompleted)
+            assertNotNull(phone.drivers.single().closedInPlace)
         }
 
     @Test
@@ -152,7 +184,8 @@ class HomeInBackgroundTest {
         val livePrice = LivePrice(socket, network, time, dispatcher, Random(1), "btcusdt")
         val region = Region('.', ',', 3, 3, clock24 = true, offsetAt = { 0.hours })
         phone.time = Instant.parse("2026-12-31T14:32:00Z")
-        return PaperTrader(testLedger(phone), livePrice, phone.clock, region, dispatcher) {}
+        val ledger = testLedger(phone)
+        return PaperTrader(ledger, livePrice, phone.clock, region, dispatcher, awakeFor::add) {}
     }
 
     // `runTest` never ends while an app keeps retrying, so a failed test must close its app too.

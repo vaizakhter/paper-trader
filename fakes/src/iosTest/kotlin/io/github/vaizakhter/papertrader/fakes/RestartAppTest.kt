@@ -1,11 +1,14 @@
 package io.github.vaizakhter.papertrader.fakes
 
+import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import co.touchlab.sqliter.DatabaseConfiguration
 import io.github.vaizakhter.papertrader.app.DataProblem
 import io.github.vaizakhter.papertrader.app.HomeState
 import io.github.vaizakhter.papertrader.app.PaperTrader
 import io.github.vaizakhter.papertrader.app.Portfolio
 import io.github.vaizakhter.papertrader.app.createPaperTrader
 import io.github.vaizakhter.papertrader.price.PriceStatus
+import io.github.vaizakhter.papertrader.storage.PaperTraderDatabase
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -74,6 +77,19 @@ class RestartAppTest {
         }
 
     @Test
+    fun `F-92 turning scenarios off shows the balances of the real file`() =
+        runBlocking {
+            saveRealOrder()
+            val scenario = restartApp(createPaperTrader(), DatabaseChoice.OPENS)
+
+            val real = restartApp(scenario, scenario = null)
+            val portfolio = assertIs<Portfolio.Ready>(real.openAndWait())
+            real.close().join()
+
+            assertEquals("$9,500.00" to "0.00978951 BTC", portfolio.usd to portfolio.btc)
+        }
+
+    @Test
     fun `F-91 each database problem comes from the file and Try again finds it again`() =
         runBlocking {
             val expected =
@@ -108,6 +124,36 @@ class RestartAppTest {
             assertTrue(files.fileExistsAtPath(support + "scenarios/old-data"))
             assertFalse(files.fileExistsAtPath(support + "old-data"))
         }
+
+    // $500 buys 0.00978951 BTC at $51,075.05 (F-15).
+    private fun saveRealOrder() {
+        files.createDirectoryAtPath(support, true, attributes = null, error = null)
+        val driver =
+            NativeSqliteDriver(
+                PaperTraderDatabase.Schema,
+                "paper-trader.db",
+                onConfiguration = {
+                    val place = DatabaseConfiguration.Extended(basePath = support)
+                    it.copy(extendedConfig = place)
+                },
+            )
+        val database = PaperTraderDatabase(driver)
+        database.walletQueries.start(usd = 950_000, btc = 978_951)
+        database.walletQueries.saveLastPrice(5_107_505, 0)
+        database.ordersQueries.addFilled(
+            id = "buy",
+            side = "buy",
+            unit = "usd",
+            asked = 50_000,
+            usd = 50_000,
+            btc = 978_951,
+            price = 5_107_505,
+            at = 0,
+            usdAfter = 950_000,
+            btcAfter = 978_951,
+        )
+        driver.close()
+    }
 
     private fun HomeState.isOpened() = portfolio != Portfolio.Loading
 

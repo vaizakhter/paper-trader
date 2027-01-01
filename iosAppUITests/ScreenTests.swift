@@ -2,50 +2,68 @@ import XCTest
 
 @MainActor
 final class ScreenTests: XCTestCase {
+  private let normalSize = "UICTContentSizeCategoryL"
+
   override func tearDown() async throws {
     XCUIDevice.shared.orientation = .portrait
   }
 
   // One test for all of them, because opening the app takes most of the time.
   func testB10F90N14N15EveryScreenInEverySizeAndDirection() throws {
+    for size in [normalSize, "UICTContentSizeCategoryAccessibilityXXXL"] {
+      try check(nil, in: openedApp(textSize: size), size: size)
+      let app = openedApp(showing: DebugScreen.allCases[0], textSize: size)
+      for screen in DebugScreen.allCases {
+        if screen != DebugScreen.allCases[0] { goToNextScreen(in: app) }
+        if size == normalSize || hasOwnLayout(screen) {
+          try check(screen, in: app, size: size)
+        }
+        if screen == .question { app.alerts.buttons["Cancel"].tap() }
+      }
+    }
+  }
+
+  /// Without a name, it is the real app.
+  private func check(_ screen: DebugScreen?, in app: XCUIApplication, size: String) throws {
     let mode = try XCTUnwrap(
       ProcessInfo.processInfo.environment["APPEARANCE"], "tools/full.sh gives the mode")
     // The chart background in "App colours and text sizes".
     let expected = try XCTUnwrap(["dark": "0B0C0E", "light": "F2F3F5"][mode])
-    let normalSize = "UICTContentSizeCategoryL"
-    let largestSize = "UICTContentSizeCategoryAccessibilityXXXL"
-    let realApp: DebugScreen? = nil
-    for screen in [realApp] + DebugScreen.allCases {
-      // The other states have the same layout, only with other values.
-      let hasOwnLayout = [realApp, .inProfit, .notLive, .opening, .cannotOpen].contains(screen)
-      let sizes = hasOwnLayout ? [normalSize, largestSize] : [normalSize]
-      for size in sizes {
-        XCUIDevice.shared.orientation = .portrait
-        let app = openedApp(showing: screen, textSize: size)
-        checkNoUSDT(in: app)
-        for orientation in hasOwnLayout
-          ? [UIDeviceOrientation.portrait, .landscapeLeft] : [.portrait]
-        {
-          XCUIDevice.shared.orientation = orientation
-          // The system's alert makes everything behind it darker.
-          let background = screen == .question ? nil : expected
-          try waitUntilSettled(
-            app, landscape: orientation == .landscapeLeft, background: background,
-            isMoving: screen == realApp)
-          let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
-          if let screen, size == normalSize, orientation == .portrait {
-            try checkPicture(of: screen, mode: mode, in: app)
-          }
-          // The page scrolls up and down when it does not fit, and never sideways.
-          for text in app.staticTexts.allElementsBoundByIndex {
-            XCTAssertTrue(
-              text.frame.minX >= 0 && text.frame.maxX <= app.frame.width,
-              "\(name): \(text.label) is off the screen")
-          }
-          try app.performAccessibilityAudit { self.isAllowed($0, on: screen) }
-        }
+    checkNoUSDT(in: app)
+    for orientation in hasOwnLayout(screen)
+      ? [UIDeviceOrientation.portrait, .landscapeLeft] : [.portrait]
+    {
+      XCUIDevice.shared.orientation = orientation
+      // The system's alert makes everything behind it darker.
+      let background = screen == .question ? nil : expected
+      try waitUntilSettled(
+        app, landscape: orientation == .landscapeLeft, background: background,
+        isMoving: screen == nil)
+      let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
+      if let screen, size == normalSize, orientation == .portrait {
+        try checkPicture(of: screen, mode: mode, in: app)
       }
+      // The page scrolls up and down when it does not fit, and never sideways.
+      for text in app.staticTexts.allElementsBoundByIndex {
+        XCTAssertTrue(
+          text.frame.minX >= 0 && text.frame.maxX <= app.frame.width,
+          "\(name): \(text.label) is off the screen")
+      }
+      try app.performAccessibilityAudit { self.isAllowed($0, on: screen) }
     }
+    XCUIDevice.shared.orientation = .portrait
+  }
+
+  /// The other states have the same layout, only with other values.
+  private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
+    [nil, .inProfit, .notLive, .opening, .cannotOpen].contains(screen)
+  }
+
+  private func goToNextScreen(in app: XCUIApplication) {
+    let before = app.staticTexts.allElementsBoundByIndex.map(\.label)
+    // No button is in the margin.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).doubleTap()
+    XCTAssertNotEqual(app.staticTexts.allElementsBoundByIndex.map(\.label), before)
   }
 
   /// VoiceOver gets its words in part 2 of this feature (F-80), and until then it reads an amount

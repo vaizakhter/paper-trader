@@ -64,7 +64,7 @@ final class HomeTests: XCTestCase {
   }
 
   func testF95StartFreshAsksFirstAndCancelChangesNothing() {
-    let app = appWithDataThatDoesNotMatch()
+    let app = appWithDatabase("Does not match the history", showing: "Let’s check your data")
 
     app.buttons["Start fresh"].tap()
     let question = app.alerts["Start again with $10,000?"]
@@ -85,6 +85,31 @@ final class HomeTests: XCTestCase {
     XCTAssertFalse(app.buttons["Try again"].exists)
   }
 
+  func testF95TryAgainShowsTheBalancesWhenTheDatabaseOpensAgain() throws {
+    let app = appWithDatabase("Does not open", showing: "Couldn’t open your data")
+    let damaged = try appFolder().appending(path: "scenarios/debug.sqlite")
+    try FileManager.default.removeItem(at: damaged)
+
+    app.buttons["Try again"].tap()
+
+    XCTAssertTrue(app.staticTexts["$0.00 since start"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["$10,000.00"].exists)
+  }
+
+  // While prices arrive, saves are at least 5 s apart (F-25), and the limit here leaves 1 s for a
+  // slow write. Only leaving the app saves sooner.
+  func testF25X8LeavingTheAppSavesThePriceAndReturningIsLiveAgain() throws {
+    let app = appWithDatabase("Opens", showing: "$51,075.05")
+    let regular = try nextSave(after: timeOfSave(in: "scenarios/debug.sqlite"))
+
+    XCUIDevice.shared.press(.home)
+    let last = try nextSave(after: regular)
+
+    XCTAssertLessThan(last.timeIntervalSince(regular), 4)
+    app.activate()
+    XCTAssertTrue(app.staticTexts["Live"].waitForExistence(timeout: 10))
+  }
+
   func testGrayBarsPulse() {
     let app = openedApp()
     openDebugPage(in: app)
@@ -101,12 +126,20 @@ final class HomeTests: XCTestCase {
     XCTAssertEqual(openedApp().label, "Paper Trader D")
   }
 
-  private func appWithDataThatDoesNotMatch() -> XCUIApplication {
+  private func nextSave(after time: Date) throws -> Date {
+    let isLater = NSPredicate { _, _ in
+      (try? self.timeOfSave(in: "scenarios/debug.sqlite")).map { $0 > time } ?? false
+    }
+    wait(for: [XCTNSPredicateExpectation(predicate: isLater, object: nil)], timeout: 15)
+    return try timeOfSave(in: "scenarios/debug.sqlite")
+  }
+
+  private func appWithDatabase(_ choice: String, showing text: String) -> XCUIApplication {
     let app = openedApp()
     openDebugPage(in: app)
-    chooseDatabase("Does not match the history", in: app)
+    chooseDatabase(choice, in: app)
     switchScenarios(in: app)
-    XCTAssertTrue(app.staticTexts["Let’s check your data"].waitForExistence(timeout: 20))
+    XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 20))
     return app
   }
 }

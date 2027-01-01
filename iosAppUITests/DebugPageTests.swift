@@ -54,6 +54,19 @@ final class DebugPageTests: XCTestCase {
     }
   }
 
+  func testF89AnExampleDoesNotOpenTheDatabase() throws {
+    let app = openedApp()
+    waitFor("US dollars", in: app)
+    app.terminate()
+    let before = try timeOfSave(in: "paper-trader.db")
+
+    let example = openedApp(showing: .inProfit)
+
+    // The real app opens it about 0.3 s after the launch.
+    XCTAssertFalse(example.staticTexts["no text"].waitForExistence(timeout: 3))
+    XCTAssertEqual(try timeOfSave(in: "paper-trader.db"), before)
+  }
+
   func testF91F92F93AScenarioShowsItsProblemAndLeavesTheRealDataAlone() {
     let app = openedApp()
     waitFor("US dollars", in: app)
