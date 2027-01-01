@@ -162,7 +162,7 @@ class RealBinanceCandlesTest {
                     ChartData(
                         source = BinanceCandleSource(client),
                         store = store,
-                        price = LivePriceLink(live),
+                        price = live,
                         network =
                             object : Network {
                                 override val online = MutableStateFlow(true)

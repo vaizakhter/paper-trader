@@ -104,7 +104,7 @@ private class MarketSetup(
         ChartData(
             source = localSource,
             store = store,
-            price = LivePriceLink(livePrice),
+            price = livePrice,
             network = network,
             dispatcher = StandardTestDispatcher(scheduler),
             clock = clock,

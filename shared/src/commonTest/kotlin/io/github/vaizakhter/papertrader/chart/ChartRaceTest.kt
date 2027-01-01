@@ -1,0 +1,109 @@
+package io.github.vaizakhter.papertrader.chart
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+class ChartRaceTest {
+    @Test
+    fun `C-1 an interval chosen while saved candles are read is loaded`() =
+        chartTest {
+            val read = CompletableDeferred<Unit>()
+            store.heldRead = read
+            source.hold(1)
+            chart.show()
+            runCurrent()
+
+            chart.changeInterval("1h")
+            read.complete(Unit)
+            runCurrent()
+
+            assertEquals(ChartState.Loading, chart.state.value)
+            assertEquals(1, source.addresses.size)
+            assertTrue("interval=1h" in source.addresses.single(), "${source.addresses}")
+        }
+
+    @Test
+    fun `C-13 going to background while saved candles are read sends nothing`() =
+        chartTest {
+            val read = CompletableDeferred<Unit>()
+            store.heldRead = read
+            chart.show()
+            runCurrent()
+
+            chart.hide()
+            read.complete(Unit)
+            runCurrent()
+
+            assertEquals(ChartState.Hidden, chart.state.value)
+            assertTrue(source.addresses.isEmpty())
+        }
+
+    @Test
+    fun `C-12 a cancelled fetch that ends with an error does not fail the new one`() =
+        chartTest {
+            val second = source.hold(2)
+            source.onGet = { _, number ->
+                if (number == 1) {
+                    try {
+                        awaitCancellation()
+                    } catch (_: CancellationException) {
+                        error("The connection broke")
+                    }
+                } else {
+                    second.await()
+                }
+            }
+            chart.show()
+            runCurrent()
+
+            chart.changeInterval("1h")
+            runCurrent()
+
+            assertEquals(ChartState.Loading, chart.state.value)
+            second.complete(CandleReply.Ok(klinesText(2, 60)))
+            runCurrent()
+            assertEquals(ChartState.Ready, chart.state.value)
+        }
+
+    @Test
+    fun `L-20 a wait that grows while a fetch waits is waited out`() =
+        chartTest {
+            price.live.restAskedToWait(30.seconds)
+            chart.show()
+            runCurrent()
+            pass(5.seconds)
+            price.live.restAskedToWait(2.minutes)
+
+            pass(2.minutes - 1.milliseconds)
+            assertTrue(source.addresses.isEmpty(), "${source.addresses}")
+            pass(1.milliseconds)
+            assertEquals(1, source.addresses.size)
+        }
+
+    // L-21: two failures on the main host and one on the backup are not three in a row on one host.
+    @Test
+    fun `L-21 failures of the old host do not count after candles join the new one`() =
+        chartTest(random = MaxRandom) {
+            source.onGet = { _, _ -> CandleReply.Failed }
+            chart.show()
+            runCurrent()
+            pass(1.seconds)
+            assertEquals(2, source.addresses.size)
+
+            price.switchHost()
+            price.disconnect()
+            pass(2.seconds)
+            pass(4.seconds)
+
+            assertEquals(4, source.addresses.size)
+            val hosts = source.addresses.drop(2).map { it.substringBefore("/api/v3") }
+            assertEquals(List(2) { "https://api.binance.com" }, hosts)
+        }
+}

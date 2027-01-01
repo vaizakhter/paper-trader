@@ -2,7 +2,7 @@ package io.github.vaizakhter.papertrader.chart
 
 import io.github.vaizakhter.papertrader.price.CandleUpdate
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -36,14 +36,15 @@ class BinanceCandleSource(
 
     override suspend fun get(address: String): CandleReply =
         try {
-            val response = client.get(address)
-            val body = response.bodyAsText()
-            if (response.status == HttpStatusCode.OK) {
-                CandleReply.Ok(body)
-            } else {
-                val retryAfter =
-                    response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds
-                CandleReply.Refused(response.status.value, retryAfter)
+            // `get` reads the whole body first, so a 429 whose body breaks off would be lost (L-20).
+            client.prepareGet(address).execute { response ->
+                if (response.status == HttpStatusCode.OK) {
+                    CandleReply.Ok(response.bodyAsText())
+                } else {
+                    val retryAfter =
+                        response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds
+                    CandleReply.Refused(response.status.value, retryAfter)
+                }
             }
         } catch (_: Exception) {
             // Ktor also throws a CancellationException when our fetch is cancelled.

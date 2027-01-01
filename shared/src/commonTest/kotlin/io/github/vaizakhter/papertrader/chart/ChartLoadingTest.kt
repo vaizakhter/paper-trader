@@ -17,6 +17,11 @@ class ChartLoadingTest {
     private val backup15m =
         "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=300"
 
+    private fun ChartSetup.assertLiveCandlesOf(interval: String) {
+        price.connect()
+        assertTrue(price.addresses.last().endsWith("@kline_$interval"), "${price.addresses}")
+    }
+
     @Test
     fun `B-1 C-1 C-3 C-4 a fresh load shows and saves 300 candles with their fetch time`() =
         chartTest {
@@ -127,7 +132,7 @@ class ChartLoadingTest {
             runCurrent()
             assertEquals(ChartState.Ready, chart.state.value)
             assertTrue(chart.candles.value.all { it.interval == "1h" })
-            assertEquals(listOf("1h"), price.changedIntervals)
+            assertLiveCandlesOf("1h")
         }
 
     @Test
@@ -282,7 +287,7 @@ class ChartLoadingTest {
             chart.show()
             runCurrent()
             assertEquals(ChartState.Failed, chart.state.value)
-            assertEquals(listOf(120.seconds), price.waitsAsked)
+            assertEquals(120.seconds, price.live.waitLeft())
 
             pass(119.seconds)
             assertEquals(1, source.addresses.size)
@@ -303,7 +308,7 @@ class ChartLoadingTest {
 
             chart.show()
             runCurrent()
-            assertEquals(listOf(60.seconds), price.waitsAsked)
+            assertEquals(60.seconds, price.live.waitLeft())
             pass(59.seconds)
             assertEquals(1, source.addresses.size)
             pass(1.seconds)
@@ -313,7 +318,7 @@ class ChartLoadingTest {
     @Test
     fun `L-20 a network return does not shorten a wait`() =
         chartTest(random = MaxRandom) {
-            price.restAskedToWait(120.seconds)
+            price.live.restAskedToWait(120.seconds)
 
             chart.show()
             runCurrent()
@@ -344,7 +349,7 @@ class ChartLoadingTest {
 
             chart.show()
             runCurrent()
-            assertEquals(listOf(30.seconds), price.waitsAsked)
+            assertEquals(30.seconds, price.live.waitLeft())
             pass(29.seconds)
             assertEquals(1, source.addresses.size)
             pass(1.seconds)
@@ -426,7 +431,7 @@ class ChartLoadingTest {
             runCurrent()
             assertEquals(ChartState.Ready, chart.state.value)
             assertTrue(chart.candles.value.all { it.interval == "4h" })
-            assertEquals(listOf("1h", "4h"), price.changedIntervals)
+            assertLiveCandlesOf("4h")
             assertEquals(listOf("4h"), store.saved.keys.toList())
         }
 
@@ -443,8 +448,8 @@ class ChartLoadingTest {
             runCurrent()
             assertEquals(ChartState.Ready, chart.state.value)
 
+            price.connect()
             price.sendReload()
-            runCurrent()
             assertEquals(ChartState.Refreshing, chart.state.value)
             assertEquals(2, source.addresses.size)
 
@@ -459,7 +464,7 @@ class ChartLoadingTest {
     fun `C-3 L-21 three candle failures switch only candles to the backup host`() =
         chartTest(random = MaxRandom) {
             source.onGet = { _, _ -> CandleReply.Failed }
-            val priceHostBefore = price.host.value
+            val priceHostBefore = price.live.host.value
 
             chart.show()
             runCurrent()
@@ -473,7 +478,7 @@ class ChartLoadingTest {
             pass(1.milliseconds)
             assertEquals(4, source.addresses.size)
             assertEquals(backup15m, source.addresses[3])
-            assertEquals(priceHostBefore, price.host.value)
+            assertEquals(priceHostBefore, price.live.host.value)
         }
 
     @Test
@@ -509,10 +514,9 @@ class ChartLoadingTest {
             runCurrent()
             assertEquals(ChartState.Ready, chart.state.value)
 
-            price.switchHost(true)
-            runCurrent()
+            price.switchHost()
+            assertTrue(price.live.host.value.onBackup)
             price.sendReload()
-            runCurrent()
             assertEquals(2, source.addresses.size)
             assertEquals(backup15m, source.addresses[1])
         }

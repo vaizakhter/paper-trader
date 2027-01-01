@@ -56,7 +56,6 @@ class LivePrice(
     private var connection: Job? = null
     private var timer: Job? = null
     private var screenUpdate: Job? = null
-    private var restWaitUntil: Duration? = null
 
     val state: StateFlow<PriceState> = shownState.asStateFlow()
 
@@ -85,15 +84,10 @@ class LivePrice(
         this.interval.value = interval
     }
 
-    suspend fun waitLeft(): Duration = withContext(queue) { waitLeftNow(appStart.elapsedNow()) }
+    suspend fun waitLeft(): Duration = withContext(queue) { waitLeftNow() ?: Duration.ZERO }
 
     fun restAskedToWait(asked: Duration) {
-        scope.launch {
-            val until = appStart.elapsedNow() + asked
-            val old = restWaitUntil
-            restWaitUntil = if (old != null && old > until) old else until
-            follow(memory)
-        }
+        scope.launch { follow(waitUntil(memory, until = appStart.elapsedNow() + asked)) }
     }
 
     private fun handle(event: PriceEvent) =
@@ -102,14 +96,12 @@ class LivePrice(
         )
 
     private fun follow(decided: PriceMemory) {
-        val now = appStart.elapsedNow()
-        val prepared = withRestWait(decided, now)
         val before = memory
-        memory = prepared
-        status = nextStatus(status, memory, handledOnline, now)
-        if (prepared.onBackup != before.onBackup) {
-            val shown = shownHost.value
-            shownHost.value = LiveHost(onBackup = prepared.onBackup, switches = shown.switches + 1)
+        memory = decided
+        val waitChanged = memory.askedToWaitUntil != before.askedToWaitUntil
+        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow(), waitChanged)
+        if (memory.onBackup != before.onBackup) {
+            shownHost.value = LiveHost(memory.onBackup, switches = shownHost.value.switches + 1)
         }
         val isNewConnection = memory.connection != before.connection
         if (isNewConnection || !hasConnection(memory)) connection?.cancel()
@@ -123,32 +115,16 @@ class LivePrice(
         updateScreen()
     }
 
-    private fun waitLeftNow(now: Duration): Duration {
-        val priceWait = waitLeft(memory, now) ?: Duration.ZERO
-        val restWait = restWaitUntil?.minus(now)?.takeIf { it.isPositive() } ?: Duration.ZERO
-        return if (priceWait > restWait) priceWait else restWait
-    }
-
-    private fun withRestWait(
-        decided: PriceMemory,
-        now: Duration,
-    ): PriceMemory {
-        val until = restWaitUntil ?: return decided
-        if (!(until - now).isPositive()) {
-            restWaitUntil = null
-            return decided
-        }
-        val priceUntil = decided.askedToWaitUntil
-        val longest = if (priceUntil != null && priceUntil > until) priceUntil else until
-        var prepared = decided.copy(askedToWaitUntil = longest)
-        if (prepared.state == PriceState.Disconnected && prepared.retryAt < longest) {
-            prepared = prepared.copy(retryAt = longest)
-        }
-        return prepared
-    }
+    private fun waitLeftNow(): Duration? = waitLeft(memory, appStart.elapsedNow())
 
     private suspend fun connect(number: Int) =
         oneAtATime.withLock {
+            // Closing the old connection takes time, and a candle request can get a 429 meanwhile.
+            val left = waitLeftNow()
+            if (left != null) {
+                handle(PriceEvent.Lost(number, askedToWait = left))
+                return@withLock
+            }
             val first = interval.value
             socket
                 .connect(streamAddress(symbol, first, memory.onBackup), intervalMessages(first))
@@ -161,13 +137,10 @@ class LivePrice(
         flow {
             var current = first
             var nextId = 1
-            interval.collect { chosen ->
+            interval.collect {
+                while (true) delay(waitLeftNow() ?: break)
+                val chosen = interval.value
                 if (chosen != current) {
-                    while (true) {
-                        val left = waitLeftNow(appStart.elapsedNow())
-                        if (!left.isPositive()) break
-                        delay(left)
-                    }
                     val messages = changeIntervalMessages(symbol, current, chosen, nextId)
                     current = chosen
                     nextId += messages.size

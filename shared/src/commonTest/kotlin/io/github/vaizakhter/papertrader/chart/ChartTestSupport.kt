@@ -1,17 +1,18 @@
 package io.github.vaizakhter.papertrader.chart
 
-import io.github.vaizakhter.papertrader.price.CandleEvent
 import io.github.vaizakhter.papertrader.price.CandleUpdate
-import io.github.vaizakhter.papertrader.price.LiveHost
+import io.github.vaizakhter.papertrader.price.LivePrice
 import io.github.vaizakhter.papertrader.price.Network
+import io.github.vaizakhter.papertrader.price.Socket
+import io.github.vaizakhter.papertrader.price.SocketEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -20,7 +21,6 @@ import kotlin.random.Random
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 internal val CHART_START = 1_798_711_200_000L
@@ -69,11 +69,13 @@ internal class TestStore : CandleStore {
     val savedTimes = mutableListOf<Pair<String, Instant>>()
     val saves = mutableListOf<Triple<String, List<CandleUpdate>, Instant>>()
     var readThrows = false
+    var heldRead: CompletableDeferred<Unit>? = null
     var saveThrows = false
     var saveResult = true
 
     override suspend fun read(interval: String): SavedCandles? {
         if (readThrows) throw IllegalStateException("The saved candles are broken")
+        heldRead?.await()
         return saved[interval]
     }
 
@@ -91,39 +93,68 @@ internal class TestStore : CandleStore {
     }
 }
 
-internal class TestPriceLink(
-    private val now: () -> Duration,
-) : PriceLink {
-    private val hostState = MutableStateFlow(LiveHost(onBackup = false, switches = 0))
-    override val host: StateFlow<LiveHost> = hostState
-    private val candleEvents = MutableSharedFlow<CandleEvent>(extraBufferCapacity = 16)
-    override val candles: Flow<CandleEvent> = candleEvents
-    val changedIntervals = mutableListOf<String>()
-    val waitsAsked = mutableListOf<Duration>()
-    private var waitUntil = Duration.ZERO
+private class TestSocket : Socket {
+    val addresses = mutableListOf<String>()
+    var line = Channel<SocketEvent>(Channel.UNLIMITED)
 
-    override suspend fun waitLeft(): Duration {
-        val left = waitUntil - now()
-        return if (left.isPositive()) left else Duration.ZERO
+    override fun connect(
+        address: String,
+        send: Flow<String>,
+    ): Flow<SocketEvent> =
+        flow {
+            addresses += address
+            line = Channel(Channel.UNLIMITED)
+            for (event in line) emit(event)
+        }
+}
+
+private object ShortestWait : Random() {
+    override fun nextBits(bitCount: Int): Int = 0
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class TestPrice(
+    private val test: TestScope,
+    network: Network,
+) {
+    private val socket = TestSocket()
+    val live =
+        LivePrice(
+            socket = socket,
+            network = network,
+            time = test.testScheduler.timeSource,
+            dispatcher = StandardTestDispatcher(test.testScheduler),
+            random = ShortestWait,
+            symbol = "btcusdt",
+        )
+    val addresses: List<String> get() = socket.addresses
+
+    fun connect() {
+        live.enterForeground()
+        test.runCurrent()
+        deliver(SocketEvent.Open)
     }
 
-    override fun restAskedToWait(asked: Duration) {
-        waitsAsked += asked
-        val until = now() + asked
-        if (until > waitUntil) waitUntil = until
+    fun disconnect() {
+        live.enterBackground()
+        test.runCurrent()
     }
 
-    override fun changeInterval(interval: String) {
-        changedIntervals += interval
-    }
-
-    fun switchHost(onBackup: Boolean) {
-        val current = hostState.value
-        hostState.value = LiveHost(onBackup = onBackup, switches = current.switches + 1)
-    }
-
+    // 2.8: a candle without its fields is broken, and a broken candle reloads the chart.
     fun sendReload() {
-        check(candleEvents.tryEmit(CandleEvent.Reload)) { "The reload was not buffered" }
+        deliver(SocketEvent.Text("""{"stream":"btcusdt@kline_15m","data":{}}"""))
+    }
+
+    // L-21: three failures in a row.
+    fun switchHost() {
+        connect()
+        repeat(3) { deliver(SocketEvent.Closed) }
+        deliver(SocketEvent.Open)
+    }
+
+    private fun deliver(event: SocketEvent) {
+        check(socket.line.trySend(event).isSuccess) { "The socket is closed" }
+        test.runCurrent()
     }
 }
 
@@ -163,7 +194,7 @@ internal class ChartSetup(
     random: Random = Random(1),
 ) {
     val network = TestNetwork()
-    val price = TestPriceLink { test.testScheduler.currentTime.milliseconds }
+    val price = TestPrice(test, network)
     val store = TestStore()
     val source = TestSource()
     val clock = TestClock()
@@ -171,7 +202,7 @@ internal class ChartSetup(
         ChartData(
             source = source,
             store = store,
-            price = price,
+            price = price.live,
             network = network,
             dispatcher = StandardTestDispatcher(test.testScheduler),
             clock = clock,
