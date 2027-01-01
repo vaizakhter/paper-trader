@@ -5,11 +5,13 @@ import io.github.vaizakhter.papertrader.money.AmountUnit
 import io.github.vaizakhter.papertrader.money.Balances
 import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
+import io.github.vaizakhter.papertrader.money.QUARTERS_IN_ALL
 import io.github.vaizakhter.papertrader.money.Quote
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.Satoshis
 import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.money.btcText
+import io.github.vaizakhter.papertrader.money.quartersOf
 import io.github.vaizakhter.papertrader.money.quote
 import io.github.vaizakhter.papertrader.money.readPasted
 import io.github.vaizakhter.papertrader.money.readTyped
@@ -21,7 +23,7 @@ internal enum class Share(
     Quarter(quarters = 1),
     Half(quarters = 2),
     ThreeQuarters(quarters = 3),
-    Max(quarters = 4),
+    Max(quarters = QUARTERS_IN_ALL),
 }
 
 internal data class Ticket(
@@ -50,6 +52,9 @@ internal fun Ticket.type(
     text: String,
     region: Region,
 ): Ticket {
+    if (text.isNotEmpty() && hasRefusedPaste(region)) {
+        return copy(entry = pasted(text, unit, region))
+    }
     val kept = digitsAndPoint(text, region)
     if (kept.isEmpty()) return copy(entry = Entry.Nothing)
     return copy(entry = Entry.Typed(kept, readTyped(kept, unit, region)))
@@ -95,8 +100,8 @@ internal fun Ticket.choose(
 ): Ticket {
     val amount =
         when (side) {
-            Side.Buy -> Amount.Usd(Cents(partOf(balances.usd.value, share)))
-            Side.Sell -> Amount.Btc(Satoshis(partOf(balances.btc.value, share)))
+            Side.Buy -> Amount.Usd(Cents(quartersOf(balances.usd.value, share.quarters)))
+            Side.Sell -> Amount.Btc(Satoshis(quartersOf(balances.btc.value, share.quarters)))
         }
     val isZero = amount == Amount.Usd(Cents(0)) || amount == Amount.Btc(Satoshis(0))
     return if (isZero) this else copy(entry = Entry.Part(share, amount))
@@ -141,6 +146,11 @@ internal fun Ticket.event(market: Market?): TicketEvent =
             TicketEvent.InputValid(OrderInput(side, entry.amount, wholeBalance), market)
         }
     }
+
+private fun Ticket.hasRefusedPaste(region: Region): Boolean =
+    entry is Entry.Typed &&
+        entry.amount == null &&
+        entry.text != digitsAndPoint(entry.text, region)
 
 private fun pasted(
     text: String,
@@ -187,12 +197,3 @@ private fun inOtherUnit(
             }
         }
     }
-
-// The balance is divided first, because 3 times a very large one does not fit in 64 bits.
-private fun partOf(
-    balance: Long,
-    share: Share,
-): Long {
-    val quarters = Share.Max.quarters
-    return balance / quarters * share.quarters + balance % quarters * share.quarters / quarters
-}
