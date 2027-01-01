@@ -36,6 +36,8 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.sqldelight.jvm)
+            implementation(libs.ktor.client.cio)
+            implementation(libs.ktor.server.cio)
         }
     }
 }
