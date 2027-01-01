@@ -257,7 +257,7 @@ class ChartData(
     ): List<CandleUpdate> =
         shown
             .filter { isNewer(it, than = fetched.last()) }
-            .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return fetched }
+            .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return shown }
 
     private fun isNewer(
         candle: CandleUpdate,

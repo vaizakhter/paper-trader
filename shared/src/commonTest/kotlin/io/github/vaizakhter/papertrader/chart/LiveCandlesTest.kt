@@ -317,4 +317,50 @@ class LiveCandlesTest {
             assertEquals(listOf(final, final.later()), chart.candles.value.takeLast(2))
             assertEquals(2, source.addresses.size)
         }
+
+    @Test
+    fun `C-11 a reply that ends before a hole does not take the chart back`() =
+        chartTest {
+            val before = klinesText(2).dropLast(1)
+            val after = klinesText(2, start = CHART_START + 10 * 900_000L)
+            openLive("$before,${after.drop(1)}")
+            val shown = chart.candles.value
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(2)) }
+
+            price.sendReload()
+
+            assertEquals(2, source.addresses.size)
+            assertEquals(ChartState.Ready, chart.state.value)
+            assertEquals(shown, chart.candles.value)
+        }
+
+    @Test
+    fun `C-9 a fetch that waited 5 seconds starts the next 5 seconds`() =
+        chartTest {
+            openLive()
+            repeat(2) { price.sendReload() }
+            pass(5.seconds)
+            assertEquals(3, source.addresses.size)
+
+            price.sendReload()
+
+            pass(4_999.milliseconds)
+            assertEquals(3, source.addresses.size)
+            pass(1.milliseconds)
+            assertEquals(4, source.addresses.size)
+        }
+
+    @Test
+    fun `C-3 the saved set is the reply without live candles`() =
+        chartTest {
+            openLive()
+            price.send(last.copy(trades = last.trades + 9, finished = true))
+            price.send(last.later())
+
+            price.sendReload()
+
+            assertEquals(2, store.saves.size)
+            assertEquals(loaded, store.saved["15m"]?.candles)
+            assertEquals(4, chart.candles.value.size)
+        }
 }

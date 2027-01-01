@@ -13,9 +13,13 @@ private val MINUTES = mapOf("1m" to 1, "15m" to 15, "1h" to 60, "4h" to 240, "1d
 
 /** CT-3: random replies, live messages, interval changes, network changes and leaving. */
 class ChartFuzzTest {
+    private var replaced = 0
+    private var added = 0
+
     @Test
     fun `CT-3 no order of events mixes intervals or breaks the candles`() {
         repeat(400) { seed -> chartTest(Random(seed)) { fuzz("seed $seed", Random(seed)) } }
+        assertTrue(replaced > 500 && added > 500, "only $replaced replaced and $added added")
     }
 
     private suspend fun ChartSetup.fuzz(
@@ -27,19 +31,21 @@ class ChartFuzzTest {
             val interval = address.substringAfter("interval=").substringBefore("&")
             val good = klinesText(3, MINUTES.getValue(interval))
             val reply = if (isBroken) randomReply(random, good) else CandleReply.Ok(good)
-            delay(random.nextLong(if (isBroken) 14_000 else 500).milliseconds)
+            val isSlow = isBroken && random.nextInt(8) == 0
+            delay(random.nextLong(if (isSlow) 14_000 else 500).milliseconds)
             reply
         }
         var chosen = "15m"
         chart.show()
         price.connect()
-        repeat(60) {
-            when (random.nextInt(12)) {
-                in 0..5 -> price.send(randomUpdate(random))
-                6 -> price.sendReload()
-                7, 8 -> chosen = MINUTES.keys.random(random).also { chart.changeInterval(it) }
-                9 -> if (random.nextBoolean()) chart.hide() else chart.show()
-                10 -> network.online.value = random.nextBoolean()
+        repeat(120) {
+            when (random.nextInt(24)) {
+                in 0..14 -> sendUpdate(random)
+                15 -> price.sendReload()
+                16 -> chosen = MINUTES.keys.random(random).also { chart.changeInterval(it) }
+                17 -> chart.hide()
+                18, 19 -> chart.show()
+                20 -> network.online.value = random.nextBoolean()
                 else -> pass(random.nextLong(6_000).milliseconds)
             }
             if (random.nextInt(3) > 0) {
@@ -53,6 +59,14 @@ class ChartFuzzTest {
         pass(2.minutes)
         check(label, chosen)
         assertEquals(ChartState.Ready, chart.state.value, label)
+    }
+
+    private fun ChartSetup.sendUpdate(random: Random) {
+        val before = chart.candles.value
+        price.send(randomUpdate(random))
+        val after = chart.candles.value
+        if (after.size == before.size && after != before) replaced++
+        if (after.size == before.size + 1) added++
     }
 
     private fun ChartSetup.check(
@@ -70,7 +84,7 @@ class ChartFuzzTest {
         random: Random,
         good: String,
     ): CandleReply =
-        when (random.nextInt(8)) {
+        when (random.nextInt(16)) {
             0 -> CandleReply.Failed
             1 -> CandleReply.Refused(429, random.nextLong(1_000, 20_000).milliseconds)
             2 -> CandleReply.Refused(503, null)
@@ -80,12 +94,20 @@ class ChartFuzzTest {
             else -> CandleReply.Ok(good)
         }
 
-    private fun randomUpdate(random: Random): CandleUpdate {
+    // Mostly around the newest candle of the chart, so that many updates can join it.
+    private fun ChartSetup.randomUpdate(random: Random): CandleUpdate {
         val (interval, minutes) = MINUTES.entries.random(random)
-        val candle = parsedCandles(klinesText(1, minutes), interval).single()
-        return candle.copy(
-            start = candle.start + minutes.minutes * random.nextInt(-1, 7),
-            trades = random.nextLong(200),
+        val other = parsedCandles(klinesText(1, minutes), interval).single()
+        val newest =
+            chart.candles.value
+                .lastOrNull()
+                ?.takeIf { random.nextInt(5) > 0 } ?: other
+        // A missing candle stops all joining for 5 seconds, so most updates fit.
+        val fits = if (newest.finished) 1 else 0
+        val steps = if (random.nextInt(20) == 0) random.nextInt(-1, 3) else fits
+        return newest.copy(
+            start = newest.start + MINUTES.getValue(newest.interval).minutes * steps,
+            trades = newest.trades + random.nextLong(-2, 6).coerceAtLeast(-newest.trades),
             finished = random.nextBoolean(),
         )
     }

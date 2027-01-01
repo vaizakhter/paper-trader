@@ -14,7 +14,8 @@ internal class RecordedCandles(
 ) {
     val minutes: List<CandleUpdate> = read("1m")
     private val seconds: Map<Instant, List<CandleUpdate>> =
-        read("1s").groupBy { minuteOf(it.start) }
+        // The file of 2023 repeats some seconds after the market stopped.
+        read("1s").distinctBy { it.start }.groupBy { minuteOf(it.start) }
 
     /** The candle of a minute after some of its seconds, as the live stream shows it. */
     fun partOf(

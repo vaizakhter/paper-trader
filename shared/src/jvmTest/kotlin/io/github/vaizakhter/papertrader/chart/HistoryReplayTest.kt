@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -63,6 +64,7 @@ class HistoryReplayTest {
         private val first = history.minutes.first().start
         private val length = history.minutes.last().start - first - FAULTY_TIME - QUIET_TIME
         private val begin = first + random.nextLong(2, length.inWholeSeconds).seconds
+        private var wentBack: String? = null
         private val isFaulty get() = now() < begin + FAULTY_TIME
 
         override fun now(): Instant = begin + test.testScheduler.currentTime.milliseconds
@@ -150,6 +152,7 @@ class HistoryReplayTest {
             }
             test.advanceTimeBy(FAULTY_TIME + QUIET_TIME)
             test.runCurrent()
+            assertNull(wentBack)
             checkEnd(chart)
             chart.hide()
             live.enterBackground()
@@ -163,7 +166,8 @@ class HistoryReplayTest {
             if (last == null) return
             val isSame = newest.start == last.start && newest.trades >= last.trades
             val isBack = newest.start <= last.start && !isSame
-            assertTrue(!isBack, "$label: $newest after $last")
+            // An error thrown here would be lost, because it is in the background of the test.
+            if (isBack) wentBack = wentBack ?: "$label: $newest after $last"
         }
 
         private fun checkEnd(chart: ChartData) {
