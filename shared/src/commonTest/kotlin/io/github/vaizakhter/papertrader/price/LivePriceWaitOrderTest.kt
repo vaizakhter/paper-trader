@@ -42,6 +42,9 @@ private val ONE_MS = 1.milliseconds
 // L-17: the longest waits after the first three failures.
 private val FIRST_WAITS = listOf(1.seconds, 2.seconds, 4.seconds)
 
+// L-17: and the two after them. The next one is 30 s.
+private val WAITS_BEFORE_THE_LONGEST = FIRST_WAITS + listOf(8.seconds, 16.seconds)
+
 private object ShortestWait : Random() {
     override fun nextBits(bitCount: Int): Int = 0
 }
@@ -184,6 +187,15 @@ private class OrderSetup(
         deliver(SocketEvent.Open)
         deliverTrade()
         assertEquals(PRICE, atOnce { livePrice.takePrice() })
+    }
+
+    // The next drop waits 30 s, and nothing else can change that before 30 s of Live (L-18).
+    fun failUntilTheLongestWait() {
+        enterForeground()
+        for (wait in WAITS_BEFORE_THE_LONGEST) {
+            deliver(SocketEvent.Closed)
+            pass(wait)
+        }
     }
 
     fun <T> atOnce(ask: suspend () -> T): T {
@@ -454,6 +466,183 @@ class LivePriceWaitOrderTest {
 
                 val opened = listOf(Duration.ZERO) + if (isAtOnce) listOf(returnAt) else emptyList()
                 assertEquals(opened, openedAt, "Drop at $dropAt, return at $returnAt")
+            }
+        }
+    }
+
+    private fun loseNetwork(setup: OrderSetup) = setup.setOnline(false)
+
+    private fun returnNetwork(setup: OrderSetup) = setup.setOnline(true)
+
+    private fun leaveApp(setup: OrderSetup) = setup.enterBackground()
+
+    private fun returnToApp(setup: OrderSetup) = setup.enterForeground()
+
+    // All times count from the moment of the REST wait. The drop was 1 s before it, so the
+    // random wait ends at 29 s.
+    private fun triesAfterReturn(
+        rest: Duration?,
+        returnAt: Duration,
+        tryAt: Duration,
+        leave: (OrderSetup) -> Unit,
+        comeBack: (OrderSetup) -> Unit,
+    ) = with(OrderSetup(LongestWait)) {
+        failUntilTheLongestWait()
+        deliver(SocketEvent.Closed)
+        pass(1.seconds)
+        val start = now
+        val before = openedAt
+        if (rest != null) restAsksToWait(rest)
+        pass(1.seconds)
+        leave(this)
+        passTo(start + returnAt)
+        assertEquals(before, openedAt)
+
+        comeBack(this)
+
+        assertNull(atOnce { livePrice.takePrice() })
+        passTo(start + tryAt + 5.seconds)
+        val tries = openedAt.drop(before.size).map { it - start }
+        assertEquals(listOf(tryAt), tries, "REST asked for $rest, return at $returnAt")
+    }
+
+    // L-19: the network's return retries at once, but L-20 comes first.
+    @Test
+    fun `L-19 and L-20 a network that returns during a REST wait tries when the wait ends`() {
+        for (returnAt in listOf(2.seconds, 5.seconds - ONE_MS)) {
+            triesAfterReturn(5.seconds, returnAt, 5.seconds, ::loseNetwork, ::returnNetwork)
+        }
+    }
+
+    @Test
+    fun `L-19 a network that returns with no REST wait left ends a long random wait`() {
+        triesAfterReturn(null, 2.seconds, 2.seconds, ::loseNetwork, ::returnNetwork)
+        for (returnAt in listOf(5.seconds, 6.seconds)) {
+            triesAfterReturn(5.seconds, returnAt, returnAt, ::loseNetwork, ::returnNetwork)
+        }
+    }
+
+    // L-16: a return connects at once, but L-20 comes first.
+    @Test
+    fun `L-16 and L-20 a return to the app during a REST wait tries when the wait ends`() {
+        for (returnAt in listOf(2.seconds, 5.seconds - ONE_MS)) {
+            triesAfterReturn(5.seconds, returnAt, 5.seconds, ::leaveApp, ::returnToApp)
+        }
+    }
+
+    @Test
+    fun `L-16 a return to the app with no REST wait left ends a long random wait`() {
+        triesAfterReturn(null, 2.seconds, 2.seconds, ::leaveApp, ::returnToApp)
+        for (returnAt in listOf(5.seconds, 6.seconds)) {
+            triesAfterReturn(5.seconds, returnAt, returnAt, ::leaveApp, ::returnToApp)
+        }
+    }
+
+    @Test
+    fun `L-20 a REST wait that ends after the random wait holds after any return`() {
+        for (returnAt in listOf(2.seconds, 35.seconds)) {
+            triesAfterReturn(40.seconds, returnAt, 40.seconds, ::leaveApp, ::returnToApp)
+            triesAfterReturn(40.seconds, returnAt, 40.seconds, ::loseNetwork, ::returnNetwork)
+        }
+    }
+
+    // 2.3: "Retrying at 14:35" names the real next try, and L-17 waits 30 s here.
+    @Test
+    fun `2_3 a drop during a REST wait shows the later random try`() =
+        with(OrderSetup(LongestWait)) {
+            failUntilTheLongestWait()
+            deliver(SocketEvent.Open)
+            deliverTrade()
+            restAsksToWait(5.seconds)
+            pass(1.seconds)
+            val tryAt = now + 30.seconds
+
+            deliver(SocketEvent.Closed)
+
+            pass(1.seconds)
+            assertEquals(listOf(tryAt), shownEnds)
+            passTo(tryAt - ONE_MS)
+            assertTrue(openedAt.last() < tryAt - 30.seconds, "$openedAt")
+            pass(ONE_MS)
+            assertEquals(tryAt, openedAt.last())
+            assertEquals(listOf(tryAt), shownEnds)
+        }
+
+    private fun shownForRestAfterDrop(
+        rest: Duration,
+        end: Duration,
+    ) = with(OrderSetup(LongestWait)) {
+        failUntilTheLongestWait()
+        deliver(SocketEvent.Closed)
+        pass(1.seconds)
+        val start = now
+
+        restAsksToWait(rest)
+
+        passTo(start + end)
+        assertEquals(listOf(end), shownEnds.map { it - start }, "REST asked for $rest")
+        assertEquals(end, openedAt.last() - start, "REST asked for $rest")
+    }
+
+    @Test
+    fun `2_3 a REST wait that ends before the random wait shows the random try`() {
+        for (rest in listOf(5.seconds, 29.seconds - ONE_MS)) {
+            shownForRestAfterDrop(rest, end = 29.seconds)
+        }
+    }
+
+    @Test
+    fun `2_3 a REST wait that does not end before the random wait shows its own end`() {
+        for (rest in listOf(29.seconds, 29.seconds + ONE_MS, 40.seconds)) {
+            shownForRestAfterDrop(rest, end = rest)
+        }
+    }
+
+    private fun shownAfterReturn(
+        leave: (OrderSetup) -> Unit,
+        comeBack: (OrderSetup) -> Unit,
+    ) = with(OrderSetup(LongestWait)) {
+        failUntilTheLongestWait()
+        deliver(SocketEvent.Closed)
+        pass(1.seconds)
+        val start = now
+        restAsksToWait(5.seconds)
+        pass(1.seconds)
+        leave(this)
+        pass(1.seconds)
+
+        comeBack(this)
+
+        passTo(start + 5.seconds)
+        assertEquals(listOf(29.seconds, 5.seconds), shownEnds.map { it - start })
+        assertEquals(5.seconds, openedAt.last() - start)
+    }
+
+    @Test
+    fun `2_3 a returning network moves the shown try to the end of the REST wait`() =
+        shownAfterReturn(::loseNetwork, ::returnNetwork)
+
+    @Test
+    fun `2_3 a return to the app moves the shown try to the end of the REST wait`() =
+        shownAfterReturn(::leaveApp, ::returnToApp)
+
+    @Test
+    fun `C-5 and L-20 a held interval message waits for the later of two REST waits`() {
+        for ((second, end) in listOf(6.seconds to 9.seconds, 1.seconds to 5.seconds)) {
+            with(OrderSetup()) {
+                goLive()
+                restAsksToWait(5.seconds)
+                changeInterval("1h")
+                pass(3.seconds)
+
+                restAsksToWait(second)
+
+                passTo(end - ONE_MS)
+                assertEquals(emptyList(), connection.sent, "REST then asked for $second")
+                pass(ONE_MS)
+                val sent = messages("15m", "1h", firstId = 1)
+                assertEquals(sent, connection.sent, "REST then asked for $second")
+                assertEquals(PRICE, atOnce { livePrice.takePrice() })
             }
         }
     }
