@@ -9,6 +9,7 @@ enum TicketWords {
   static let about = "≈"
   static let noNumber = "≈ --"
   static let spokenAbout = "about"
+  static let spokenNoNumber = "about --"
   static let available = "Available"
   static let quarter = "25%"
   static let half = "50%"

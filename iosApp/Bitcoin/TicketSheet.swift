@@ -115,17 +115,20 @@ struct TicketSheet: View {
 
   private var amountRow: some View {
     OneOrTwoLines {
+      // F-55: the reading-order check ranks items by their top edge, and the amount beside the
+      // smaller label is taller, so the label starts higher.
       quiet(TicketWords.amount)
-        .accessibilityHidden(true)
+        .padding(.bottom, textSize.isAccessibilitySize ? 0 : Layout.amountLabelPad)
       HStack(spacing: 0) {
         Spacer(minLength: 0)
         if case .about = onEnum(of: state.field) {
           Text("\(TicketWords.about) ").accessibilityLabel(TicketWords.spokenAbout)
         } else if case .noNumber = onEnum(of: state.field) {
-          Text("\(TicketWords.noNumber) ").accessibilityLabel(TicketWords.spokenAbout)
+          Text("\(TicketWords.noNumber) ").accessibilityLabel(TicketWords.spokenNoNumber)
         }
         if state.unit == .usd && state.problem != .checkAmount {
-          Text(TicketWords.dollar).foregroundStyle(text.isEmpty ? Color.quietText : .mainText)
+          Text(TicketWords.dollar)
+            .foregroundStyle(text.isEmpty ? Color.quietText : .mainText)
         }
         // The hidden text gives the field the width of its number, so "$" stays beside it. Without
         // room for the caret, the field shrinks its digits.
@@ -139,6 +142,7 @@ struct TicketSheet: View {
               .focused($isTyping)
               .multilineTextAlignment(.leading)
               .minimumScaleFactor(0.3)
+              .frame(minHeight: Layout.controlHeight)
               .accessibilityLabel(TicketWords.amount)
           }
       }
@@ -171,13 +175,29 @@ struct TicketSheet: View {
   }
 
   private var shares: some View {
-    let columns = textSize.isAccessibilitySize ? 2 : 4
-    return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns)) {
-      shareButton(TicketWords.quarter, .quarter)
-      shareButton(TicketWords.half, .half)
-      shareButton(TicketWords.threeQuarters, .threeQuarters)
-      shareButton(TicketWords.max, .max)
+    Group {
+      if textSize.isAccessibilitySize {
+        VStack(spacing: Layout.shareGap) {
+          HStack(spacing: Layout.shareGap) {
+            shareButton(TicketWords.quarter, .quarter)
+            shareButton(TicketWords.half, .half)
+          }
+          HStack(spacing: Layout.shareGap) {
+            shareButton(TicketWords.threeQuarters, .threeQuarters)
+            shareButton(TicketWords.max, .max)
+          }
+        }
+      } else {
+        HStack(spacing: Layout.shareGap) {
+          shareButton(TicketWords.quarter, .quarter)
+          shareButton(TicketWords.half, .half)
+          shareButton(TicketWords.threeQuarters, .threeQuarters)
+          shareButton(TicketWords.max, .max)
+        }
+      }
     }
+    .textSize(.small)
+    .fontWeight(.semibold)
     .disabled(!state.areSharesOn)
   }
 
@@ -187,8 +207,6 @@ struct TicketSheet: View {
       send { $0.chooseShare(share: share) }
     } label: {
       Text(word)
-        .textSize(.small)
-        .fontWeight(.semibold)
         .oneLineNumber()
         .foregroundStyle(state.areSharesOn ? Color.mainText : .quietText)
         .frame(maxWidth: .infinity, minHeight: Layout.controlHeight)
@@ -198,6 +216,7 @@ struct TicketSheet: View {
         }
         .contentShape(.rect)
     }
+    .accessibilityLabel(word)
     .accessibilityAddTraits(state.share == share ? .isSelected : [])
   }
 
@@ -286,13 +305,15 @@ struct TicketSheet: View {
   /// Only an edit by the user comes through here. Sending a shown text back would cancel a
   /// percentage.
   private var typed: Binding<String> {
-    Binding(get: { text }) { new in
-      // An example of the debug page has no app behind it (F-89).
-      guard trader != nil, new != text else { return }
-      let isPaste = Self.inserted(from: text, to: new) > 1
-      text = new
-      send { isPaste ? $0.pasteAmount(text: new) : $0.typeAmount(text: new) }
-    }
+    Binding(
+      get: { text },
+      set: { new in
+        // An example of the debug page has no app behind it (F-89).
+        guard trader != nil, new != text else { return }
+        let isPaste = Self.inserted(from: text, to: new) > 1
+        text = new
+        send { isPaste ? $0.pasteAmount(text: new) : $0.typeAmount(text: new) }
+      })
   }
 
   /// The state arrives a moment later, so only the answer to the newest edit sets the field. A state

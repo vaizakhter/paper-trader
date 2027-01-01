@@ -162,6 +162,20 @@ final class TicketTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Check the amount"].exists)
   }
 
+  // F-50: pasted letters are checked, while the same letters typed are only ignored.
+  func testF50F98APasteOfLettersShowsCheckTheAmount() {
+    let app = openedTicket("Buy")
+
+    paste("abc", in: app)
+
+    XCTAssertTrue(app.staticTexts["Check the amount"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Buy BTC"].isEnabled)
+
+    type(String(repeating: "\u{8}", count: 3) + "5", in: app)
+    XCTAssertFalse(app.staticTexts["Check the amount"].exists)
+    XCTAssertEqual(amount(in: app), "5")
+  }
+
   func testF98APasteWithADollarSignAndThousandsIsRead() {
     let app = openedTicket("Buy")
 

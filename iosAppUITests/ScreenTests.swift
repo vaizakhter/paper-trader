@@ -161,15 +161,19 @@ final class ScreenTests: XCTestCase {
     case .ticketSell:
       ticket("51,075 dollars, live", "0.00978951 BTC", "Quantity, about 0.00000000 BTC")
     case .ticketNotLive:
-      ticket("51,075 dollars, reconnecting", "$10,000.00", "Quantity, about --")
+      ticket(
+        "51,075 dollars, reconnecting", "$10,000.00", "Quantity, about --",
+        "Getting the live price…")
     case .ticketWhole:
-      ticket("51,075 dollars, live", "0.00978951 BTC", "Total, about $499.99")
+      ticket(
+        "51,075 dollars, live", "0.00978951 BTC", "Total, about $499.99", dollar: false)
     case .ticketUnderMinimum:
       ticket("51,075 dollars, live", "$10,000.00", nil, "Minimum is $5")
     case .ticketNotEnough:
       ticket("51,075 dollars, live", "$10,000.00", nil, "Not enough USD")
     case .ticketTooSmall:
-      ticket("51,075 dollars, live", "0.00000010 BTC", nil, "Amount is too small")
+      ticket(
+        "51,075 dollars, live", "0.00000010 BTC", nil, "Amount is too small", dollar: false)
     case .ticketNothing:
       ticket("51,075 dollars, live", "0.00000000 BTC", nil, "No BTC to sell yet")
     }
@@ -180,10 +184,12 @@ final class ScreenTests: XCTestCase {
 
   /// "Order ticket layout": the price line, then the parts of the sheet that exist by now.
   private func ticket(
-    _ price: String, _ available: String, _ quantity: String?, _ message: String? = nil
+    _ price: String, _ available: String, _ quantity: String?, _ message: String? = nil,
+    dollar: Bool = true
   ) -> [String] {
-    bitcoin(price) + ["Market order", "Available, \(available)"]
-      + [quantity, message].compactMap { $0 }
+    bitcoin(price) + ["Market order", "Amount"]
+      + (dollar ? ["$"] : [])
+      + ["Available, \(available)", quantity, message].compactMap { $0 }
   }
 
   /// "Home layout", with the values of "What Home shows in each state" and 2.3.
@@ -217,15 +223,23 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNoPrice: [" ", "Connecting"]
     case .bitcoinBusy: ["$51,075.05", "Retry 14:35"]
     case .bitcoinNoData: ["$51,075.05 ▲", "Live"]
-    case .ticketBuy, .ticketReady, .ticketUnderMinimum, .ticketNotEnough:
+    case .ticketBuy:
+      ["$51,075.05 ▲", "Live", "Available", "$10,000.00", "Quantity", "≈ 0.00000000 BTC"]
+    case .ticketReady:
+      ["$51,075.05 ▲", "Live", "Available", "$10,000.00", "Quantity", "≈ 0.00978951 BTC"]
+    case .ticketUnderMinimum, .ticketNotEnough:
       ["$51,075.05 ▲", "Live", "Available", "$10,000.00"]
-    case .ticketSell, .ticketWhole, .ticketNothing:
+    case .ticketSell:
       [
-        "$51,075.05 ▲", "Live", "Available",
-        screen == .ticketNothing ? "0.00000000 BTC" : "0.00978951 BTC",
+        "$51,075.05 ▲", "Live", "Available", "0.00978951 BTC",
+        "Quantity", "≈ 0.00000000 BTC",
       ]
+    case .ticketWhole:
+      ["$51,075.05 ▲", "Live", "Available", "0.00978951 BTC", "Total", "≈ $499.99"]
+    case .ticketNothing: ["$51,075.05 ▲", "Live", "Available", "0.00000000 BTC"]
     case .ticketTooSmall: ["$51,075.05 ▲", "Live", "Available", "0.00000010 BTC"]
-    case .ticketNotLive: ["$51,075.05", "Reconnecting", "Available", "$10,000.00"]
+    case .ticketNotLive:
+      ["$51,075.05", "Reconnecting", "Available", "$10,000.00", "Quantity", "≈ --"]
     }
   }
 
