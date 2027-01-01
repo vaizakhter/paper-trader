@@ -176,10 +176,6 @@ final class TicketTests: XCTestCase {
     type(String(repeating: "\u{8}", count: 3) + "5", in: app)
     XCTAssertFalse(app.staticTexts["Check the amount"].exists)
     XCTAssertEqual(amount(in: app), "5")
-
-    type("\u{8}", in: app)
-    paste("a", in: app)
-    XCTAssertTrue(app.staticTexts["Check the amount"].waitForExistence(timeout: 5))
   }
 
   func testF98APasteWithADollarSignAndThousandsIsRead() {

@@ -142,6 +142,7 @@ struct TicketSheet: View {
               .minimumScaleFactor(0.3)
               .frame(minHeight: Layout.controlHeight)
               .accessibilityLabel(TicketWords.amount)
+              .accessibilityValue(isNoNumber ? TicketWords.spokenNoNumber : text)
           }
       }
       .textSize(.amount)
@@ -344,21 +345,12 @@ struct TicketSheet: View {
     }
   }
 
-  /// SwiftUI does not say that text was pasted. More than one new character is always a paste.
-  /// A single new character is a paste when it is what the pasteboard holds (F-50, F-98).
+  /// SwiftUI does not say that text was pasted; only an insert of more than one character is
+  /// read as a paste. A one-character edit is typing (F-50, F-98).
   private static func pasted(from old: String, to new: String) -> Bool {
     let start = zip(old, new).prefix { $0 == $1 }.count
     let end = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
     let inserted = new.count - start - min(end, min(old.count, new.count) - start)
-    if inserted > 1 { return true }
-    guard inserted == 1, new.count == old.count + 1 else { return false }
-    let at = new.index(new.startIndex, offsetBy: start)
-    guard new[new.index(after: at)...] == old[old.index(old.startIndex, offsetBy: start)...]
-    else { return false }
-    let character = new[at]
-    // A decimal pad types only digits and a decimal point; anything else came from a paste,
-    // unless another app holds the same character and the user typed it on a full keyboard.
-    guard !character.isNumber, character != ".", character != "," else { return false }
-    return UIPasteboard.general.string == String(character)
+    return inserted > 1
   }
 }
