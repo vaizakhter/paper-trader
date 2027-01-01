@@ -30,7 +30,8 @@
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
     private var state: HomeState {
       switch screen {
-      case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady:
+      case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
+        .ticketNotEnough, .ticketTooSmall, .ticketNothing:
         example(portfolio: profit, card: live)
       case .ticketNotLive:
         example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
@@ -76,6 +77,7 @@
       }
     }
 
+    /// The values are the examples of "Order ticket layout" and "Words for every order state".
     private var ticket: TicketState? {
       let empty = TicketNumberExact(text: "")
       let zero = TicketNumberAbout(text: "0.00000000 BTC")
@@ -87,19 +89,48 @@
           .buy, field: TicketNumberExact(text: "500"),
           result: TicketNumberAbout(text: "0.00978951 BTC"), isReady: true)
       case .ticketNotLive:
-        ticket(.buy, field: empty, result: TicketNumberNoNumber.shared)
+        ticket(
+          .buy, field: TicketNumberExact(text: "500"), result: TicketNumberNoNumber.shared,
+          problem: .priceNotLive)
+      case .ticketWhole:
+        ticket(
+          .sell, unit: .btc, field: TicketNumberExact(text: "0.00978951"),
+          result: TicketNumberAbout(text: "$499.99"), share: .max, isReady: true)
+      case .ticketUnderMinimum:
+        ticket(
+          .buy, field: TicketNumberExact(text: "4"), result: zero, problem: .underMinimum)
+      case .ticketNotEnough:
+        ticket(
+          .buy, field: TicketNumberExact(text: "20000"), result: zero, problem: .notEnough)
+      case .ticketTooSmall:
+        ticket(
+          .sell, unit: .btc, field: TicketNumberExact(text: "0.00000010"),
+          result: zero, share: .max, problem: .tooSmall)
+      case .ticketNothing:
+        ticket(.sell, field: empty, result: zero, problem: .nothingToSpend)
       default: nil
       }
     }
 
     private func ticket(
-      _ side: Side, field: TicketNumber, result: TicketNumber, isReady: Bool = false
+      _ side: Side, unit: AmountUnit = .usd, field: TicketNumber, result: TicketNumber,
+      share: Share? = nil, isReady: Bool = false, problem: TicketProblem? = nil
     ) -> TicketState {
       let isLive = screen != .ticketNotLive
+      let hasNothing = problem == .nothingToSpend
       return TicketState(
-        side: side, unit: .usd, field: field, result: result, market: state.card,
-        available: side == .buy ? "$10,000.00" : "0.00978951 BTC", share: nil,
-        isOrderOn: isReady, isUnitSwitchOn: isLive, areSharesOn: isLive, problem: nil)
+        side: side, unit: unit, field: field, result: result, market: state.card,
+        available: available(side, of: screen), share: share,
+        isOrderOn: isReady, isUnitSwitchOn: isLive, areSharesOn: isLive && !hasNothing,
+        problem: problem)
+    }
+
+    private func available(_ side: Side, of screen: DebugScreen) -> String {
+      switch screen {
+      case .ticketTooSmall: "0.00000010 BTC"
+      case .ticketNothing: "0.00000000 BTC"
+      default: side == .buy ? "$10,000.00" : "0.00978951 BTC"
+      }
     }
 
     private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {

@@ -301,9 +301,11 @@ struct TicketSheet: View {
     action(trader)
     edits += 1
     let edit = edits
+    // Swift cannot see that each call only adds work to the one queue of `PaperTrader`.
+    nonisolated(unsafe) let asked = trader
     Task {
       do {
-        let now = try await trader.ticketNow()
+        let now = try await asked.ticketNow()
         guard edit == edits else { return }
         answered = edit
         if let now { text = Self.digits(of: now.field) }

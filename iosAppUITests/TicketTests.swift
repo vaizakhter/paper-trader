@@ -43,6 +43,162 @@ final class TicketTests: XCTestCase {
     XCTAssertFalse(app.buttons["Sell"].isEnabled)
   }
 
+  // F-50 and F-52: $500 at $51,075.05 is 0.00978951 BTC, rounded down (F-48's example).
+  func testF50F52TypingShowsTheQuantityAndTurnsTheButtonOn() {
+    let app = openedTicket("Buy")
+    XCTAssertFalse(app.buttons["Enter an amount"].isEnabled)
+    XCTAssertFalse(app.staticTexts["Minimum is $5"].exists)
+
+    type("500", in: app)
+
+    XCTAssertEqual(amount(in: app), "500")
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00978951 BTC"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
+  }
+
+  // X-14: the lowest amount that is refused, and the one that is not.
+  func testX14TheMinimumAndTheBalanceShowTheirReasonAndTurnTheButtonOff() {
+    let app = openedTicket("Buy")
+
+    type("4", in: app)
+    XCTAssertTrue(app.staticTexts["Minimum is $5"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Buy BTC"].isEnabled)
+
+    type("\u{8}5", in: app)
+    XCTAssertTrue(app.buttons["Buy BTC"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
+    XCTAssertFalse(app.staticTexts["Minimum is $5"].exists)
+
+    type("\u{8}10001", in: app)
+    XCTAssertTrue(app.staticTexts["Not enough USD"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Buy BTC"].isEnabled)
+  }
+
+  // F-50: each key is answered by the state of its own edit, never by an older one.
+  func testF50FastTypingAndDeletingKeepsEveryKey() {
+    let app = openedTicket("Buy")
+
+    type("12345678", in: app)
+    XCTAssertEqual(amount(in: app), "12345678")
+    type(String(repeating: "\u{8}", count: 5), in: app)
+    XCTAssertEqual(amount(in: app), "123")
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00240827 BTC"].waitForExistence(timeout: 5))
+    type(String(repeating: "\u{8}", count: 3), in: app)
+
+    XCTAssertTrue(app.buttons["Enter an amount"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Enter an amount"].isEnabled)
+  }
+
+  // F-10: 50% of $10,000.00 is $5,000.00, and typing cancels it.
+  func testF10AShareFillsTheFieldAndTypingCancelsIt() {
+    let app = openedTicket("Buy")
+
+    app.buttons["50%"].tap()
+    XCTAssertTrue(app.buttons["50%"].isSelected)
+    XCTAssertEqual(amount(in: app), "5000.00")
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.09789515 BTC"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+    type(String(repeating: "\u{8}", count: 7) + "7", in: app)
+
+    XCTAssertEqual(amount(in: app), "7")
+    XCTAssertFalse(app.buttons["50%"].isSelected)
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00013705 BTC"].waitForExistence(timeout: 5))
+  }
+
+  // F-47: the side changes, and the amount, the percentage and the pad go, but not the unit.
+  func testF47SwitchingSideClearsTheAmountAndThePercentageAndKeepsTheUnit() {
+    let app = openedTicket("Buy")
+    app.buttons["BTC"].tap()
+    type("1", in: app)
+    XCTAssertEqual(amount(in: app), "1")
+
+    app.buttons["Sell"].tap()
+
+    XCTAssertTrue(app.buttons["Sell"].isSelected)
+    XCTAssertTrue(app.buttons["BTC"].isSelected)
+    XCTAssertFalse(app.buttons["USD"].isSelected)
+    XCTAssertTrue(app.staticTexts["No BTC to sell yet"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Available, 0.00000000 BTC"].exists)
+    XCTAssertTrue(amount(in: app).isEmpty || amount(in: app) == "0")
+
+    app.buttons["Buy"].tap()
+    app.buttons["25%"].tap()
+    XCTAssertTrue(app.buttons["25%"].isSelected)
+    app.buttons["Sell"].tap()
+    app.buttons["Buy"].tap()
+    XCTAssertFalse(app.buttons["25%"].isSelected)
+    XCTAssertTrue(app.buttons["Enter an amount"].waitForExistence(timeout: 5))
+  }
+
+  // F-48: $500 is 0.00978951 BTC, and that is $499.99 when it is read back, both rounded down.
+  func testF48SwitchingTheUnitConvertsTheAmount() {
+    let app = openedTicket("Buy")
+    type("500", in: app)
+
+    app.buttons["BTC"].tap()
+    XCTAssertTrue(app.buttons["BTC"].isSelected)
+    XCTAssertEqual(amount(in: app), "0.00978951")
+    XCTAssertTrue(app.staticTexts["Total, about $499.99"].waitForExistence(timeout: 5))
+
+    app.buttons["USD"].tap()
+    XCTAssertEqual(amount(in: app), "499.99")
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00978951 BTC"].waitForExistence(timeout: 5))
+  }
+
+  // F-50 and F-98. Cmd+V is what the simulator's hardware keyboard sends.
+  func testF98APasteOfTextThatIsNoAmountShowsCheckTheAmount() {
+    let app = openedTicket("Buy")
+
+    paste("1.000,50", in: app)
+
+    XCTAssertTrue(app.staticTexts["Check the amount"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Buy BTC"].isEnabled)
+
+    type(String(repeating: "\u{8}", count: 8), in: app)
+    type("5", in: app)
+    XCTAssertFalse(app.staticTexts["Check the amount"].exists)
+  }
+
+  func testF98APasteWithADollarSignAndThousandsIsRead() {
+    let app = openedTicket("Buy")
+
+    paste(" $1,000.50 ", in: app)
+
+    XCTAssertEqual(amount(in: app), "1000.50")
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.01958882 BTC"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
+  }
+
+  private func openedTicket(_ side: String) -> XCUIApplication {
+    let app = openedApp()
+    openDebugPage(in: app)
+    switchScenarios(in: app)
+    openBitcoin(in: app)
+    app.buttons[side].tap()
+    XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
+    return app
+  }
+
+  private func amount(in app: XCUIApplication) -> String {
+    let value = app.textFields["Amount"].value as? String ?? ""
+    return value == "0" ? "" : value
+  }
+
+  private func type(_ text: String, in app: XCUIApplication) {
+    let field = app.textFields["Amount"]
+    if !app.keyboards.firstMatch.exists { field.tap() }
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    field.typeText(text)
+  }
+
+  private func paste(_ text: String, in app: XCUIApplication) {
+    UIPasteboard.general.string = text
+    app.textFields["Amount"].tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    app.typeKey("v", modifierFlags: .command)
+  }
+
   private func openBitcoin(in app: XCUIApplication) {
     let card = app.buttons["BTC USD, 51,075 dollars, live"]
     XCTAssertTrue(card.waitForExistence(timeout: 20))

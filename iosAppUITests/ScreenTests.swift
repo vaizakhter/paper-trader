@@ -154,9 +154,24 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNoPrice: bitcoin("connecting")
     case .bitcoinBusy: bitcoin("51,075 dollars, retry 14:35")
     case .bitcoinNoData: bitcoin("51,075 dollars, live")
-    case .ticketBuy, .ticketReady: ticket("51,075 dollars, live", "$10,000.00")
-    case .ticketSell: ticket("51,075 dollars, live", "0.00978951 BTC")
-    case .ticketNotLive: ticket("51,075 dollars, reconnecting", "$10,000.00")
+    case .ticketBuy:
+      ticket("51,075 dollars, live", "$10,000.00", "Quantity, about 0.00000000 BTC")
+    case .ticketReady:
+      ticket("51,075 dollars, live", "$10,000.00", "Quantity, about 0.00978951 BTC")
+    case .ticketSell:
+      ticket("51,075 dollars, live", "0.00978951 BTC", "Quantity, about 0.00000000 BTC")
+    case .ticketNotLive:
+      ticket("51,075 dollars, reconnecting", "$10,000.00", "Quantity, about --")
+    case .ticketWhole:
+      ticket("51,075 dollars, live", "0.00978951 BTC", "Total, about $499.99")
+    case .ticketUnderMinimum:
+      ticket("51,075 dollars, live", "$10,000.00", nil, "Minimum is $5")
+    case .ticketNotEnough:
+      ticket("51,075 dollars, live", "$10,000.00", nil, "Not enough USD")
+    case .ticketTooSmall:
+      ticket("51,075 dollars, live", "0.00000010 BTC", nil, "Amount is too small")
+    case .ticketNothing:
+      ticket("51,075 dollars, live", "0.00000000 BTC", nil, "No BTC to sell yet")
     }
   }
 
@@ -164,8 +179,11 @@ final class ScreenTests: XCTestCase {
   private func bitcoin(_ price: String) -> [String] { ["BTC USD", price] }
 
   /// "Order ticket layout": the price line, then the parts of the sheet that exist by now.
-  private func ticket(_ price: String, _ available: String) -> [String] {
+  private func ticket(
+    _ price: String, _ available: String, _ quantity: String?, _ message: String? = nil
+  ) -> [String] {
     bitcoin(price) + ["Market order", "Available, \(available)"]
+      + [quantity, message].compactMap { $0 }
   }
 
   /// "Home layout", with the values of "What Home shows in each state" and 2.3.
@@ -199,8 +217,14 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNoPrice: [" ", "Connecting"]
     case .bitcoinBusy: ["$51,075.05", "Retry 14:35"]
     case .bitcoinNoData: ["$51,075.05 ▲", "Live"]
-    case .ticketBuy, .ticketReady: ["$51,075.05 ▲", "Live", "Available", "$10,000.00"]
-    case .ticketSell: ["$51,075.05 ▲", "Live", "Available", "0.00978951 BTC"]
+    case .ticketBuy, .ticketReady, .ticketUnderMinimum, .ticketNotEnough:
+      ["$51,075.05 ▲", "Live", "Available", "$10,000.00"]
+    case .ticketSell, .ticketWhole, .ticketNothing:
+      [
+        "$51,075.05 ▲", "Live", "Available",
+        screen == .ticketNothing ? "0.00000000 BTC" : "0.00978951 BTC",
+      ]
+    case .ticketTooSmall: ["$51,075.05 ▲", "Live", "Available", "0.00000010 BTC"]
     case .ticketNotLive: ["$51,075.05", "Reconnecting", "Available", "$10,000.00"]
     }
   }
@@ -219,7 +243,9 @@ final class ScreenTests: XCTestCase {
   private func buttonLabels(of screen: DebugScreen) -> [String] {
     if screen.isTicket {
       // XCTest lists the button outside the scroll view before the buttons inside it.
-      return [screen == .ticketReady ? "Buy BTC" : "Enter an amount", "Buy", "Sell", "Close"]
+      return [
+        orderWords(of: screen), "Buy", "Sell", "Close", "USD", "BTC", "25%", "50%", "75%", "Max",
+      ]
     }
     if screen.isBitcoin {
       return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]
@@ -228,6 +254,14 @@ final class ScreenTests: XCTestCase {
     let card = spokenTexts(of: screen).suffix(1)
     let isProblem = [.cannotOpen, .doesNotMatch].contains(screen)
     return (isProblem ? ["Try again", "Start fresh"] : []) + card
+  }
+
+  private func orderWords(of screen: DebugScreen) -> String {
+    switch screen {
+    case .ticketBuy, .ticketSell: "Enter an amount"
+    case .ticketReady, .ticketNotLive, .ticketUnderMinimum, .ticketNotEnough: "Buy BTC"
+    default: "Sell BTC"
+    }
   }
 
   /// F-78. The card is last, and on this screen it is below the edge.
