@@ -44,6 +44,7 @@ final class StyleTests: XCTestCase {
   func testTextSizesAreThoseOfTheSpec() {
     let sizes: [(TextSize, CGFloat)] = [
       (.chartLabel, 13), (.small, 15), (.row, 16), (.amount, 22), (.filledQuantity, 32),
+      (.total, 38),
     ]
     XCTAssertEqual(TextSize.allCases.count, sizes.count)
     for (size, points) in sizes {

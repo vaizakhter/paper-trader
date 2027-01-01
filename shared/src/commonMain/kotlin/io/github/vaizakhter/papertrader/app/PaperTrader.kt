@@ -203,6 +203,6 @@ class PaperTrader internal constructor(
                 status = shown.status,
                 retryTime = retryAt?.let { timeText(it, region) },
             )
-        return HomeState(shownPortfolio, card)
+        return HomeState(shownPortfolio, card, startingBalanceText(region))
     }
 }

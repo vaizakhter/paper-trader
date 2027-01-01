@@ -17,7 +17,8 @@ final class HomeWordsTests: XCTestCase {
     XCTAssertEqual(DataProblemWords.nothingDeleted, "Nothing was deleted.")
     XCTAssertEqual(DataProblemWords.tryAgain, "Try again")
     XCTAssertEqual(DataProblemWords.startFresh, "Start fresh")
-    XCTAssertEqual(DataProblemWords.question, "Start again with $10,000?")
+    XCTAssertEqual(DataProblemWords.question("$10,000"), "Start again with $10,000?")
+    XCTAssertEqual(DataProblemWords.question("$10.000"), "Start again with $10.000?")
     XCTAssertEqual(DataProblemWords.oldDataIsKept, "Your old data is kept on this phone.")
     XCTAssertEqual(DataProblemWords.cancel, "Cancel")
   }

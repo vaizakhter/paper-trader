@@ -23,38 +23,42 @@
     private var state: HomeState {
       switch screen {
       case .newUser:
-        HomeState(portfolio: fresh, card: live)
+        example(portfolio: fresh, card: live)
       case .inProfit:
-        HomeState(portfolio: profit, card: live)
+        example(portfolio: profit, card: live)
       case .atALoss:
-        HomeState(
+        example(
           portfolio: PortfolioReady(
             total: "$9,992.05",
             isTotalQuiet: false, line: PortfolioLineDown(amount: "$7.95"),
             usd: "$9,500.00",
             btc: "0.00963391 BTC"), card: live)
       case .notLive:
-        HomeState(portfolio: saved, card: card(PriceStatusReconnecting.shared))
+        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
       case .opening:
-        HomeState(portfolio: PortfolioLoading.shared, card: live)
+        example(portfolio: PortfolioLoading.shared, card: live)
       case .noPriceYet:
-        HomeState(
+        example(
           portfolio: fresh,
           card: PriceCard(
             price: nil, direction: nil, status: PriceStatusConnecting.shared, retryTime: nil))
       case .cannotOpen, .question:
-        HomeState(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
+        example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
       case .doesNotMatch:
-        HomeState(portfolio: PortfolioFailed(problem: .doesNotMatch), card: live)
+        example(portfolio: PortfolioFailed(problem: .doesNotMatch), card: live)
       case .falling:
-        HomeState(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
+        example(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
       case .waiting:
-        HomeState(portfolio: saved, card: card(PriceStatusWaiting.shared))
+        example(portfolio: saved, card: card(PriceStatusWaiting.shared))
       case .offline:
-        HomeState(portfolio: saved, card: card(PriceStatusOffline.shared))
+        example(portfolio: saved, card: card(PriceStatusOffline.shared))
       case .busy:
-        HomeState(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
+        example(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
       }
+    }
+
+    private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {
+      HomeState(portfolio: portfolio, card: card, startingBalance: "$10,000")
     }
 
     private var fresh: PortfolioReady {

@@ -6,6 +6,7 @@ enum TextSize: CGFloat, CaseIterable {
   case row = 16
   case amount = 22
   case filledQuantity = 32
+  case total = 38
 
   fileprivate static let largestChartLabel = chartLabel.rawValue * 1.5
 }

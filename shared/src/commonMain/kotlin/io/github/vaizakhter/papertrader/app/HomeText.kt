@@ -2,18 +2,23 @@ package io.github.vaizakhter.papertrader.app
 
 import io.github.vaizakhter.papertrader.money.Amount
 import io.github.vaizakhter.papertrader.money.Cents
+import io.github.vaizakhter.papertrader.money.DOLLAR_SIGN
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Quote
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.money.btcText
 import io.github.vaizakhter.papertrader.money.quote
+import io.github.vaizakhter.papertrader.money.spokenUsd
 import io.github.vaizakhter.papertrader.money.timeText
 import io.github.vaizakhter.papertrader.money.usdText
 import io.github.vaizakhter.papertrader.storage.LastPrice
 import io.github.vaizakhter.papertrader.storage.STARTING_BALANCES
 import io.github.vaizakhter.papertrader.storage.Wallet
 import kotlin.math.abs
+
+internal fun startingBalanceText(region: Region): String =
+    DOLLAR_SIGN + spokenUsd(usdText(STARTING_BALANCES.usd, region)).dollars
 
 internal fun readyPortfolio(
     state: PortfolioState,

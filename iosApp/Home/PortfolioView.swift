@@ -10,7 +10,7 @@ struct PortfolioView: View {
       VStack(alignment: .leading, spacing: 0) {
         HomeTitle()
         Text(portfolio.total)
-          .textSize(.filledQuantity)
+          .textSize(.total)
           .fontWeight(.bold)
           .foregroundStyle(portfolio.isTotalQuiet ? Color.quietText : .mainText)
           .oneLineNumber()
