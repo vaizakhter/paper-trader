@@ -16,7 +16,6 @@ internal class OrderModel {
         private set
     val rows = mutableListOf<OrderRow>()
 
-    // The spec does not say which reason comes first when an order has two, so each one passes.
     fun reasons(
         order: OrderRequest,
         price: Price?,
@@ -31,10 +30,11 @@ internal class OrderModel {
                 Side.Sell -> (traded?.btc ?: askedBtc(order.amount)).value > wallet.btc.value
             }
         val exempt = order.side == Side.Sell && order.wholeBalance
-        return buildSet {
-            if (traded == null) add("too_small")
-            if (notEnough) add("price_moved")
-            if (traded != null && traded.usd.value < 500 && !exempt) add("under_minimum")
+        return when {
+            traded == null -> setOf("too_small")
+            traded.usd.value < 500 && !exempt -> setOf("under_minimum")
+            notEnough -> setOf("price_moved")
+            else -> emptySet()
         }
     }
 

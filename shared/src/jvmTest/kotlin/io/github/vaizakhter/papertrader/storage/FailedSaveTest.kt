@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** MT-7. A wrong setting (F-39) already fails the opening, in OpenDatabaseTest. */
 internal class FailedSaveTest : OrdersTest() {
@@ -59,9 +60,12 @@ internal class FailedSaveTest : OrdersTest() {
             for (failing in 0..saved) {
                 val case = "$failing: ${steps[failing]}"
                 val trader = traderWithOneTrade()
+                val wallet = trader.ledger.wallet.value
                 trader.failWhen { index, _ -> index >= failing }
 
                 assertEquals(SaveResult.Unknown, trader.ledger.save(order, price), case)
+
+                assertEquals(wallet, trader.ledger.wallet.value, case)
 
                 trader.phone.closeApp()
                 val reopened = openTrader(trader.phone)
@@ -84,6 +88,7 @@ internal class FailedSaveTest : OrdersTest() {
         runTest {
             val trader = traderWithOneTrade()
             val rows = trader.rows
+            val wallet = trader.ledger.wallet.value
             var failed = false
             trader.failWhen { _, step ->
                 val fails = if (failed) step.isRead else step.sql == Step.COMMIT
@@ -93,7 +98,24 @@ internal class FailedSaveTest : OrdersTest() {
 
             assertEquals(SaveResult.Unknown, trader.ledger.save(order, price))
 
+            trader.assertWallet(wallet)
             assertEquals(rows, trader.rows)
+        }
+
+    @Test
+    fun `F-66 a repeated key after an unknown result brings the new balances`() =
+        runTest {
+            val saved = stepsOf(order).indexOfFirst { it.isSaved }
+            val trader = traderWithOneTrade()
+            trader.failWhen { index, _ -> index >= saved }
+            assertEquals(SaveResult.Unknown, trader.ledger.save(order, price))
+            trader.failWhen { _, _ -> false }
+            trader.phone.time += 1.seconds
+
+            trader.fill(order, price)
+
+            assertEquals(2, trader.rows.size)
+            trader.assertWallet(replay(trader.rows))
         }
 
     @Test
