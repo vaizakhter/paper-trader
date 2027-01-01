@@ -174,7 +174,8 @@ add F-87 iosApp/Debug/New.swift 'struct New {}'
 add F-87 iosApp/Debug/New.swift "$(printf '#if DEBUG_TOOLS\n#else\nstruct New {}\n#endif')"
 add F-87 iosApp/Debug/DebugPage.swift 'struct New {}'
 add F-90 $main/app/New.kt "$(printf 'sealed interface NewState {\n    data object Off : NewState\n}')"
-change F-90 $kotlin 's/data object Failed/data object Broken/'
+state=$(grep -lr 'data object Loading' $main/app | xargs grep -l '^sealed ' | head -1)
+change F-90 "$state" 's/data object Loading/data object Broken/'
 
 good() {
   local file=$1 line=$2
