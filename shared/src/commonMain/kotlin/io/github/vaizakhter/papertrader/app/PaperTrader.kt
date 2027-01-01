@@ -9,6 +9,7 @@ import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.timeText
 import io.github.vaizakhter.papertrader.orders.Market
 import io.github.vaizakhter.papertrader.orders.OrderEngine
+import io.github.vaizakhter.papertrader.orders.OrderState
 import io.github.vaizakhter.papertrader.orders.Share
 import io.github.vaizakhter.papertrader.orders.Ticket
 import io.github.vaizakhter.papertrader.orders.TicketEvent
@@ -25,6 +26,8 @@ import io.github.vaizakhter.papertrader.price.ShownPrice
 import io.github.vaizakhter.papertrader.storage.LastPrice
 import io.github.vaizakhter.papertrader.storage.Ledger
 import io.github.vaizakhter.papertrader.storage.OpenResult
+import io.github.vaizakhter.papertrader.storage.OrderRequest
+import io.github.vaizakhter.papertrader.storage.Reason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -47,9 +50,19 @@ class PaperTrader internal constructor(
     private val clock: Clock,
     private var region: Region,
     dispatcher: CoroutineDispatcher,
+    private val network: AutoCloseable = AutoCloseable {},
     private val keepAwakeFor: (Job) -> Unit = {},
-    private val network: AutoCloseable,
 ) {
+    internal constructor(
+        ledger: Ledger,
+        livePrice: LivePrice,
+        clock: Clock,
+        region: Region,
+        dispatcher: CoroutineDispatcher,
+        keepAwake: (Job) -> Unit,
+        connections: AutoCloseable,
+    ) : this(ledger, livePrice, clock, region, dispatcher, connections, keepAwake)
+
     private val scope = CoroutineScope(dispatcher.limitedParallelism(1))
     private val engine =
         OrderEngine(
@@ -57,7 +70,7 @@ class PaperTrader internal constructor(
             ledger,
             ids = { Uuid.random().toString() },
             scope,
-            stopsOnWrongBalance = false,
+            stopsOnWrongBalance = isDebugBuild(),
         )
     private val oneMoveAtATime = Mutex()
     private var database: DatabaseState = DatabaseState.Opening
@@ -74,6 +87,12 @@ class PaperTrader internal constructor(
     private var entered: Ticket? = null
     private val mutableTicket = MutableStateFlow<TicketState?>(null)
     val ticket: StateFlow<TicketState?> = mutableTicket.asStateFlow()
+    private val mutableOrder = MutableStateFlow<OrderStep?>(null)
+    internal val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
+    private val mutableBanner = MutableStateFlow<OrderStep?>(null)
+    internal val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
+    private var sheetOpen = false
+    private var lastOrderState: OrderState = OrderState.Empty
 
     init {
         scope.launch { livePrice.shown.collect(::take) }
@@ -87,6 +106,15 @@ class PaperTrader internal constructor(
             livePrice.arrivals.filterNotNull().collect {
                 newestPrice = LastPrice(it.price, clock.now())
                 if (lastPriceIsDue(clock.now(), triedToSaveAt)) save()
+            }
+        }
+        scope.launch {
+            engine.state.collect { state ->
+                if (state is OrderState.Unknown && lastOrderState !is OrderState.Unknown) {
+                    database = next(database, DatabaseEvent.ReadFailed)
+                }
+                lastOrderState = state
+                update()
             }
         }
     }
@@ -126,10 +154,30 @@ class PaperTrader internal constructor(
         }
     }
 
-    fun openTicket(side: Side) =
-        changeTicket { if (database is DatabaseState.Failed) it else emptyTicket(side) }
+    fun openTicket(side: Side) {
+        scope.launch {
+            if (!engine.state.value.showsTicket()) {
+                sheetOpen = true
+                update()
+                return@launch
+            }
+            if (database is DatabaseState.Failed) return@launch
+            entered = emptyTicket(side)
+            sheetOpen = true
+            engine.handle(entered?.event(market()) ?: TicketEvent.InputCleared)
+            update()
+        }
+    }
 
-    fun closeTicket() = changeTicket { null }
+    fun closeTicket() {
+        scope.launch {
+            if (!engine.state.value.showsTicket()) return@launch
+            entered = null
+            sheetOpen = false
+            engine.handle(TicketEvent.InputCleared)
+            update()
+        }
+    }
 
     fun typeAmount(text: String) = changeTicket { it?.type(text, region) }
 
@@ -145,8 +193,94 @@ class PaperTrader internal constructor(
     fun chooseShare(share: Share) =
         changeTicket { ticket -> market()?.let { ticket?.choose(share, it.balances) } ?: ticket }
 
+    internal fun review() {
+        scope.launch {
+            if (entered == null || engine.state.value !is OrderState.Ready) return@launch
+            engine.review()
+            sheetOpen = true
+            update()
+        }
+    }
+
+    internal fun confirm() {
+        engine.confirm()
+    }
+
+    internal fun backToTicket() {
+        scope.launch {
+            val state = engine.state.value
+            if (state is OrderState.Confirming || state is OrderState.ConfirmOff) {
+                engine.handle(TicketEvent.Cancel)
+                sheetOpen = true
+                update()
+                return@launch
+            }
+            if (state is OrderState.Rejected) {
+                engine.handle(TicketEvent.Dismiss(keepsAmount = true, market = market()))
+                sheetOpen = true
+                update()
+            }
+        }
+    }
+
+    internal fun hide() {
+        scope.launch {
+            val state = engine.state.value
+            if (state is OrderState.Submitting && sheetOpen) {
+                sheetOpen = false
+                update()
+            }
+            if (state is OrderState.Filled && sheetOpen && mutableOrder.value != null) {
+                dismissResult()
+            }
+        }
+    }
+
+    internal fun closeOrder() {
+        scope.launch {
+            if (mutableOrder.value != null && engine.state.value.isResult()) dismissResult()
+        }
+    }
+
+    internal fun openResult() {
+        scope.launch {
+            if (mutableBanner.value == null) return@launch
+            sheetOpen = true
+            update()
+        }
+    }
+
+    internal fun bannerSeen() {
+        scope.launch {
+            if (mutableBanner.value != null) dismissResult()
+        }
+    }
+
+    internal fun checkNow() {
+        scope.launch {
+            if (engine.state.value !is OrderState.Unknown) return@launch
+            database = next(database, DatabaseEvent.Retry)
+            portfolio = next(portfolio, PortfolioEvent.Reopening)
+            update()
+            val result = ledger.open()
+            opened(result)
+            if (result != OpenResult.Ready) return@launch
+            val worked = engine.checkSaved()
+            if (!worked) database = next(database, DatabaseEvent.ReadFailed)
+            update()
+        }
+    }
+
+    private fun dismissResult() {
+        engine.handle(TicketEvent.Dismiss(keepsAmount = false, market = market()))
+        entered = null
+        sheetOpen = false
+        update()
+    }
+
     private fun changeTicket(change: (Ticket?) -> Ticket?) {
         scope.launch {
+            if (!engine.state.value.showsTicket()) return@launch
             val changed = change(entered)
             entered = changed
             engine.handle(changed?.event(market()) ?: TicketEvent.InputCleared)
@@ -179,7 +313,14 @@ class PaperTrader internal constructor(
             database = next(database, event)
             portfolio = next(portfolio, PortfolioEvent.Reopening)
             update()
-            opened(open())
+            val result = open()
+            opened(result)
+            if (event == DatabaseEvent.ResetConfirmed &&
+                result == OpenResult.Ready &&
+                engine.state.value is OrderState.Unknown
+            ) {
+                dismissResult()
+            }
         }
     }
 
@@ -224,16 +365,64 @@ class PaperTrader internal constructor(
             portfolio = next(portfolio, price)
         }
         mutableHome.value = homeState()
-        updateTicket()
+        engine.handle(market()?.let { TicketEvent.PriceFresh(it) } ?: TicketEvent.PriceStale)
+        val state = engine.state.value
+        mutableTicket.value =
+            entered?.takeIf { state.showsTicket() }?.let {
+                val card = home.value.card
+                ticketState(it, state, card, livePriceNow(), balances(), region)
+            }
+        updateOrder(state)
     }
 
-    private fun updateTicket() {
-        engine.handle(market()?.let { TicketEvent.PriceFresh(it) } ?: TicketEvent.PriceStale)
-        mutableTicket.value =
-            entered?.let {
-                val card = home.value.card
-                ticketState(it, engine.state.value, card, livePriceNow(), balances(), region)
+    private fun updateOrder(state: OrderState) {
+        when (state) {
+            is OrderState.Confirming -> {
+                showConfirm(state.order, null, false, livePriceNow())
             }
+
+            is OrderState.ConfirmOff -> {
+                showConfirm(state.order, state.reason, false, livePriceNow())
+            }
+
+            is OrderState.Submitting -> {
+                showConfirm(state.order, null, true, state.price)
+            }
+
+            is OrderState.Filled, is OrderState.Rejected, is OrderState.Unknown -> {
+                showResult(state)
+            }
+
+            OrderState.Empty, is OrderState.Invalid, is OrderState.Blocked, is OrderState.Ready -> {
+                mutableOrder.value = null
+                mutableBanner.value = null
+            }
+        }
+    }
+
+    private fun showConfirm(
+        order: OrderRequest,
+        reason: Reason?,
+        isPlacing: Boolean,
+        price: Price?,
+    ) {
+        val card = home.value.card
+        val shown =
+            if (isPlacing && price != null) card.copy(price = priceText(price, region)) else card
+        mutableBanner.value = null
+        mutableOrder.value =
+            if (isPlacing && !sheetOpen) {
+                null
+            } else {
+                confirmStep(order, reason, isPlacing, price, market(), balances(), shown, region)
+            }
+    }
+
+    private fun showResult(state: OrderState) {
+        val result =
+            resultStep(state, balances(), engine.priceAtConfirm, market(), region) ?: return
+        mutableOrder.value = if (sheetOpen) result else null
+        mutableBanner.value = if (sheetOpen) null else result
     }
 
     private fun livePriceNow(): Price? = shown.lastPrice.takeIf { shown.status == PriceStatus.Live }
