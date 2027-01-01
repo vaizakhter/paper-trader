@@ -4,7 +4,18 @@ import SwiftUI
 struct TicketSheet: View {
   let state: TicketState
   let trader: PaperTrader?
+  @State private var text: String
+  @State private var edits = 0
+  @State private var answered = 0
   @State private var partsHeight = CGFloat.infinity
+  @FocusState private var isTyping: Bool
+  @Environment(\.dynamicTypeSize) private var textSize
+
+  init(state: TicketState, trader: PaperTrader?) {
+    self.state = state
+    self.trader = trader
+    _text = State(initialValue: Self.digits(of: state.field))
+  }
 
   var body: some View {
     VStack(spacing: Layout.sheetGap) {
@@ -33,13 +44,27 @@ struct TicketSheet: View {
     }
     .frame(maxWidth: .infinity)
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
+    .sensoryFeedback(.impact(weight: .light), trigger: state.share)
+    .onChange(of: Self.digits(of: state.field)) { _, new in
+      if answered == edits { text = new }
+    }
+    .onChange(of: message) {
+      if let message { AccessibilityNotification.Announcement(message).post() }
+    }
   }
 
   private var parts: some View {
     VStack(alignment: .leading, spacing: Layout.sheetGap) {
       topRow
       quiet(TicketWords.marketOrder)
+      amountRow
       row(TicketWords.available, state.available ?? " ")
+      shares
+      // The message takes this row's place, but "≈ --" stays when the price is not live (F-51).
+      if state.problem == nil || state.problem == .priceNotLive {
+        row(state.unit == .usd ? TicketWords.quantity : TicketWords.total, result)
+      }
+      if let message { warning(message) }
     }
   }
 
@@ -66,20 +91,114 @@ struct TicketSheet: View {
   }
 
   private func sideButton(_ word: String, _ side: Side, fill: Color, ink: Color) -> some View {
-    let isChosen = state.side == side
-    return Button {
-      trader?.switchSide(side: side)
-    } label: {
+    segment(word, isChosen: state.side == side, fill: fill, ink: ink) {
+      send { $0.switchSide(side: side) }
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private func segment(
+    _ word: String, isChosen: Bool, fill: Color, ink: Color, tap: @escaping () -> Void
+  ) -> some View {
+    Button(action: tap) {
       Text(word)
         .textSize(.small)
         .fontWeight(.semibold)
         .oneLineNumber()
         .foregroundStyle(isChosen ? ink : .quietText)
-        .frame(maxWidth: .infinity, minHeight: Layout.controlHeight)
+        .frame(minWidth: Layout.controlHeight, maxWidth: .infinity)
+        .frame(minHeight: Layout.controlHeight)
         .background(isChosen ? fill : .clear, in: .rect(cornerRadius: Layout.corner))
         .contentShape(.rect)
     }
     .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+
+  private var amountRow: some View {
+    OneOrTwoLines {
+      quiet(TicketWords.amount)
+        .accessibilityHidden(true)
+      HStack(spacing: 0) {
+        Spacer(minLength: 0)
+        if case .about = onEnum(of: state.field) {
+          Text("\(TicketWords.about) ").accessibilityLabel(TicketWords.spokenAbout)
+        } else if case .noNumber = onEnum(of: state.field) {
+          Text("\(TicketWords.noNumber) ").accessibilityLabel(TicketWords.spokenAbout)
+        }
+        if state.unit == .usd && state.problem != .checkAmount {
+          Text(TicketWords.dollar).foregroundStyle(text.isEmpty ? Color.quietText : .mainText)
+        }
+        // The hidden text gives the field the width of its number, so "$" stays beside it.
+        Text(text.isEmpty ? TicketWords.zero : text)
+          .oneLineNumber()
+          .padding(.trailing, 2)
+          .hidden()
+          .overlay {
+            TextField(TicketWords.zero, text: typed)
+              .keyboardType(.decimalPad)
+              .focused($isTyping)
+              .multilineTextAlignment(.trailing)
+              .minimumScaleFactor(0.3)
+              .accessibilityLabel(TicketWords.amount)
+          }
+      }
+      .textSize(.amount)
+      .fontWeight(.bold)
+      .foregroundStyle(Color.mainText)
+      .frame(minHeight: Layout.controlHeight)
+      HStack(spacing: 0) {
+        unitButton(TicketWords.usd, .usd)
+        unitButton(TicketWords.btc, .btc)
+      }
+      .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false)
+      .disabled(!state.isUnitSwitchOn)
+    }
+    .padding(.leading, Layout.cardPadding)
+    .padding(Layout.segmentInset * 2)
+    .background(Color.field, in: .rect(cornerRadius: Layout.corner))
+    .overlay {
+      RoundedRectangle(cornerRadius: Layout.corner)
+        .strokeBorder(isTyping ? sideColour : .clear)
+    }
+    .contentShape(.rect)
+    .onTapGesture { isTyping = true }
+  }
+
+  private func unitButton(_ word: String, _ unit: AmountUnit) -> some View {
+    segment(word, isChosen: state.unit == unit, fill: .line, ink: .mainText) {
+      send { $0.switchUnit(unit: unit) }
+    }
+  }
+
+  private var shares: some View {
+    let columns = textSize.isAccessibilitySize ? 2 : 4
+    return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns)) {
+      shareButton(TicketWords.quarter, .quarter)
+      shareButton(TicketWords.half, .half)
+      shareButton(TicketWords.threeQuarters, .threeQuarters)
+      shareButton(TicketWords.max, .max)
+    }
+    .disabled(!state.areSharesOn)
+  }
+
+  private func shareButton(_ word: String, _ share: Share) -> some View {
+    Button {
+      isTyping = false
+      send { $0.chooseShare(share: share) }
+    } label: {
+      Text(word)
+        .textSize(.small)
+        .fontWeight(.semibold)
+        .oneLineNumber()
+        .foregroundStyle(state.areSharesOn ? Color.mainText : .quietText)
+        .frame(maxWidth: .infinity, minHeight: Layout.controlHeight)
+        .overlay {
+          RoundedRectangle(cornerRadius: Layout.corner)
+            .strokeBorder(state.share == share ? sideColour : .line)
+        }
+        .contentShape(.rect)
+    }
+    .accessibilityAddTraits(state.share == share ? .isSelected : [])
   }
 
   private var orderButton: some View {
@@ -95,7 +214,7 @@ struct TicketSheet: View {
         )
         .frame(maxWidth: .infinity, minHeight: Layout.mainButtonHeight)
         .background(
-          state.isOrderOn ? (state.side == .buy ? Color.buy : .sell) : .field,
+          state.isOrderOn ? sideColour : .field,
           in: .rect(cornerRadius: Layout.corner))
     }
     .disabled(!state.isOrderOn)
@@ -110,15 +229,96 @@ struct TicketSheet: View {
       quiet(name).frame(maxWidth: .infinity, alignment: .leading)
       Text(value).textSize(.small).foregroundStyle(Color.mainText).oneLineNumber()
     }
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(
+      SpokenWords.item(
+        name, value.replacingOccurrences(of: TicketWords.about, with: TicketWords.spokenAbout)))
+    .accessibilityAddTraits(.isStaticText)
+  }
+
+  private func warning(_ words: String) -> some View {
+    HStack(spacing: 6) {
+      Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+      Text(words)
+    }
+    .textSize(.small)
+    .foregroundStyle(state.problem == .priceNotLive ? Color.waiting : .error)
+  }
+
+  private var sideColour: Color { state.side == .buy ? .buy : .sell }
+
+  private var result: String {
+    switch onEnum(of: state.result) {
+    case .exact(let exact): exact.text
+    case .about(let about): "\(TicketWords.about) \(about.text)"
+    case .noNumber: TicketWords.noNumber
+    }
+  }
+
+  private var message: String? {
+    guard let problem = state.problem else { return nil }
+    let isBuy = state.side == .buy
+    return switch problem {
+    case .nothingToSpend: isBuy ? TicketWords.noUsd : TicketWords.noBtc
+    case .underMinimum: TicketWords.underMinimum
+    case .notEnough: isBuy ? TicketWords.notEnoughUsd : TicketWords.notEnoughBtc
+    case .tooSmall: TicketWords.tooSmall
+    case .checkAmount: TicketWords.checkAmount
+    case .priceNotLive: state.market.statusText.message
+    }
   }
 
   private var orderWords: String {
-    if case .exact(let field) = onEnum(of: state.field), field.text.isEmpty,
-      state.problem != .nothingToSpend
-    {
-      return TicketWords.enterAmount
-    }
+    let isEmpty = Self.digits(of: state.field).isEmpty && state.field is TicketNumberExact
+    if isEmpty && state.problem != .nothingToSpend { return TicketWords.enterAmount }
     return state.side == .buy ? TicketWords.buyBtc : TicketWords.sellBtc
+  }
+
+  private static func digits(of number: TicketNumber) -> String {
+    switch onEnum(of: number) {
+    case .exact(let exact): exact.text
+    case .about(let about): about.text
+    case .noNumber: ""
+    }
+  }
+
+  /// Only an edit by the user comes through here. Sending a shown text back would cancel a
+  /// percentage.
+  private var typed: Binding<String> {
+    Binding(get: { text }) { new in
+      // An example of the debug page has no app behind it (F-89).
+      guard trader != nil, new != text else { return }
+      let isPaste = Self.inserted(from: text, to: new) > 1
+      text = new
+      send { isPaste ? $0.pasteAmount(text: new) : $0.typeAmount(text: new) }
+    }
+  }
+
+  /// The state arrives a moment later, so only the answer to the newest edit sets the field.
+  private func send(_ action: (PaperTrader) -> Void) {
+    guard let trader else { return }
+    action(trader)
+    edits += 1
+    let edit = edits
+    Task {
+      do {
+        let now = try await trader.ticketNow()
+        guard edit == edits else { return }
+        answered = edit
+        if let now { text = Self.digits(of: now.field) }
+      } catch is CancellationError {
+        // The app was closed, and this sheet goes with it.
+        return
+      } catch {
+        fatalError("The ticket did not answer: \(error)")
+      }
+    }
+  }
+
+  /// SwiftUI does not say that text was pasted, but typing adds one character at a time.
+  private static func inserted(from old: String, to new: String) -> Int {
+    let start = zip(old, new).prefix { $0 == $1 }.count
+    let end = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
+    return new.count - start - min(end, min(old.count, new.count) - start)
   }
 }
