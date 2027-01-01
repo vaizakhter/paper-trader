@@ -23,6 +23,11 @@ The order state machine and the engine.
 Confirm, receipt, failures with their exact words, and the banner when the sheet is closed.
 
 - [ ] 3.1 Write the tests for F-28, F-19, F-53, F-55, F-56, F-57, F-58, "Words for every order state", "Motion", F-62, F-63, "Banner words and times". Verify: each one fails for the right reason before the code exists.
+- [ ] 3.1a From the review of group 2. Verify: a test for each.
+  - `checkSaved()` says whether the look-up worked, also when the order was closed meanwhile. A cancelled look-up is never an answer. When it fails, the app sends `ReadFailed` to SM-1, so that the next Check now opens the database again.
+  - The app connects the engine: its scope, real random keys, the ledger and live price, `ReadFailed` and `Retry`, and V-9 only in Debug builds.
+  - After `Unknown`, no new order until the database is open again. `checkSaved()` never runs after Start fresh, and the database is not opened again while an order is saved.
+  - The test for X-13 with real threads also races Cancel and `PriceStale`.
 - [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 3.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 3.4 Make MT-9, T-11, T-12, T-20 pass. Verify: paste the real output into the pull request.
