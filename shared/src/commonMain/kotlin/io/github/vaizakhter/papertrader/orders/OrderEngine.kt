@@ -1,6 +1,7 @@
 package io.github.vaizakhter.papertrader.orders
 
 import io.github.vaizakhter.papertrader.money.Balances
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.price.LivePrice
 import io.github.vaizakhter.papertrader.storage.Ledger
 import io.github.vaizakhter.papertrader.storage.OrderRequest
@@ -28,6 +29,7 @@ internal class OrderEngine(
 ) {
     private val mutableState = MutableStateFlow<OrderState>(OrderState.Empty)
     val state: StateFlow<OrderState> = mutableState.asStateFlow()
+    internal var priceAtConfirm: Price? = null
 
     fun handle(event: TicketEvent) = change(event)
 
@@ -36,8 +38,10 @@ internal class OrderEngine(
     fun confirm() {
         val tapped = state.value as? OrderState.Confirming ?: return
         scope.launch {
-            val submitting = nextOrderState(tapped, OrderEvent.Confirm(price.takePrice()))
+            val taking = price.takePrice()
+            val submitting = nextOrderState(tapped, OrderEvent.Confirm(taking))
             if (mutableState.compareAndSet(tapped, submitting)) {
+                priceAtConfirm = taking
                 change(eventOf(execute(tapped.order)))
             }
         }
@@ -54,20 +58,23 @@ internal class OrderEngine(
         return result
     }
 
-    suspend fun checkSaved() {
-        val unknown = state.value as? OrderState.Unknown ?: return
-        mutableState.compareAndSet(unknown, nextOrderState(unknown, lookFor(unknown.order.id)))
+    suspend fun checkSaved(): Boolean {
+        val unknown = state.value as? OrderState.Unknown ?: return true
+        val event =
+            try {
+                lookFor(unknown.order.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return false
+            }
+        mutableState.compareAndSet(unknown, nextOrderState(unknown, event))
+        return true
     }
 
     // Each driver throws its own kind of exception (K-6).
     private suspend fun lookFor(id: String): OrderEvent =
-        try {
-            ledger.find(id)?.let { eventOf(it) } ?: OrderEvent.SaveFailed
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            OrderEvent.SaveUnknown
-        }
+        ledger.find(id)?.let { eventOf(it) } ?: OrderEvent.SaveFailed
 
     private fun change(event: OrderEvent) = mutableState.update { nextOrderState(it, event) }
 
