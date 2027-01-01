@@ -6,12 +6,13 @@ struct HomeScreen: View {
   @Binding var isQuestionOpen: Bool
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
+  var openBitcoin: () -> Void = {}
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         portfolio
-        PriceCardView(card: state.card)
+        PriceCardView(card: state.card, open: openBitcoin)
           .padding(.top, 14)
         #if DEBUG_TOOLS
           DebugRow()
