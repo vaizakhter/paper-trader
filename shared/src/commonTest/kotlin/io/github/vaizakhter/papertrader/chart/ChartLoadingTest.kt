@@ -158,6 +158,29 @@ class ChartLoadingTest {
         }
 
     @Test
+    fun `L-19 a returning network replaces the planned try`() =
+        chartTest(random = MaxRandom) {
+            source.onGet = { _, _ -> CandleReply.Failed }
+            chart.show()
+            runCurrent()
+            pass(1.seconds)
+            pass(2.seconds)
+            pass(1.seconds)
+            assertEquals(3, source.addresses.size)
+
+            network.online.value = false
+            runCurrent()
+            network.online.value = true
+            runCurrent()
+
+            assertEquals(4, source.addresses.size)
+            pass(7_999.milliseconds)
+            assertEquals(4, source.addresses.size)
+            pass(1.milliseconds)
+            assertEquals(5, source.addresses.size)
+        }
+
+    @Test
     fun `L-19 a load that began without a network starts again when it returns`() =
         chartTest {
             network.online.value = false

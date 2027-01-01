@@ -1,10 +1,12 @@
 package io.github.vaizakhter.papertrader.chart
 
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.price.CandleUpdate
 import io.github.vaizakhter.papertrader.price.LivePrice
 import io.github.vaizakhter.papertrader.price.Network
 import io.github.vaizakhter.papertrader.price.Socket
 import io.github.vaizakhter.papertrader.price.SocketEvent
+import io.github.vaizakhter.papertrader.price.candle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +97,32 @@ internal class TestStore : CandleStore {
     }
 }
 
+internal fun messageText(update: CandleUpdate): String =
+    candle(
+        interval = update.interval,
+        changes =
+            mapOf(
+                "t" to "${update.start.toEpochMilliseconds()}",
+                "o" to priceText(update.open),
+                "h" to priceText(update.high),
+                "l" to priceText(update.low),
+                "c" to priceText(update.close),
+                "v" to numberText(update.volume.value, decimals = 8),
+                "n" to "${update.trades}",
+                "x" to "${update.finished}",
+            ),
+    )
+
+private fun priceText(price: Price) = numberText(price.cents, decimals = 2)
+
+private fun numberText(
+    units: Long,
+    decimals: Int,
+): String {
+    val digits = "$units".padStart(decimals + 1, '0')
+    return "\"${digits.dropLast(decimals)}.${digits.takeLast(decimals)}\""
+}
+
 private class TestSocket : Socket {
     val addresses = mutableListOf<String>()
     var line = Channel<SocketEvent>(Channel.UNLIMITED)
@@ -145,6 +173,10 @@ internal class TestPrice(
     // 2.8: a candle without its fields is broken, and a broken candle reloads the chart.
     fun sendReload() {
         deliver(SocketEvent.Text("""{"stream":"btcusdt@kline_15m","data":{}}"""))
+    }
+
+    fun send(update: CandleUpdate) {
+        deliver(SocketEvent.Text(messageText(update)))
     }
 
     // L-21: three failures in a row.

@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,6 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val CANDLE_FETCH_TIMEOUT = 10.seconds
+private val TIME_BETWEEN_GAP_FETCHES = 5.seconds
 
 class ChartData(
     private val source: CandleSource,
@@ -54,6 +56,8 @@ class ChartData(
     private var fetchNumber = 0
     private var fetchJob: Job? = null
     private var retryJob: Job? = null
+    private var gapJob: Job? = null
+    private var gapPause: Job? = null
     private var failures = 0
     private var failuresOfHost = 0
     private var onBackup = price.host.value.onBackup
@@ -71,9 +75,11 @@ class ChartData(
         }
         scope.launch {
             price.candles.collect { event ->
+                // Not reading holds the updates in the fixed buffer of the live price (L-14).
+                while (isLoading()) state.first { !isLoading() }
                 when (event) {
-                    is CandleEvent.Update -> Unit
-                    CandleEvent.Reload -> fetchAfter(ChartEvent.GapFound)
+                    is CandleEvent.Update -> takeLive(event.update)
+                    CandleEvent.Reload -> gapFound()
                 }
             }
         }
@@ -117,6 +123,28 @@ class ChartData(
 
     private fun isLoading() =
         shownState.value == ChartState.Loading || shownState.value == ChartState.Refreshing
+
+    private fun takeLive(update: CandleUpdate) {
+        val isWaiting = shownState.value != ChartState.Ready || gapJob?.isActive == true
+        if (isWaiting || update.interval != currentInterval) return
+        val joined = joinCandle(shownCandles.value, update)
+        if (joined == null) gapFound() else shownCandles.value = joined
+    }
+
+    private fun gapFound() {
+        if (shownState.value != ChartState.Ready || gapJob?.isActive == true) return
+        val pause = gapPause?.takeIf { it.isActive } ?: return fetchGap()
+        gapJob =
+            scope.launch {
+                pause.join()
+                fetchGap()
+            }
+    }
+
+    private fun fetchGap() {
+        gapPause = scope.launch { delay(TIME_BETWEEN_GAP_FETCHES) }
+        fetchAfter(ChartEvent.GapFound)
+    }
 
     private suspend fun showSavedAndFetch() {
         val number = ++readNumber
@@ -171,6 +199,7 @@ class ChartData(
         fetchNumber++
         fetchJob?.cancel()
         retryJob?.cancel()
+        gapJob?.cancel()
     }
 
     private suspend fun fetch(
@@ -214,11 +243,28 @@ class ChartData(
         candles: List<CandleUpdate>,
     ) {
         val fetched = SavedCandles(clock.now(), candles)
-        showCandles(interval, fetched)
+        showCandles(interval, fetched.copy(candles = keepNewer(shownCandles.value, candles)))
         move(ChartEvent.LoadOk)
         failures = 0
         failuresOfHost = 0
         withContext(NonCancellable) { save(interval, fetched) }
+    }
+
+    // A reply can be older than the live candles that were added before it (C-11).
+    private fun keepNewer(
+        shown: List<CandleUpdate>,
+        fetched: List<CandleUpdate>,
+    ): List<CandleUpdate> =
+        shown
+            .filter { isNewer(it, than = fetched.last()) }
+            .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return shown }
+
+    private fun isNewer(
+        candle: CandleUpdate,
+        than: CandleUpdate,
+    ): Boolean {
+        val hasMore = candle.finished || candle.trades > than.trades
+        return candle.start > than.start || (candle.start == than.start && hasMore)
     }
 
     private suspend fun save(
