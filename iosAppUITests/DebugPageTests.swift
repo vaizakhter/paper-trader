@@ -129,16 +129,27 @@ final class DebugPageTests: XCTestCase {
   }
 
   private func tapOwnButtons(in app: XCUIApplication) {
-    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] where app.buttons[name].exists
-    {
-      app.buttons[name].tap()
+    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] {
+      guard let button = inFront(NSPredicate(format: "label == %@", name), in: app) else {
+        continue
+      }
+      button.tap()
       XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), name)
+    }
+    if let card = inFront(NSPredicate(format: "label BEGINSWITH 'BTC USD'"), in: app) {
+      card.tap()
+      XCTAssertFalse(app.buttons["Buy"].waitForExistence(timeout: 1), "the card of an example")
     }
     // F-89: the Back button and the tabs of an example change nothing either.
     if app.buttons["1 hour"].exists {
       XCTAssertFalse(app.buttons["1 hour"].isSelected)
       app.navigationBars.buttons.firstMatch.tap()
     }
+  }
+
+  /// The real app behind the debug page can have a button of the same name.
+  private func inFront(_ match: NSPredicate, in app: XCUIApplication) -> XCUIElement? {
+    app.buttons.matching(match).allElementsBoundByIndex.first(where: \.isHittable)
   }
 
   private func waitFor(_ text: String, in app: XCUIApplication) {

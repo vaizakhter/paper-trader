@@ -5,10 +5,12 @@
   struct DebugExample: View {
     let screen: DebugScreen
     @State private var isQuestionOpen: Bool
+    @State private var isBitcoinOpen: Bool
 
     init(screen: DebugScreen) {
       self.screen = screen
       _isQuestionOpen = State(initialValue: screen == .question)
+      _isBitcoinOpen = State(initialValue: screen.isBitcoin)
     }
 
     /// The buttons of an example do nothing (F-89), so an alert can close but not open.
@@ -17,7 +19,11 @@
         state: state,
         isQuestionOpen: Binding(
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
-        isBitcoinOpen: .constant(screen.isBitcoin))
+        isBitcoinOpen: Binding(
+          get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 })
+      )
+      // The system's Back button cannot be turned off, so the screen opens again (F-89).
+      .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
     }
 
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
