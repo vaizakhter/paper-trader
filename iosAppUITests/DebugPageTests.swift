@@ -177,8 +177,8 @@ final class DebugPageTests: XCTestCase {
     case .bitcoinNoPrice: ["BTC USD", "Connecting"]
     case .bitcoinBusy: ["BTC USD", "$51,075.05", "Retry 14:35"]
     case .bitcoinNoData: ["BTC USD", "$51,075.05 ▲", "Live"]
-    case .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketWhole, .ticketUnderMinimum,
-      .ticketNotEnough, .ticketTooSmall, .ticketNothing:
+    case .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketNotLiveShare, .ticketWhole,
+      .ticketUnderMinimum, .ticketNotEnough, .ticketTooSmall, .ticketNothing:
       ["BTC USD", "Market order"]
     }
   }

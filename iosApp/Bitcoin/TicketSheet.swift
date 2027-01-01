@@ -123,21 +123,19 @@ struct TicketSheet: View {
         Spacer(minLength: 0)
         if case .about = onEnum(of: state.field) {
           Text("\(TicketWords.about) ").accessibilityLabel(TicketWords.spokenAbout)
-        } else if case .noNumber = onEnum(of: state.field) {
-          Text("\(TicketWords.noNumber) ").accessibilityLabel(TicketWords.spokenNoNumber)
         }
-        if state.unit == .usd && state.problem != .checkAmount {
+        if state.unit == .usd && state.problem != .checkAmount && !isNoNumber {
           Text(TicketWords.dollar)
             .foregroundStyle(text.isEmpty ? Color.quietText : .mainText)
         }
         // The hidden text gives the field the width of its number, so "$" stays beside it. Without
         // room for the caret, the field shrinks its digits.
-        Text(text.isEmpty ? TicketWords.zero : text)
+        Text(text.isEmpty ? (isNoNumber ? TicketWords.noNumber : TicketWords.zero) : text)
           .oneLineNumber()
           .padding(.trailing, Layout.caretRoom)
           .hidden()
           .overlay {
-            TextField(TicketWords.zero, text: typed)
+            TextField(isNoNumber ? TicketWords.noNumber : TicketWords.zero, text: typed)
               .keyboardType(.decimalPad)
               .focused($isTyping)
               .multilineTextAlignment(.leading)
@@ -288,6 +286,13 @@ struct TicketSheet: View {
     }
   }
 
+  private var isNoNumber: Bool {
+    switch onEnum(of: state.field) {
+    case .noNumber: true
+    case .exact, .about: false
+    }
+  }
+
   private var orderWords: String {
     let isEmpty = Self.digits(of: state.field).isEmpty && state.field is TicketNumberExact
     if isEmpty && state.problem != .nothingToSpend { return TicketWords.enterAmount }
@@ -310,7 +315,7 @@ struct TicketSheet: View {
       set: { new in
         // An example of the debug page has no app behind it (F-89).
         guard trader != nil, new != text else { return }
-        let isPaste = Self.inserted(from: text, to: new) > 1
+        let isPaste = Self.pasted(from: text, to: new)
         text = new
         send { isPaste ? $0.pasteAmount(text: new) : $0.typeAmount(text: new) }
       })
@@ -339,10 +344,21 @@ struct TicketSheet: View {
     }
   }
 
-  /// SwiftUI does not say that text was pasted, but typing adds one character at a time.
-  private static func inserted(from old: String, to new: String) -> Int {
+  /// SwiftUI does not say that text was pasted. More than one new character is always a paste.
+  /// A single new character is a paste when it is what the pasteboard holds (F-50, F-98).
+  private static func pasted(from old: String, to new: String) -> Bool {
     let start = zip(old, new).prefix { $0 == $1 }.count
     let end = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
-    return new.count - start - min(end, min(old.count, new.count) - start)
+    let inserted = new.count - start - min(end, min(old.count, new.count) - start)
+    if inserted > 1 { return true }
+    guard inserted == 1, new.count == old.count + 1 else { return false }
+    let at = new.index(new.startIndex, offsetBy: start)
+    guard new[new.index(after: at)...] == old[old.index(old.startIndex, offsetBy: start)...]
+    else { return false }
+    let character = new[at]
+    // A decimal pad types only digits and a decimal point; anything else came from a paste,
+    // unless another app holds the same character and the user typed it on a full keyboard.
+    guard !character.isNumber, character != ".", character != "," else { return false }
+    return UIPasteboard.general.string == String(character)
   }
 }

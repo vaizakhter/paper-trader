@@ -24,6 +24,7 @@
     case ticketSell = "Order ticket, sell, empty"
     case ticketReady = "Order ticket, buy, ready"
     case ticketNotLive = "Order ticket, price not live"
+    case ticketNotLiveShare = "Order ticket, price not live with a share"
     case ticketWhole = "Order ticket, sell, whole balance"
     case ticketUnderMinimum = "Order ticket, buy, under the minimum"
     case ticketNotEnough = "Order ticket, buy, not enough"
@@ -44,8 +45,8 @@
 
     var isTicket: Bool {
       [
-        .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketWhole, .ticketUnderMinimum,
-        .ticketNotEnough, .ticketTooSmall, .ticketNothing,
+        .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketNotLiveShare, .ticketWhole,
+        .ticketUnderMinimum, .ticketNotEnough, .ticketTooSmall, .ticketNothing,
       ]
       .contains(self)
     }

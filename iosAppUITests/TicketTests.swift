@@ -90,15 +90,17 @@ final class TicketTests: XCTestCase {
     XCTAssertFalse(app.buttons["Enter an amount"].isEnabled)
   }
 
-  // F-10: 50% of $10,000.00 is $5,000.00, and typing cancels it.
+  // F-10: 50% of $10,000.00 is $5,000.00, it closes the pad, and typing cancels it.
   func testF10AShareFillsTheFieldAndTypingCancelsIt() {
     let app = openedTicket("Buy")
+    type("5", in: app)
+    XCTAssertTrue(app.keyboards.firstMatch.exists)
 
     app.buttons["50%"].tap()
     XCTAssertTrue(app.buttons["50%"].isSelected)
     XCTAssertEqual(amount(in: app), "5000.00")
     XCTAssertTrue(app.staticTexts["Quantity, about 0.09789515 BTC"].waitForExistence(timeout: 5))
-    XCTAssertFalse(app.keyboards.firstMatch.exists)
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
 
     type(String(repeating: "\u{8}", count: 7) + "7", in: app)
 
@@ -174,6 +176,10 @@ final class TicketTests: XCTestCase {
     type(String(repeating: "\u{8}", count: 3) + "5", in: app)
     XCTAssertFalse(app.staticTexts["Check the amount"].exists)
     XCTAssertEqual(amount(in: app), "5")
+
+    type("\u{8}", in: app)
+    paste("a", in: app)
+    XCTAssertTrue(app.staticTexts["Check the amount"].waitForExistence(timeout: 5))
   }
 
   func testF98APasteWithADollarSignAndThousandsIsRead() {
@@ -228,7 +234,8 @@ final class TicketTests: XCTestCase {
   /// A tap at the end puts the caret there; an empty field has no middle to stay in.
   private func tap(_ field: XCUIElement) {
     let value = field.value as? String ?? ""
-    let dx = value.isEmpty || value == "0" ? 0.5 : 0.99
+    let isNumber = !value.isEmpty && value != "0" && value.allSatisfy { $0.isNumber || $0 == "." }
+    let dx = isNumber ? 0.99 : 0.5
     field.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).tap()
   }
 

@@ -33,7 +33,7 @@
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
         .ticketNotEnough, .ticketTooSmall, .ticketNothing:
         example(portfolio: profit, card: live)
-      case .ticketNotLive:
+      case .ticketNotLive, .ticketNotLiveShare:
         example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
       case .bitcoinNoData:
         example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
@@ -92,6 +92,10 @@
         ticket(
           .buy, field: TicketNumberExact(text: "500"), result: TicketNumberNoNumber.shared,
           problem: .priceNotLive)
+      case .ticketNotLiveShare:
+        ticket(
+          .buy, unit: .btc, field: TicketNumberNoNumber.shared,
+          result: TicketNumberExact(text: "$5,000.00"), share: .half, problem: .priceNotLive)
       case .ticketWhole:
         ticket(
           .sell, unit: .btc, field: TicketNumberExact(text: "0.00978951"),
@@ -116,7 +120,7 @@
       _ side: Side, unit: AmountUnit = .usd, field: TicketNumber, result: TicketNumber,
       share: Share? = nil, isReady: Bool = false, problem: TicketProblem? = nil
     ) -> TicketState {
-      let isLive = screen != .ticketNotLive
+      let isLive = screen != .ticketNotLive && screen != .ticketNotLiveShare
       let hasNothing = problem == .nothingToSpend
       return TicketState(
         side: side, unit: unit, field: field, result: result, market: state.card,

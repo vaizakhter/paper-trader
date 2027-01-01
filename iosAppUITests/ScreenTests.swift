@@ -164,6 +164,10 @@ final class ScreenTests: XCTestCase {
       ticket(
         "51,075 dollars, reconnecting", "$10,000.00", "Quantity, about --",
         "Getting the live price…")
+    case .ticketNotLiveShare:
+      ticket(
+        "51,075 dollars, reconnecting", "$10,000.00", "Total, $5,000.00",
+        "Getting the live price…", dollar: false)
     case .ticketWhole:
       ticket(
         "51,075 dollars, live", "0.00978951 BTC", "Total, about $499.99", dollar: false)
@@ -240,6 +244,10 @@ final class ScreenTests: XCTestCase {
     case .ticketTooSmall: ["$51,075.05 ▲", "Live", "Available", "0.00000010 BTC"]
     case .ticketNotLive:
       ["$51,075.05", "Reconnecting", "Available", "$10,000.00", "Quantity", "≈ --"]
+    case .ticketNotLiveShare:
+      [
+        "$51,075.05", "Reconnecting", "Available", "$10,000.00", "Total", "$5,000.00",
+      ]
     }
   }
 
@@ -273,7 +281,9 @@ final class ScreenTests: XCTestCase {
   private func orderWords(of screen: DebugScreen) -> String {
     switch screen {
     case .ticketBuy, .ticketSell: "Enter an amount"
-    case .ticketReady, .ticketNotLive, .ticketUnderMinimum, .ticketNotEnough: "Buy BTC"
+    case .ticketReady, .ticketNotLive, .ticketNotLiveShare, .ticketUnderMinimum,
+      .ticketNotEnough:
+      "Buy BTC"
     default: "Sell BTC"
     }
   }
