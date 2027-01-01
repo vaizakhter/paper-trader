@@ -62,7 +62,22 @@ data class OrderRequest(
     val id: String, val side: Side, val amount: Amount,
     val wholeBalance: Boolean,                // true only for 100%
 )
-enum class Reason { price_moved, under_minimum, too_small, price_lost, save_failed }
+// The table saves them as price_moved, under_minimum, too_small, price_lost and save_failed.
+// PriceMoved: the balance is not enough at this price. A sum that overflows (F-16) is always more than
+// the balance, so it is PriceMoved too. If several fit, the first of this list wins:
+// PriceLost, TooSmall, UnderMinimum, PriceMoved.
+enum class Reason { PriceMoved, UnderMinimum, TooSmall, PriceLost, SaveFailed }
+data class SavedOrder(
+    val number: Long, val id: String, val side: Side, val asked: Amount, val at: Instant,
+    val outcome: Outcome,
+)
+sealed interface Outcome {
+    data class Filled(
+        val usd: Cents, val btc: Satoshis, val price: Price,
+        val usdAfter: Cents, val btcAfter: Satoshis,
+    ) : Outcome
+    data class NotFilled(val reason: Reason) : Outcome
+}
 sealed interface SaveResult {
     data class Filled(val order: SavedOrder) : SaveResult
     data class NotFilled(val reason: Reason) : SaveResult
@@ -75,7 +90,7 @@ interface Ledger {                            // an interface because the fakes 
     suspend fun open(): OpenResult
     suspend fun startFresh(): OpenResult
     val wallet: StateFlow<Wallet?>            // null until open, then changes only after a save (F-23)
-    // Checks the key first (F-66). A null price means not Live: a new order is then price_lost.
+    // Checks the key first (F-66). A null price means not Live: a new order is then PriceLost.
     suspend fun save(order: OrderRequest, price: Price?): SaveResult
     suspend fun saveLastPrice(last: LastPrice): Boolean   // F-25. false if it was not saved
     suspend fun find(id: String): SavedOrder?
@@ -87,6 +102,7 @@ class SqlLedger(files: DatabaseFiles, clock: Clock, dispatcher: CoroutineDispatc
 interface DatabaseFiles {
     fun openDriver(): SqlDriver               // opens or creates paper-trader.db
     fun exists(path: String): Boolean
+    fun size(path: String): Long              // 0 if the file is missing (F-27)
     fun move(from: String, to: String)        // makes missing folders, and fails if `to` exists
 }
 

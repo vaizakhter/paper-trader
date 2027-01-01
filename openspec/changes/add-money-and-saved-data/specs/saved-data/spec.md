@@ -82,6 +82,11 @@ MUST: Never delete or reset saved data without the user confirming.
 - **WHEN** the database cannot open
 - **THEN** nothing is deleted or moved until the user confirms Start fresh
 
+#### Scenario: Only the main file is gone
+
+- **WHEN** the main file is missing or empty, but a `-wal` file with data is still there
+- **THEN** it counts as a failed open, and no new balance is created
+
 ### Requirement: F-35 Start fresh keeps old files together
 
 MUST: Start fresh closes the database, then moves the main file and its `-wal` and `-shm` files together into `Application Support/old-data/<UTC time>/`. Moving only the main file can lose recent trades. If the app is killed or a move fails halfway, the next opening finishes the move before it creates anything new. The time is when the move is finished, written like `2026-12-31T14-32-08Z`. If that folder exists, add `-2`, `-3` and so on. Never overwrite old data.
@@ -254,7 +259,7 @@ MUST: Check the key first, before price, balance or minimum, inside the same dat
 
 ### Requirement: F-68 A key cannot be reused for another order
 
-MUST: Same key with a different side, amount or unit: refuse it, change nothing and log it. The screen shows the "Save failed" result. The price is not compared, because each order uses the price at its own Confirm.
+MUST: Same key with a different side, amount or unit: refuse it with `save_failed` and change nothing, not even a new row. Only wrong code can do this. The screen shows the "Save failed" result. The price is not compared, because each order uses the price at its own Confirm.
 
 #### Scenario: A key cannot be reused for another order
 
