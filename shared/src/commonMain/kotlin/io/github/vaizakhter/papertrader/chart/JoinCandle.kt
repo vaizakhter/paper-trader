@@ -30,5 +30,30 @@ internal fun joinCandle(
     }
 }
 
+/** Puts a fetched set in place of the newest candles, and keeps the older ones if they fit (C-42). */
+internal fun joinFetched(
+    shown: List<CandleUpdate>,
+    fetched: List<CandleUpdate>,
+): List<CandleUpdate> {
+    val newest =
+        shown
+            .filter { isNewer(it, than = fetched.last()) }
+            // A reply can be older than the live candles that were added before it (C-11).
+            .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return shown }
+    val start = fetched.first().start
+    val older = shown.filter { it.start < start }
+    val last = older.lastOrNull() ?: return newest
+    val fits = shown.last().start >= start || nextStart(last) == start
+    return if (last.finished && fits) older + newest else newest
+}
+
+private fun isNewer(
+    candle: CandleUpdate,
+    than: CandleUpdate,
+): Boolean {
+    val hasMore = candle.finished || candle.trades > than.trades
+    return candle.start > than.start || (candle.start == than.start && hasMore)
+}
+
 private fun nextStart(candle: CandleUpdate): Instant? =
     LENGTHS[candle.interval]?.let { candle.start + it }

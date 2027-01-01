@@ -33,6 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -193,6 +194,15 @@ class RealBinanceCandlesTest {
                 }
                 assertEquals(300, chart.candles.value.size)
                 assertTrue(chart.candles.value.all { it.interval == "1h" })
+
+                chart.showsFrom(
+                    chart.candles.value
+                        .first()
+                        .start,
+                )
+                withTimeout(20.seconds) { chart.candles.first { it.size >= 600 } }
+                val starts = chart.candles.value.map { it.start }
+                assertTrue(starts.zipWithNext().all { (a, b) -> b - a == 1.hours }, "$starts")
                 assertTrue(live.state.value is PriceState.Live)
                 chart.hide()
                 live.enterBackground()

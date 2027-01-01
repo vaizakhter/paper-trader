@@ -14,7 +14,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +32,8 @@ import kotlin.time.Instant
 
 private val CANDLE_FETCH_TIMEOUT = 10.seconds
 private val TIME_BETWEEN_GAP_FETCHES = 5.seconds
+private const val CANDLES_TO_THE_LEFT = 50
+private const val MOST_CANDLES = 3_000
 
 class ChartData(
     private val source: CandleSource,
@@ -46,6 +50,7 @@ class ChartData(
     private val shownState = MutableStateFlow<ChartState>(ChartState.Hidden)
     private val shownCandles = MutableStateFlow<List<CandleUpdate>>(emptyList())
     private val shownUpdatedAt = MutableStateFlow<Instant?>(null)
+    private val shownOlder = MutableStateFlow<OlderState>(OlderState.Idle)
 
     private var currentInterval = START_INTERVAL
     private var loadedInterval: String? = null
@@ -58,8 +63,11 @@ class ChartData(
     private var retryJob: Job? = null
     private var gapJob: Job? = null
     private var gapPause: Job? = null
+    private var olderJob: Job? = null
+    private var leftEdge: Instant? = null
     private var failures = 0
     private var failuresOfHost = 0
+    private var hostNumber = 0
     private var onBackup = price.host.value.onBackup
     private var hostSwitchesSeen = price.host.value.switches
 
@@ -68,6 +76,8 @@ class ChartData(
     val candles: StateFlow<List<CandleUpdate>> = shownCandles.asStateFlow()
 
     val updatedAt: StateFlow<Instant?> = shownUpdatedAt.asStateFlow()
+
+    val older: StateFlow<OlderState> = shownOlder.asStateFlow()
 
     init {
         scope.launch {
@@ -101,6 +111,7 @@ class ChartData(
             isOpen = false
             readNumber++
             stopFetch()
+            if (shownOlder.value == OlderState.Loading) resetOlder()
             move(ChartEvent.Hide)
         }
     }
@@ -111,6 +122,8 @@ class ChartData(
             currentInterval = interval
             price.changeInterval(interval)
             stopFetch()
+            leftEdge = null
+            resetOlder()
             move(ChartEvent.IntervalChanged(saved = false))
             showCandles(interval, fetched = null)
             if (isOpen) showSavedAndFetch()
@@ -119,6 +132,72 @@ class ChartData(
 
     fun retry() {
         scope.launch { fetchAfter(ChartEvent.Retry) }
+    }
+
+    fun showsFrom(oldestOnScreen: Instant) {
+        scope.launch {
+            leftEdge = oldestOnScreen
+            loadOlderNearStart()
+        }
+    }
+
+    fun retryOlder() {
+        scope.launch { loadOlderAfter(OlderEvent.Retry) }
+    }
+
+    private fun loadOlderNearStart() {
+        val edge = leftEdge ?: return
+        val candles = shownCandles.value
+        if (shownState.value != ChartState.Ready) return
+        if (candles.count { it.start < edge } < CANDLES_TO_THE_LEFT) {
+            loadOlderAfter(OlderEvent.NearStart)
+        }
+    }
+
+    private fun loadOlderAfter(event: OlderEvent) {
+        val before = shownOlder.value
+        shownOlder.value = nextOlder(before, event)
+        if (shownOlder.value != before) startOlder()
+    }
+
+    private fun startOlder() {
+        olderJob?.cancel()
+        olderJob = scope.launch { loadOlder(currentInterval) }
+    }
+
+    private suspend fun loadOlder(interval: String) {
+        waitForBinance()
+        if (shownCandles.value.size >= MOST_CANDLES) return endPage(OlderEvent.PageLast)
+        val oldest = shownCandles.value.first().start
+        val host = hostNumber
+        val reply = request(klinesAddress(symbol, interval, onBackup, before = oldest))
+        currentCoroutineContext().ensureActive()
+        val asked = (reply as? CandleReply.Refused)?.let { askedToWait(it.status, it.retryAfter) }
+        if (asked != null) {
+            // A 429 or 418 is not a failed page: it waits and asks again (L-20).
+            price.restAskedToWait(asked)
+            return loadOlder(interval)
+        }
+        val page = (reply as? CandleReply.Ok)?.let { readOlderPage(it.text, interval, oldest) }
+        countForHost(host, isGood = page != null)
+        if (page == null) return endPage(OlderEvent.PageFailed)
+        val shown = shownCandles.value
+        // A normal fetch during the wait can have added candles at the start.
+        val older = page.filter { it.start < shown.first().start }
+        val room = (MOST_CANDLES - shown.size).coerceAtLeast(0)
+        shownCandles.value = older.takeLast(room) + shown
+        val isLast = page.size < CANDLE_LIMIT || shownCandles.value.size >= MOST_CANDLES
+        endPage(if (isLast) OlderEvent.PageLast else OlderEvent.PageOk)
+        loadOlderNearStart()
+    }
+
+    private fun endPage(event: OlderEvent) {
+        shownOlder.value = nextOlder(shownOlder.value, event)
+    }
+
+    private fun resetOlder() {
+        olderJob?.cancel()
+        shownOlder.value = nextOlder(shownOlder.value, OlderEvent.Reset)
     }
 
     private fun isLoading() =
@@ -207,32 +286,37 @@ class ChartData(
         interval: String,
     ) {
         waitForBinance()
-        val address = klinesAddress(symbol, interval, onBackup)
-        val reply =
-            try {
-                withTimeoutOrNull(CANDLE_FETCH_TIMEOUT) { source.get(address) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
+        val host = hostNumber
+        val reply = request(klinesAddress(symbol, interval, onBackup))
         if (number != fetchNumber) return
         when (reply) {
             is CandleReply.Ok -> {
                 val candles = readKlines(reply.text, interval)
+                countForHost(host, isGood = candles != null)
                 if (candles == null) fetchFailed() else fetchSucceeded(interval, candles)
             }
 
             is CandleReply.Refused -> {
                 val asked = askedToWait(reply.status, reply.retryAfter)
+                if (asked == null) countForHost(host, isGood = false)
                 if (asked == null) fetchFailed() else askedToWaitFor(asked)
             }
 
-            CandleReply.Failed, null -> {
+            CandleReply.Failed -> {
+                countForHost(host, isGood = false)
                 fetchFailed()
             }
         }
     }
+
+    private suspend fun request(address: String): CandleReply =
+        try {
+            withTimeoutOrNull(CANDLE_FETCH_TIMEOUT) { source.get(address) } ?: CandleReply.Failed
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            CandleReply.Failed
+        }
 
     private suspend fun waitForBinance() {
         while (true) delay(price.waitLeft().takeIf { it.isPositive() } ?: return)
@@ -243,28 +327,17 @@ class ChartData(
         candles: List<CandleUpdate>,
     ) {
         val fetched = SavedCandles(clock.now(), candles)
-        showCandles(interval, fetched.copy(candles = keepNewer(shownCandles.value, candles)))
+        val shown = shownCandles.value
+        val joined = joinFetched(shown, candles)
+        if (shown.isNotEmpty() && joined.first().start > shown.first().start) {
+            leftEdge = null
+            resetOlder()
+        }
+        showCandles(interval, fetched.copy(candles = joined))
         move(ChartEvent.LoadOk)
         failures = 0
-        failuresOfHost = 0
+        loadOlderNearStart()
         withContext(NonCancellable) { save(interval, fetched) }
-    }
-
-    // A reply can be older than the live candles that were added before it (C-11).
-    private fun keepNewer(
-        shown: List<CandleUpdate>,
-        fetched: List<CandleUpdate>,
-    ): List<CandleUpdate> =
-        shown
-            .filter { isNewer(it, than = fetched.last()) }
-            .fold(fetched) { joined, candle -> joinCandle(joined, candle) ?: return shown }
-
-    private fun isNewer(
-        candle: CandleUpdate,
-        than: CandleUpdate,
-    ): Boolean {
-        val hasMore = candle.finished || candle.trades > than.trades
-        return candle.start > than.start || (candle.start == than.start && hasMore)
     }
 
     private suspend fun save(
@@ -291,12 +364,26 @@ class ChartData(
         move(ChartEvent.LoadFailed)
         planRetry(waitAfter(failures, random))
         failures++
-        if (!network.online.value) return
-        failuresOfHost++
-        if (failuresOfHost == FAILURES_TO_SWITCH_HOST) {
+    }
+
+    // A request can end after the host changed, and then it says nothing about the new one (L-21).
+    private fun countForHost(
+        host: Int,
+        isGood: Boolean,
+    ) {
+        if (host != hostNumber) return
+        if (isGood) {
             failuresOfHost = 0
-            onBackup = !onBackup
+        } else if (network.online.value) {
+            failuresOfHost++
         }
+        if (failuresOfHost == FAILURES_TO_SWITCH_HOST) useHost(!onBackup)
+    }
+
+    private fun useHost(backup: Boolean) {
+        if (backup != onBackup) hostNumber++
+        onBackup = backup
+        failuresOfHost = 0
     }
 
     private fun planRetry(wait: Duration = Duration.ZERO) {
@@ -311,16 +398,20 @@ class ChartData(
 
     private fun joinHost(host: LiveHost) {
         hostSwitchesSeen = host.switches
-        onBackup = host.onBackup
-        failuresOfHost = 0
+        useHost(host.onBackup)
         if (isLoading()) startFetch()
     }
 
     private fun networkReturned() {
+        if (shownOlder.value == OlderState.Loading) startOlder()
         if (isLoading()) startFetch() else planRetry()
     }
 
     private fun networkLost() {
+        if (shownOlder.value == OlderState.Loading) {
+            olderJob?.cancel()
+            endPage(OlderEvent.PageFailed)
+        }
         if (!isLoading()) return
         stopFetch()
         fetchFailed()

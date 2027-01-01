@@ -147,7 +147,7 @@ class LiveCandlesTest {
         for (leave in listOf(true, false)) {
             chartTest {
                 openLive()
-                repeat(2) { price.send(last.later(30.minutes)) }
+                repeat(3) { price.send(last.later(30.minutes)) }
                 if (leave) chart.hide() else chart.changeInterval("1h")
                 runCurrent()
                 val sent = source.addresses.size
@@ -362,5 +362,35 @@ class LiveCandlesTest {
             assertEquals(2, store.saves.size)
             assertEquals(loaded, store.saved["15m"]?.candles)
             assertEquals(4, chart.candles.value.size)
+        }
+
+    @Test
+    fun `C-11 an older reply with fewer trades keeps the shown candle`() =
+        chartTest {
+            openLive()
+            val shown = last.copy(trades = last.trades + 9)
+            price.send(shown)
+
+            price.sendReload()
+
+            assertEquals(2, source.addresses.size)
+            assertEquals(shown, chart.candles.value.last())
+        }
+
+    // The planned fetch is counted after coming back, because Hidden ignores it.
+    @Test
+    fun `C-9 C-13 broken candles before leaving plan nothing for the return`() =
+        chartTest {
+            openLive()
+            repeat(3) { price.sendReload() }
+            chart.hide()
+            runCurrent()
+            chart.show()
+            runCurrent()
+            val sent = source.addresses.size
+
+            pass(9.seconds)
+
+            assertEquals(sent, source.addresses.size)
         }
 }

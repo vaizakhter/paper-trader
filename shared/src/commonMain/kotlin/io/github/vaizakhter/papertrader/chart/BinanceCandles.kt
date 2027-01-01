@@ -12,16 +12,30 @@ import kotlin.time.Instant
 
 private const val MAIN_REST_HOST = "https://data-api.binance.vision"
 private const val BACKUP_REST_HOST = "https://api.binance.com"
-private const val CANDLE_LIMIT = 300
+internal const val CANDLE_LIMIT = 300
 private const val CANDLE_FIELDS = 9
 
 internal fun klinesAddress(
     symbol: String,
     interval: String,
     onBackup: Boolean = false,
+    before: Instant? = null,
 ): String {
     val host = if (onBackup) BACKUP_REST_HOST else MAIN_REST_HOST
-    return "$host/api/v3/klines?symbol=${symbol.uppercase()}&interval=$interval&limit=$CANDLE_LIMIT"
+    val end = before?.let { "&endTime=${it.toEpochMilliseconds() - 1}" }.orEmpty()
+    return "$host/api/v3/klines?symbol=${symbol.uppercase()}&interval=$interval" +
+        "&limit=$CANDLE_LIMIT$end"
+}
+
+/** An empty page is good: there is nothing older. Null is a bad page. */
+internal fun readOlderPage(
+    text: String,
+    interval: String,
+    before: Instant,
+): List<CandleUpdate>? {
+    if ((readJson(text) as? JsonArray)?.isEmpty() == true) return emptyList()
+    val page = readKlines(text, interval)?.takeIf { it.last().start < before }
+    return page?.map { it.copy(finished = true) }
 }
 
 internal fun readKlines(
