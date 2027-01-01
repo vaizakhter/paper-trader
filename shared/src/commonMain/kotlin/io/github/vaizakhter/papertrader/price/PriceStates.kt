@@ -32,6 +32,7 @@ internal data class PriceMemory(
     val failuresOfHost: Int = 0,
     val onBackup: Boolean = false,
     val online: Boolean = true,
+    val lastPrice: Price? = null,
 )
 
 internal sealed interface PriceEvent {
@@ -198,6 +199,7 @@ private fun takeGoodPrice(
     return memory.copy(
         state = PriceState.Live(message.price),
         lastTradeId = message.tradeId,
+        lastPrice = message.price,
         since = now,
         liveSince = if (memory.state is PriceState.Live) memory.liveSince else now,
     )
@@ -280,4 +282,9 @@ private fun isTimeUp(
 private fun mustWait(
     memory: PriceMemory,
     now: Duration,
-): Boolean = memory.askedToWaitUntil != null && now < memory.askedToWaitUntil
+): Boolean = waitLeft(memory, now) != null
+
+internal fun waitLeft(
+    memory: PriceMemory,
+    now: Duration,
+): Duration? = memory.askedToWaitUntil?.minus(now)?.takeIf { it.isPositive() }
