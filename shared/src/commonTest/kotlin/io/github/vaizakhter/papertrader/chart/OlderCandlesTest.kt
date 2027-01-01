@@ -369,7 +369,9 @@ class OlderCandlesTest {
             price.send(final)
             price.send(next)
             assertEquals(301, chart.candles.value.size)
-            repeat(12) { lookAt(0) }
+            repeat(9) { lookAt(0) }
+            assertEquals(End, chart.older.value)
+            repeat(3) { lookAt(0) }
 
             assertEquals(3_000, chart.candles.value.size)
             assertEquals(End, chart.older.value)
