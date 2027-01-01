@@ -20,6 +20,15 @@ fun priceText(
     region: Region,
 ): String = usdText(Cents(value.cents), region)
 
+internal fun amountText(
+    amount: Amount,
+    region: Region,
+): String =
+    when (amount) {
+        is Amount.Usd -> usdText(amount.cents, region)
+        is Amount.Btc -> btcText(amount.satoshis, region)
+    }
+
 data class SpokenUsd(
     val dollars: String,
     val cents: String?,
