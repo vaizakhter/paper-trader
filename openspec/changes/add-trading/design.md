@@ -117,6 +117,11 @@ fun Ticket.event(market: Market?): TicketEvent                // `InputCleared`,
    - `Typed.text` is what the field shows: digits and the region's decimal point, without sign, unit or thousands separators. After `switchUnit` it has all decimals of the unit, such as `500.00`.
    - `switchUnit` rounds down in both directions. Text that is not an amount stays as it is and is read again in the new unit. A `Part` stays the same, whichever unit is shown.
    - `event` sets `wholeBalance` only for `Max` of a sell. SM-5 checks the minimum and the balance, not the ticket.
+   - No change at all: a share that rounds down to 0, a unit switch that is too large for the sum, a paste of nothing or only spaces, and a tap on the side that is already open.
+   - A typed second decimal point stays in the text, which then is not an amount. Dropping it would guess.
+   - A refused paste keeps its text as it was pasted. A later unit switch never reads it as typed.
+   - While that text has a character that typing would drop, every edit of it is read by the rules for a paste (F-98). Otherwise "1,50" pasted in the US would become $15 after one character is deleted.
+   - `changeRegion` swaps only the decimal point, also in text that is not an amount.
 
 **Where the ideas come from:** Binance Spot has Buy and Sell tabs, an order type, amount, percentages, available balance and a "Buy BTC" button. Coinbase Advanced keeps price, candles and Buy/Sell on one screen. The colours and layout are our own.
 
