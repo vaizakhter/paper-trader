@@ -428,7 +428,7 @@ The app MUST match everything below.
 
 | Situation | Beside the price | Full message | Trading |
 |---|---|---|---|
-| First connection | "Connecting" | "Getting the live price…" | Blocked |
+| Not connected, before the first good price | "Connecting" | "Getting the live price…" | Blocked |
 | `Live` | "Live" | None | Allowed |
 | Connected, no good price | "Waiting" | "Getting the live price…" | Blocked |
 | Connection lost | "Reconnecting", with the last price marked not live | "Getting the live price…" | Blocked |
@@ -437,7 +437,7 @@ The app MUST match everything below.
 | Connection lost just before Confirm is handled | "Reconnecting" | "Connection dropped. Nothing was traded. Try again soon." | Rejected |
 | Connection lost just after Confirm is handled | "Reconnecting" | Receipt. The trade needs no network. | Completed |
 
-The short word shows on Home, the Bitcoin screen, full screen and above the ticket. The full message shows in the ticket, under the amount. "Live" is in the buy colour and every other word is in the Waiting colour. Times follow F-96.
+No network goes before 429 and 418 if both are true. The short word shows on Home, the Bitcoin screen, full screen and above the ticket. The full message shows in the ticket, under the amount. "Live" is in the buy colour and every other word is in the Waiting colour. Times follow F-96.
 
 #### Scenario: Example
 
@@ -491,7 +491,7 @@ MUST: Burst of 1,000 prices/s for 10 s: Latest price correct, no growing queue, 
 
 ### Requirement: N-12 Little data used
 
-MUST: Network use while open: Under 1 MB/min in a normal market. If this is missed: reduce streams.
+MUST: Network use while open: Under 1 MB/min of messages in a normal market. If this is missed: reduce streams.
 
 #### Scenario: Little data used
 
