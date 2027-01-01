@@ -129,10 +129,27 @@ final class DebugPageTests: XCTestCase {
   }
 
   private func tapOwnButtons(in app: XCUIApplication) {
-    for name in ["Try again", "Start fresh"] where app.buttons[name].exists {
-      app.buttons[name].tap()
+    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] {
+      guard let button = inFront(NSPredicate(format: "label == %@", name), in: app) else {
+        continue
+      }
+      button.tap()
       XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), name)
     }
+    if let card = inFront(NSPredicate(format: "label BEGINSWITH 'BTC USD'"), in: app) {
+      card.tap()
+      XCTAssertFalse(app.buttons["Buy"].waitForExistence(timeout: 1), "the card of an example")
+    }
+    // F-89: the Back button and the tabs of an example change nothing either.
+    if app.buttons["1 hour"].exists {
+      XCTAssertFalse(app.buttons["1 hour"].isSelected)
+      app.navigationBars.buttons.firstMatch.tap()
+    }
+  }
+
+  /// The real app behind the debug page can have a button of the same name.
+  private func inFront(_ match: NSPredicate, in app: XCUIApplication) -> XCUIElement? {
+    app.buttons.matching(match).allElementsBoundByIndex.first(where: \.isHittable)
   }
 
   private func waitFor(_ text: String, in app: XCUIApplication) {
@@ -154,6 +171,11 @@ final class DebugPageTests: XCTestCase {
     case .waiting: ["as of 14:32", "Waiting"]
     case .offline: ["as of 14:32", "Offline"]
     case .busy: ["as of 14:32", "Retry 14:35"]
+    case .bitcoinLive: ["BTC USD", "$51,075.05 ▲", "Live"]
+    case .bitcoinFalling: ["BTC USD", "$51,075.05 ▼", "Live"]
+    case .bitcoinNotLive: ["BTC USD", "$51,075.05", "Reconnecting"]
+    case .bitcoinNoPrice: ["BTC USD", "Connecting"]
+    case .bitcoinBusy: ["BTC USD", "$51,075.05", "Retry 14:35"]
     }
   }
 }

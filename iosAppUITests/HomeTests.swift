@@ -20,7 +20,8 @@ final class HomeTests: XCTestCase {
     }
     let heights = order.map { ($0, app.staticTexts[$0].frame.height) }
     XCTAssertEqual(heights.max { $0.1 < $1.1 }?.0, "$10,009.73")
-    XCTAssertEqual(app.buttons.count, 0)
+    XCTAssertEqual(
+      app.buttons.allElementsBoundByIndex.map(\.label), ["BTC USD, 51,075 dollars, live"])
     XCTAssertEqual(app.tabBars.count, 0)
   }
 
