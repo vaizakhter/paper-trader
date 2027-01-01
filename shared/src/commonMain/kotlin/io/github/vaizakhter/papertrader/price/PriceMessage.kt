@@ -75,9 +75,15 @@ internal fun changeIntervalMessages(
     )
 
 internal fun askedToWait(refused: SocketEvent.Refused): Duration? =
-    when (refused.status) {
+    askedToWait(refused.status, refused.retryAfter)
+
+internal fun askedToWait(
+    status: Int,
+    retryAfter: Duration?,
+): Duration? =
+    when (status) {
         TOO_MANY_REQUESTS, BANNED -> {
-            refused.retryAfter?.takeIf { it >= SHORTEST_ASKED_WAIT } ?: WAIT_IF_BINANCE_DOES_NOT_SAY
+            retryAfter?.takeIf { it >= SHORTEST_ASKED_WAIT } ?: WAIT_IF_BINANCE_DOES_NOT_SAY
         }
 
         else -> {
