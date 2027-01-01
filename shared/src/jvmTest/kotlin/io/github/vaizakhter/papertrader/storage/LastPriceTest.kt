@@ -109,7 +109,7 @@ internal class LastPriceTest : SavedDataTest() {
     fun `F-25 a price is not saved in a file from a newer version`() =
         runTest {
             val phone = phoneWithLastPrice()
-            withDatabase(phone.database) { it.execute("PRAGMA user_version = 2") }
+            withDatabase(phone.database) { it.execute("PRAGMA user_version = 3") }
             val content = phone.database.readBytes()
             val ledger = testLedger(phone)
             assertEquals(OpenResult.CannotOpen, ledger.open())

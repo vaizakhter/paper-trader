@@ -230,16 +230,16 @@ internal class OpenDatabaseTest : SavedDataTest() {
             }
         }
 
-    // The tables in design.md: one row in wallet, and version 1.
+    // The tables in design.md: one row in wallet, and version 2.
     @Test
-    fun `B-3 the first open saves version 1 and one wallet with 10000 dollars`() =
+    fun `B-3 the first open saves version 2 and one wallet with 10000 dollars`() =
         runTest {
             val phone = newPhone()
             testLedger(phone).open()
             phone.closeApp()
 
             withDatabase(phone.database) {
-                assertEquals(1, it.executeQuery("PRAGMA user_version").getInt(1))
+                assertEquals(2, it.executeQuery("PRAGMA user_version").getInt(1))
             }
             assertEquals(listOf(listOf(1_000_000L, 0L, null, null)), walletRows(phone.database))
         }
@@ -248,7 +248,7 @@ internal class OpenDatabaseTest : SavedDataTest() {
     fun `X-12 a file from a newer version is not changed`() =
         runTest {
             val phone = phoneWithLastPrice()
-            withDatabase(phone.database) { it.execute("PRAGMA user_version = 2") }
+            withDatabase(phone.database) { it.execute("PRAGMA user_version = 3") }
 
             assertCannotOpenAndKeeps(phone)
         }
@@ -260,7 +260,7 @@ internal class OpenDatabaseTest : SavedDataTest() {
             val phone = phoneWithLastPrice()
             withDatabase(phone.database) {
                 it.execute("PRAGMA journal_mode = DELETE")
-                it.execute("PRAGMA user_version = 2")
+                it.execute("PRAGMA user_version = 3")
             }
 
             assertCannotOpenAndKeeps(phone)

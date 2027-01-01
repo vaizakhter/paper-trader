@@ -167,7 +167,7 @@ internal class IosDatabaseFilesTest {
     @Test
     fun `X-12 a file from a newer version with another journal mode is not changed`() =
         runTest {
-            createVersion2()
+            createNewerVersion()
             val content = read("paper-trader.db")
             val ledger = newLedger()
 
@@ -184,7 +184,7 @@ internal class IosDatabaseFilesTest {
             val waysToFail =
                 mapOf<String, () -> Unit>(
                     "damaged" to { damage() },
-                    "newer version" to { createVersion2() },
+                    "newer version" to { createNewerVersion() },
                     "read-only folder" to { createInReadOnlyFolder() },
                 )
             newLedger().open()
@@ -318,7 +318,8 @@ internal class IosDatabaseFilesTest {
                 parameters = 0,
             ).value
 
-    private fun createVersion2() = createFile(version = 2)
+    private fun createNewerVersion() =
+        createFile(version = PaperTraderDatabase.Schema.version.toInt() + 1)
 
     private fun createFile(version: Int) {
         val driver =
