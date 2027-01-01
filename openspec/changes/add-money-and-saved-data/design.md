@@ -2,7 +2,7 @@
 
 ## Context
 
-Nothing saves data yet except the sample row from setup, which this feature removes.
+Nothing saves data yet except the sample row from setup. `add-home` removes it, when the real Home takes the place of the sample screen.
 
 ## Goals / Non-Goals
 
@@ -83,6 +83,8 @@ sealed interface SaveResult {
     data class NotFilled(val reason: Reason) : SaveResult
     data object Unknown : SaveResult          // the database could not be read again
 }
+// DoesNotMatch: the sums of F-45 are wrong. Nothing else is compared, such as a price or a gap in the numbers.
+// A row that cannot be read is CannotOpen. After both, save gives Unknown and find throws, as on a closed database.
 sealed interface OpenResult { data object Ready : OpenResult; data object CannotOpen : OpenResult; data object DoesNotMatch : OpenResult }
 data class LastPrice(val price: Price, val at: Instant)
 data class Wallet(val usd: Cents, val btc: Satoshis, val lastPrice: LastPrice?)
