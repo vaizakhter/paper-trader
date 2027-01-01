@@ -13,3 +13,6 @@ SELECT usd, btc, last_price, last_price_at FROM wallet;
 
 saveLastPrice:
 UPDATE wallet SET last_price = ?, last_price_at = ?;
+
+saveTrade:
+UPDATE wallet SET usd = ?, btc = ?, last_price = ?, last_price_at = ?;

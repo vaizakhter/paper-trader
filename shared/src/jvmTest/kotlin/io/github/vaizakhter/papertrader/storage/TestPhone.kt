@@ -75,6 +75,11 @@ internal class TestFiles(
         return File(phone.folder, path).exists()
     }
 
+    override fun size(path: String): Long {
+        phone.threads += Thread.currentThread()
+        return File(phone.folder, path).length()
+    }
+
     override fun move(
         from: String,
         to: String,

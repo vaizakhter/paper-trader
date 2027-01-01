@@ -21,7 +21,7 @@ private val SAFE_SETTINGS = mapOf("journal_mode" to "wal", "synchronous" to "2",
 
 internal class SqlLedger(
     private val files: DatabaseFiles,
-    clock: Clock,
+    private val clock: Clock,
     dispatcher: CoroutineDispatcher,
 ) : Ledger {
     private val oneAtATime = dispatcher.limitedParallelism(1)
@@ -50,17 +50,41 @@ internal class SqlLedger(
             true
         }
 
+    // Nothing can be read while the database is closed, so the order may be saved already (F-66).
+    override suspend fun save(
+        order: OrderRequest,
+        price: Price?,
+    ): SaveResult =
+        withContext(oneAtATime) {
+            val driver = openDriver ?: return@withContext SaveResult.Unknown
+            SaveOrder(PaperTraderDatabase(driver), clock) { mutableWallet.value = it }
+                .save(order, price)
+        }
+
+    // null only means "not saved". SM-5 then says that nothing was traded, so a database that
+    // cannot be read is an error here.
+    override suspend fun find(id: String): SavedOrder? =
+        withContext(oneAtATime) {
+            val driver = checkNotNull(openDriver) { "The database is not open" }
+            SavedOrders(PaperTraderDatabase(driver).ordersQueries).find(id)
+        }
+
     // Each driver throws its own kind of exception (K-6).
     private fun reopen(beforeOpening: () -> Unit): OpenResult =
         try {
             close()
             beforeOpening()
             oldData.finishMove()
+            check(!mainFileIsLost()) { "The main file is lost, and its wal file has data" }
             openDatabase()
             OpenResult.Ready
         } catch (_: Exception) {
             OpenResult.CannotOpen
         }
+
+    // SQLite deletes a wal file beside an empty main file, and the newest trades are in it (F-27).
+    private fun mainFileIsLost(): Boolean =
+        files.size(DATABASE_NAME) == 0L && files.size("$DATABASE_NAME-wal") > 0
 
     private fun close() {
         val driver = openDriver
@@ -103,9 +127,12 @@ private fun prepare(driver: SqlDriver): Wallet {
         }
         // SQLite reports a read-only file only at a write, so this also runs for an old file (X-12).
         driver.set("user_version", "$newest")
-        database.walletQueries.read(::walletOf).executeAsOne()
+        database.readWallet()
     }
 }
+
+internal fun PaperTraderDatabase.readWallet(): Wallet =
+    walletQueries.read(::walletOf).executeAsOne()
 
 private fun walletOf(
     usd: Long,

@@ -1,0 +1,42 @@
+-- SQLite lets an empty value pass a check such as `usd > 0`, so each one also has IS NOT NULL (F-29).
+CREATE TABLE orders (
+    number INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE CHECK (id != ''),
+    status TEXT NOT NULL,
+    reason TEXT,
+    side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+    asked_unit TEXT NOT NULL CHECK (asked_unit IN ('usd', 'btc')),
+    asked INTEGER NOT NULL CHECK (asked > 0),
+    usd INTEGER,
+    btc INTEGER,
+    price INTEGER,
+    at INTEGER NOT NULL,
+    usd_after INTEGER,
+    btc_after INTEGER,
+    CHECK (
+        (
+            status = 'filled' AND reason IS NULL
+            AND usd IS NOT NULL AND usd > 0
+            AND btc IS NOT NULL AND btc > 0
+            AND price IS NOT NULL AND price > 0
+            AND usd_after IS NOT NULL AND usd_after >= 0
+            AND btc_after IS NOT NULL AND btc_after >= 0
+        ) OR (
+            status = 'not_filled' AND reason IS NOT NULL
+            AND usd IS NULL AND btc IS NULL AND price IS NULL
+            AND usd_after IS NULL AND btc_after IS NULL
+        )
+    )
+);
+
+addFilled:
+INSERT INTO orders
+    (id, status, side, asked_unit, asked, usd, btc, price, at, usd_after, btc_after)
+VALUES (:id, 'filled', :side, :unit, :asked, :usd, :btc, :price, :at, :usdAfter, :btcAfter);
+
+addNotFilled:
+INSERT INTO orders (id, status, reason, side, asked_unit, asked, at)
+VALUES (:id, 'not_filled', :reason, :side, :unit, :asked, :at);
+
+find:
+SELECT * FROM orders WHERE id = ?;
