@@ -8,6 +8,7 @@ import io.github.vaizakhter.papertrader.price.PriceStatus
 data class HomeState(
     val portfolio: Portfolio,
     val card: PriceCard,
+    val chart: ChartArea,
     val startingBalance: String,
 )
 
@@ -63,5 +64,3 @@ data class PriceCard(
 ) {
     val spokenDollars: String? get() = price?.let { spokenUsd(it).dollars }
 }
-
-enum class PriceDirection { Up, Down }
