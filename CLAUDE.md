@@ -116,7 +116,7 @@ docs/           rules for each job
 | A decision, such as whether Buy is allowed | The part's state function (K-3) |
 | Binance's name for a field | `price/` or `chart/`, in the one message file (L-22) |
 | SQL | `sqldelight/`, called only by `storage/` |
-| Text the user reads | `Style/`. Kotlin returns a reason such as `under_minimum`, never a sentence |
+| Text the user reads | `Style/`. Kotlin returns a reason such as `UnderMinimum`, never a sentence |
 | Something that fits nowhere | Stop and ask. Never make a `utils` or `helpers` folder |
 
 `fakes/` is its own small Kotlin module. Debug and Profile builds include it, and Release does not (N-23). `shared/` never imports it.

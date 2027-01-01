@@ -62,10 +62,11 @@ data class OrderRequest(
     val id: String, val side: Side, val amount: Amount,
     val wholeBalance: Boolean,                // true only for 100%
 )
-// price_moved: the balance is not enough at this price. A sum that overflows (F-16) is always more than
-// the balance, so it is price_moved too. If several fit, the first of this list wins:
-// price_lost, too_small, under_minimum, price_moved.
-enum class Reason { price_moved, under_minimum, too_small, price_lost, save_failed }
+// The table saves them as price_moved, under_minimum, too_small, price_lost and save_failed.
+// PriceMoved: the balance is not enough at this price. A sum that overflows (F-16) is always more than
+// the balance, so it is PriceMoved too. If several fit, the first of this list wins:
+// PriceLost, TooSmall, UnderMinimum, PriceMoved.
+enum class Reason { PriceMoved, UnderMinimum, TooSmall, PriceLost, SaveFailed }
 data class SavedOrder(
     val number: Long, val id: String, val side: Side, val asked: Amount, val at: Instant,
     val outcome: Outcome,
@@ -89,7 +90,7 @@ interface Ledger {                            // an interface because the fakes 
     suspend fun open(): OpenResult
     suspend fun startFresh(): OpenResult
     val wallet: StateFlow<Wallet?>            // null until open, then changes only after a save (F-23)
-    // Checks the key first (F-66). A null price means not Live: a new order is then price_lost.
+    // Checks the key first (F-66). A null price means not Live: a new order is then PriceLost.
     suspend fun save(order: OrderRequest, price: Price?): SaveResult
     suspend fun saveLastPrice(last: LastPrice): Boolean   // F-25. false if it was not saved
     suspend fun find(id: String): SavedOrder?
