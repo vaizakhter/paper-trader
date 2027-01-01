@@ -15,7 +15,7 @@ private const val INTERVAL_MS = 900_000L
 class BinanceCandlesTest {
     // 2.8 and C-1: GET /api/v3/klines, symbol BTCUSDT, the interval and limit=300.
     @Test
-    fun `2_8 the REST address uses the main host, BTCUSDT, the interval and limit 300`() {
+    fun `2_8 the REST address uses the main host and BTCUSDT and the interval and limit 300`() {
         assertEquals(
             "https://data-api.binance.vision/api/v3/klines" +
                 "?symbol=BTCUSDT&interval=15m&limit=300",
@@ -280,7 +280,7 @@ class BinanceCandlesTest {
     }
 
     @Test
-    fun `2_8 REST prices of zero, negative, or above one million reject the reply`() {
+    fun `2_8 REST prices of zero or negative or above one million reject the reply`() {
         val rows =
             listOf(
                 row(high = "\"1000000.01000000\""),
