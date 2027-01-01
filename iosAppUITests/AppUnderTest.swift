@@ -14,7 +14,8 @@ extension XCTestCase {
     }
     app.launch()
     // A wait takes a second even when the text is there already, so look first.
-    let title = app.staticTexts["Practice portfolio"]
+    let title = app.staticTexts[
+      screen?.isBitcoin == true ? SpokenWords.market : "Practice portfolio"]
     XCTAssertTrue(title.exists || title.waitForExistence(timeout: 20))
     return app
   }
