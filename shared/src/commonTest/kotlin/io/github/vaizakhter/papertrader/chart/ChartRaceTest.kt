@@ -102,8 +102,9 @@ class ChartRaceTest {
         chartTest(random = MaxRandom) {
             source.onGet = { _, number ->
                 if (number == 1) {
-                    network.online.value = false
+                    // In this order the chart reads `online` again only when it is back.
                     test.launch { network.online.value = true }
+                    network.online.value = false
                 }
                 CandleReply.Failed
             }
