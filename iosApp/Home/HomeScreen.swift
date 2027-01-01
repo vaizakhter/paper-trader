@@ -10,11 +10,7 @@ struct HomeScreen: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        Text(HomeWords.title)
-          .textSize(.small)
-          .foregroundStyle(Color.quietText)
         portfolio
-          .padding(.top, 4)
         PriceCardView(card: state.card)
           .padding(.top, 14)
         #if DEBUG_TOOLS
@@ -37,10 +33,11 @@ struct HomeScreen: View {
   @ViewBuilder private var portfolio: some View {
     switch onEnum(of: state.portfolio) {
     case .loading:
-      LoadingBars()
+      PortfolioView(portfolio: .hidden, isLoading: true)
     case .ready(let ready):
       PortfolioView(portfolio: ready)
     case .failed(let failed):
+      HomeTitle()
       DataProblemView(
         problem: text(of: failed.problem), tryAgain: tryAgain,
         askToStartFresh: { isQuestionOpen = true })
@@ -52,5 +49,14 @@ struct HomeScreen: View {
     case .cannotOpen: .cannotOpen
     case .doesNotMatch: .doesNotMatch
     }
+  }
+}
+
+struct HomeTitle: View {
+  var body: some View {
+    Text(HomeWords.title)
+      .textSize(.small)
+      .foregroundStyle(Color.quietText)
+      .padding(.bottom, 4)
   }
 }

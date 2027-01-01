@@ -7,7 +7,7 @@ struct OneOrTwoLines<Content: View>: View {
 
   var body: some View {
     if textSize.isAccessibilitySize {
-      VStack(alignment: .leading) { content }
+      VStack(alignment: .leading, spacing: 0) { content }
     } else {
       HStack(spacing: 10) { content }
     }

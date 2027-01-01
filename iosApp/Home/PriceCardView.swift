@@ -18,11 +18,14 @@ struct PriceCardView: View {
       price
         .textSize(.row)
         .oneLineNumber()
-        .accessibilityHidden(card.price == nil)
     }
     .padding(Layout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(Color.sheet, in: .rect(cornerRadius: Layout.corner))
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(
+      SpokenWords.item(
+        SpokenWords.market, card.spokenDollars.map { SpokenWords.usd($0) }, status.spoken))
   }
 
   /// Without a price, an empty text keeps the card as high as it will be.

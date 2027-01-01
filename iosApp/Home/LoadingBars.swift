@@ -1,26 +1,34 @@
+import Shared
 import SwiftUI
 
-struct LoadingBars: View {
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      bar(as: .filledQuantity).frame(maxWidth: 190)
-      Text(" ").textSize(.small)
-      VStack(spacing: 0) {
-        bar(as: .row).frame(minHeight: Layout.controlHeight)
-        bar(as: .row).frame(minHeight: Layout.controlHeight)
-      }
-      .padding(.top, Layout.balancesTop)
-    }
-    .pulsing()
-    .accessibilityHidden(true)
+extension PortfolioReady {
+  /// Nobody sees or hears these amounts. Only their size counts, for the gray bars.
+  static var hidden: PortfolioReady {
+    PortfolioReady(
+      total: "$10,000.00", isTotalQuiet: false, line: PortfolioLineSame(amount: "$0.00"),
+      usd: "$10,000.00", btc: "0.00000000 BTC")
+  }
+}
+
+extension View {
+  @ViewBuilder func hidden(_ isHidden: Bool) -> some View {
+    if isHidden { hidden() } else { self }
   }
 
-  /// An empty text is as high as the real one, so nothing jumps when the values come.
-  private func bar(as size: TextSize) -> some View {
-    Text(" ")
-      .textSize(size)
-      .padding(.vertical, size == .row ? 8 : 0)
-      .frame(maxWidth: .infinity)
-      .background(Color.line, in: .rect(cornerRadius: 6))
+  @ViewBuilder func grayBar(
+    isShown: Bool, width: CGFloat = .infinity, gap: CGFloat = 0
+  ) -> some View {
+    if isShown {
+      hidden()
+        .background(alignment: .leading) {
+          RoundedRectangle(cornerRadius: 6)
+            .fill(Color.line)
+            .frame(maxWidth: width)
+            .padding(.vertical, gap)
+            .pulsing()
+        }
+    } else {
+      self
+    }
   }
 }

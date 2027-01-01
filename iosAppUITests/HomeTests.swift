@@ -18,7 +18,7 @@ final class HomeTests: XCTestCase {
       XCTAssertEqual(left.midY, right.midY, accuracy: 1)
       XCTAssertLessThan(left.maxX, right.minX)
     }
-    let heights = app.staticTexts.allElementsBoundByIndex.map { ($0.label, $0.frame.height) }
+    let heights = order.map { ($0, app.staticTexts[$0].frame.height) }
     XCTAssertEqual(heights.max { $0.1 < $1.1 }?.0, "$10,009.73")
     XCTAssertEqual(app.buttons.count, 0)
     XCTAssertEqual(app.tabBars.count, 0)
@@ -66,7 +66,8 @@ final class HomeTests: XCTestCase {
   func testF95StartFreshAsksFirstAndCancelChangesNothing() {
     let app = appWithDatabase("Does not match the history", showing: "Let’s check your data")
 
-    app.buttons["Start fresh"].tap()
+    // F-81: the button can be tapped where it has no letters too.
+    app.buttons["Start fresh"].coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.1)).tap()
     let question = app.alerts["Start again with $10,000?"]
     XCTAssertTrue(question.waitForExistence(timeout: 5))
     XCTAssertTrue(question.staticTexts["Your old data is kept on this phone."].exists)
