@@ -14,10 +14,20 @@
     case waiting = "Price status, waiting"
     case offline = "Price status, offline"
     case busy = "Price status, busy"
+    case bitcoinLive = "Bitcoin, live"
+    case bitcoinFalling = "Bitcoin, live and falling"
+    case bitcoinNotLive = "Bitcoin, price not live"
+    case bitcoinNoPrice = "Bitcoin, no price yet"
+    case bitcoinBusy = "Bitcoin, busy"
 
     static let launchArgument = "debugScreen"
 
     var id: Self { self }
+
+    var isBitcoin: Bool {
+      [.bitcoinLive, .bitcoinFalling, .bitcoinNotLive, .bitcoinNoPrice, .bitcoinBusy]
+        .contains(self)
+    }
 
     var next: Self? { Self.allCases.drop { $0 != self }.dropFirst().first }
   }

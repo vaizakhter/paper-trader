@@ -129,9 +129,15 @@ final class DebugPageTests: XCTestCase {
   }
 
   private func tapOwnButtons(in app: XCUIApplication) {
-    for name in ["Try again", "Start fresh"] where app.buttons[name].exists {
+    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] where app.buttons[name].exists
+    {
       app.buttons[name].tap()
       XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), name)
+    }
+    // F-89: the Back button and the tabs of an example change nothing either.
+    if app.buttons["1 hour"].exists {
+      XCTAssertFalse(app.buttons["1 hour"].isSelected)
+      app.navigationBars.buttons.firstMatch.tap()
     }
   }
 
@@ -154,6 +160,11 @@ final class DebugPageTests: XCTestCase {
     case .waiting: ["as of 14:32", "Waiting"]
     case .offline: ["as of 14:32", "Offline"]
     case .busy: ["as of 14:32", "Retry 14:35"]
+    case .bitcoinLive: ["BTC USD", "$51,075.05 ▲", "Live"]
+    case .bitcoinFalling: ["BTC USD", "$51,075.05 ▼", "Live"]
+    case .bitcoinNotLive: ["BTC USD", "$51,075.05", "Reconnecting"]
+    case .bitcoinNoPrice: ["BTC USD", "Connecting"]
+    case .bitcoinBusy: ["BTC USD", "$51,075.05", "Retry 14:35"]
     }
   }
 }

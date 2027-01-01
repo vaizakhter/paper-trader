@@ -39,6 +39,7 @@ class PaperTrader internal constructor(
     private var shown = livePrice.shown.value
     private var direction: PriceDirection? = null
     private var retryAt: Instant? = null
+    private var tab = START_TAB
     private var newestPrice: LastPrice? = null
     private var triedToSaveAt: Instant? = null
     private var isOpeningStarted = false
@@ -89,6 +90,13 @@ class PaperTrader internal constructor(
         reopen(DatabaseEvent.ResetConfirmed, ledger::startFresh)
     }
 
+    fun chooseTab(tab: TimeTab) {
+        scope.launch {
+            this@PaperTrader.tab = tab
+            update()
+        }
+    }
+
     internal fun changeRegion(region: Region) {
         scope.launch {
             this@PaperTrader.region = region
@@ -137,7 +145,7 @@ class PaperTrader internal constructor(
     }
 
     private fun take(newest: ShownPrice) {
-        direction = directionAfter(shown, newest)
+        direction = directionAfter(direction, shown, newest)
         val status = newest.status
         if (status !is PriceStatus.Busy) {
             retryAt = null
@@ -146,20 +154,6 @@ class PaperTrader internal constructor(
         }
         shown = newest
         update()
-    }
-
-    private fun directionAfter(
-        before: ShownPrice,
-        after: ShownPrice,
-    ): PriceDirection? {
-        val old = before.lastPrice?.cents
-        val new = after.lastPrice?.cents
-        return when {
-            after.status != PriceStatus.Live -> null
-            old == null || new == null || new == old -> direction
-            new > old -> PriceDirection.Up
-            else -> PriceDirection.Down
-        }
     }
 
     private fun update() {
@@ -203,6 +197,7 @@ class PaperTrader internal constructor(
                 status = shown.status,
                 retryTime = retryAt?.let { timeText(it, region) },
             )
-        return HomeState(shownPortfolio, card, startingBalanceText(region))
+        val chart = chartArea(tab, shown.status)
+        return HomeState(shownPortfolio, card, chart, startingBalanceText(region))
     }
 }

@@ -13,15 +13,26 @@
 
     /// The buttons of an example do nothing (F-89), so an alert can close but not open.
     var body: some View {
-      HomeScreen(
+      Screens(
         state: state,
         isQuestionOpen: Binding(
-          get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }))
+          get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
+        isBitcoinOpen: .constant(screen.isBitcoin))
     }
 
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
     private var state: HomeState {
       switch screen {
+      case .bitcoinLive:
+        example(portfolio: profit, card: live)
+      case .bitcoinFalling:
+        example(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
+      case .bitcoinNotLive:
+        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
+      case .bitcoinNoPrice:
+        example(portfolio: fresh, card: noPrice)
+      case .bitcoinBusy:
+        example(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
       case .newUser:
         example(portfolio: fresh, card: live)
       case .inProfit:
@@ -38,10 +49,7 @@
       case .opening:
         example(portfolio: PortfolioLoading.shared, card: live)
       case .noPriceYet:
-        example(
-          portfolio: fresh,
-          card: PriceCard(
-            price: nil, direction: nil, status: PriceStatusConnecting.shared, retryTime: nil))
+        example(portfolio: fresh, card: noPrice)
       case .cannotOpen, .question:
         example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
       case .doesNotMatch:
@@ -58,7 +66,14 @@
     }
 
     private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {
-      HomeState(portfolio: portfolio, card: card, startingBalance: "$10,000")
+      HomeState(
+        portfolio: portfolio, card: card,
+        chart: ChartArea(tab: .fifteenMinutes, isFaded: !(card.status is PriceStatusLive)),
+        startingBalance: "$10,000")
+    }
+
+    private var noPrice: PriceCard {
+      PriceCard(price: nil, direction: nil, status: PriceStatusConnecting.shared, retryTime: nil)
     }
 
     private var fresh: PortfolioReady {
