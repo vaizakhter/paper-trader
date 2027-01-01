@@ -24,6 +24,8 @@ The order state machine and the engine.
 
 Confirm, receipt, failures with their exact words, and the banner when the sheet is closed.
 
+Three pull requests: 3a is the order steps in `app/` with 3.1a, without a screen. 3b is Confirm order, the receipt and the failures in the sheet. 3c is the banner. Only 3a can trade wrongly, so only 3a has a separate test writer.
+
 - [ ] 3.1 Write the tests for F-28, F-19, F-53, F-55, F-56, F-57, F-58, "Words for every order state", "Motion", F-62, F-63, "Banner words and times". Verify: each one fails for the right reason before the code exists.
 - [ ] 3.1a From the review of group 2. Verify: a test for each.
   - `checkSaved()` says whether the look-up worked, also when the order was closed meanwhile. A cancelled look-up is never an answer. When it fails, the app sends `ReadFailed` to SM-1, so that the next Check now opens the database again.
