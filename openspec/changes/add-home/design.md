@@ -53,14 +53,14 @@ class PaperTrader {                                   // one for the whole app
     fun enterBackground()                             // saves the last price (F-25), then disconnects (X-8)
     fun tryAgain()
     fun startFresh()                                  // after the question was answered with Start fresh
-    fun changeRegion(region: Region)                  // all text is written again (F-97)
+    fun readRegion()                                  // all text is written again (F-97)
     fun close()
 }
 ```
 
    SM-6 is one function without side effects, like SM-1 in `DatabaseState.kt` (K-3). The clock, the region, the ledger and the live price are passed in.
 5. **The time of "as of".** It is the phone's time when the last good price arrived, or the saved time if no price arrived since the app started. The card shows that same last price.
-6. **Region.** Swift reads the separators, grouping, 12 or 24-hour setting and time zone from the phone, and gives a `Region` to Kotlin at the start, on entering foreground, and when iOS says that one of them changed.
+6. **Region.** `iosMain` reads the separators, grouping, 12 or 24-hour setting and time zone from the phone, because Swift may not use number formatters (K-16). Swift only tells Kotlin when to read them again: on entering foreground, and when iOS says that one of them changed.
 7. **Scenarios.** They use `debug.sqlite` with the same ledger and `LivePrice`, and the fake socket and network of `fakes/`. Nothing in a scenario calls Binance.
 
 ## Risks / Trade-offs

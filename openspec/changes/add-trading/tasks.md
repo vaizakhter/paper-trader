@@ -14,7 +14,7 @@ The order ticket: amounts, units, percentages and when the button works.
 
 The order state machine and the engine.
 
-- [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2, V-9 (Debug builds stop if M-1 or M-2 is broken after an order), and a cancelled `save`, which may have traded. Verify: each one fails for the right reason before the code exists.
+- [ ] 2.1 Write the tests for SM-5, B-4, B-5, B-6, F-18, F-59, F-60, F-61, F-67, F-23, F-76, M-9, X-10, X-11, X-13, N-2, V-9 (Debug builds stop if M-1 or M-2 is broken after an order), a cancelled `save`, which may have traded, and from `add-live-price` L-11, N-8 (taps while many prices arrive) and the two Confirm rows of 2.3. Verify: each one fails for the right reason before the code exists.
 - [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Make MT-4, T-9 pass. Verify: paste the real output into the pull request.
 
