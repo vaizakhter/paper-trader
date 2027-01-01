@@ -11,14 +11,19 @@
     @State private var paperTrader: PaperTrader
     @State private var scenarios = ScenarioChoices()
     @State private var isPageOpen = false
+    @State private var example = UserDefaults.standard.string(forKey: DebugScreen.launchArgument)
+      .flatMap(DebugScreen.init)
 
     init(paperTrader: PaperTrader) {
       _paperTrader = State(initialValue: paperTrader)
     }
 
     var body: some View {
-      if let name = UserDefaults.standard.string(forKey: DebugScreen.launchArgument) {
-        DebugScreen(rawValue: name).map(DebugExample.init)
+      if let example {
+        DebugExample(screen: example)
+          .id(example)
+          // Opening the app again for each screen took half the time of the screen tests.
+          .simultaneousGesture(TapGesture(count: 2).onEnded { self.example = example.next })
           // Without this, the gray bars pulse, and no two pictures of them are equal (R-18).
           .transaction { $0.animation = nil }
       } else {

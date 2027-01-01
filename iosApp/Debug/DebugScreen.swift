@@ -18,5 +18,7 @@
     static let launchArgument = "debugScreen"
 
     var id: Self { self }
+
+    var next: Self? { Self.allCases.drop { $0 != self }.dropFirst().first }
   }
 #endif
