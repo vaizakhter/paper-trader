@@ -182,24 +182,24 @@ Start: `Empty`
 | Empty | - | Invalid | Ready / Blocked | - | - | - | - | - | - | - | - | - | - |
 | Invalid | Empty | Invalid | Ready / Blocked | Ready / Invalid | - | - | - | - | - | - | - | - | - |
 | Blocked | Empty | Invalid | Blocked | Ready / Invalid | - | - | - | - | - | - | - | - | - |
-| Ready | Empty | Invalid | Ready | Ready / Invalid | Blocked | Confirming | - | - | - | - | - | - | - |
+| Ready | Empty | Invalid | Ready / Blocked | Ready / Invalid | Blocked | Confirming | - | - | - | - | - | - | - |
 | Confirming | - | - | - | Confirming / ConfirmOff | ConfirmOff | - | Submitting | Ready / Blocked / Invalid | - | - | - | - | - |
 | ConfirmOff | - | - | - | Confirming / ConfirmOff | ConfirmOff | - | - | Ready / Blocked / Invalid | - | - | - | - | - |
 | Submitting | - | - | - | - | - | - | - | - | Filled | Rejected | Unknown | Rejected | - |
 | Filled | - | - | - | - | - | - | - | - | - | - | - | - | Empty |
 | Rejected | - | - | - | - | - | - | - | - | - | - | - | - | Empty / Ready / Blocked / Invalid |
-| Unknown | - | - | - | - | - | - | - | - | Filled | Rejected | Unknown | - | Empty |
+| Unknown | - | - | - | - | - | - | - | - | Filled | Rejected | Unknown | Rejected | Empty |
 
 - `Ready` needs valid input, SM-1 `Ready` and live price `Live` (2.2). Valid input without the others is `Blocked`, with the reason shown.
 - `PriceFresh` means a good price in `Live`. `PriceStale` means leaving `Live`.
 - A new price rechecks the order against the balance and the $5 minimum.
 - `Review` opens the popup and creates the idempotency key (F-67). `Confirming` has Confirm on. `ConfirmOff` has it off, with the reason (F-28).
-- `Confirm` takes the newest good price and rechecks everything (F-18). A failed check is `RuleFailed`. A price change during `Submitting` does not alter the order.
+- `Confirm` takes the newest good price and rechecks everything (F-18). A failed check is `RuleFailed`. `Submitting` keeps that price, and a price change does not alter the order.
 - `Submitting` ignores every tap except Hide, which only closes the sheet (F-61).
 - `Dismiss` from `Rejected` goes to `Empty` with Close, and otherwise to the state that fits the kept amount.
-- After any save error, read the balances and orders from the database again and look for the order ID. Found as filled means `SaveOK`. Not found means `SaveFailed`.
+- After any save error, read the balances and orders from the database again and look for the order ID. Found as filled means `SaveOK`. Found as not filled means `RuleFailed` with the saved reason (F-66). Not found means `SaveFailed`.
 - If that read also fails, SM-1 gets `ReadFailed` and the order gets `SaveUnknown`. Show the "Result unknown" screen (F-56). Never say that nothing was traded or that balances are unchanged, because we do not know.
-- In `Unknown`, Check now sends `Retry` to SM-1. If the database opens, look for the order ID: found as filled is `SaveOK`, not found is `SaveFailed`. If it does not open, it stays `Unknown`. The order is never sent again.
+- In `Unknown`, Check now sends `Retry` to SM-1. If the database opens, look for the order ID: found as filled is `SaveOK`, found as not filled is `RuleFailed` with the saved reason, not found is `SaveFailed`. If it does not open, it stays `Unknown`. The order is never sent again.
 - Closing the ticket with X or a swipe is `InputCleared`.
 
 #### Scenario: Example
