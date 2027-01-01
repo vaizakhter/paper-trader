@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 /** MT-7. A wrong setting (F-39) already fails the opening, in OpenDatabaseTest. */
 internal class FailedSaveTest : OrdersTest() {
-    private val saveFailed = SaveResult.NotFilled(Reason.save_failed)
+    private val saveFailed = SaveResult.NotFilled(Reason.SaveFailed)
     private val order = buy(usd(50_000))
     private val tooExpensive = buy(btc(20_000_000))
 
@@ -101,7 +101,7 @@ internal class FailedSaveTest : OrdersTest() {
         runTest {
             for ((refused, result) in listOf(
                 order to saveFailed,
-                tooExpensive to SaveResult.NotFilled(Reason.price_moved),
+                tooExpensive to SaveResult.NotFilled(Reason.PriceMoved),
             )) {
                 val trader = traderWithOneTrade()
                 val rows = trader.rows
@@ -131,7 +131,7 @@ internal class FailedSaveTest : OrdersTest() {
 
                 val result = trader.ledger.save(tooExpensive, price)
 
-                assertEquals(SaveResult.NotFilled(Reason.price_moved), result, case)
+                assertEquals(SaveResult.NotFilled(Reason.PriceMoved), result, case)
                 trader.assertWallet(wallet, case)
                 val refused = refusedRow(tooExpensive, "price_moved", trader.phone.time)
                 val expected = if (failing == saved) rows + refused else rows

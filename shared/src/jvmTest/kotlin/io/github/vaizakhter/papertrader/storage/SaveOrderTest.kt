@@ -107,7 +107,7 @@ internal class SaveOrderTest : OrdersTest() {
 
                 val result = trader.ledger.save(order, price)
 
-                assertEquals(SaveResult.NotFilled(Reason.valueOf(reason)), result, "$order")
+                assertEquals(SaveResult.NotFilled(savedReasons.getValue(reason)), result, "$order")
                 trader.assertWallet(before, "$order")
                 assertEquals(rows + refusedRow(order, reason, trader.phone.time), trader.rows)
                 trader.phone.closeApp()
@@ -137,8 +137,8 @@ internal class SaveOrderTest : OrdersTest() {
             val worthless = trader.ledger.save(sell(btc(9_789), wholeBalance = true), Price(10_000))
             trader.fill(sell(btc(9_789), wholeBalance = true), low)
 
-            assertEquals(SaveResult.NotFilled(Reason.under_minimum), part)
-            assertEquals(SaveResult.NotFilled(Reason.too_small), worthless)
+            assertEquals(SaveResult.NotFilled(Reason.UnderMinimum), part)
+            assertEquals(SaveResult.NotFilled(Reason.TooSmall), worthless)
             val last = LastPrice(low, trader.phone.time)
             trader.assertWallet(Wallet(Cents(999_540), Satoshis(0), last))
         }
@@ -164,7 +164,7 @@ internal class SaveOrderTest : OrdersTest() {
 
             val result = trader.ledger.save(order, price = null)
 
-            assertEquals(SaveResult.NotFilled(Reason.price_lost), result)
+            assertEquals(SaveResult.NotFilled(Reason.PriceLost), result)
             trader.assertWallet(newUser)
             assertEquals(
                 listOf(refusedRow(order, "price_lost", trader.phone.time)),
@@ -183,7 +183,7 @@ internal class SaveOrderTest : OrdersTest() {
             val tooMuch = outOfDate.ledger.save(buy(usd(200_000)), price)
             outOfDate.fill(buy(usd(100_000)), price)
 
-            assertEquals(SaveResult.NotFilled(Reason.price_moved), tooMuch)
+            assertEquals(SaveResult.NotFilled(Reason.PriceMoved), tooMuch)
             assertEquals(0, outOfDate.rows.last().usdAfter)
             outOfDate.assertWallet(replay(outOfDate.rows))
         }

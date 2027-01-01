@@ -72,10 +72,10 @@ internal class SameOrderTest : OrdersTest() {
         runTest {
             val refused =
                 listOf(
-                    Triple(buy(btc(20_000_000)), price, Reason.price_moved),
-                    Triple(buy(btc(9_000)), price, Reason.under_minimum),
-                    Triple(buy(usd(1_000)), Price(200_000_000_000), Reason.too_small),
-                    Triple(buy(usd(1_000)), null, Reason.price_lost),
+                    Triple(buy(btc(20_000_000)), price, Reason.PriceMoved),
+                    Triple(buy(btc(9_000)), price, Reason.UnderMinimum),
+                    Triple(buy(usd(1_000)), Price(200_000_000_000), Reason.TooSmall),
+                    Triple(buy(usd(1_000)), null, Reason.PriceLost),
                 )
             // At $25,000.00 the first costs $5,000.00. At $60,000.00 the second costs $5.40.
             val goodPrices = listOf(Price(2_500_000), Price(6_000_000), price, price)
@@ -116,7 +116,7 @@ internal class SameOrderTest : OrdersTest() {
 
                     val results = changed.map { trader.ledger.save(it, newPrice) }
 
-                    val refused = SaveResult.NotFilled(Reason.save_failed)
+                    val refused = SaveResult.NotFilled(Reason.SaveFailed)
                     assertEquals(changed.map { refused }, results)
                     trader.assertWallet(wallet)
                     assertEquals(rows, trader.rows)

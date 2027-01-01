@@ -70,7 +70,7 @@ internal class OrdersAtOnceTest : OrdersTest() {
                     assertTrue(result is SaveResult.Filled, "Seed $seed")
                 } else {
                     assertTrue(row.reason in reasons, "Seed $seed: $row, not $reasons")
-                    val reason = Reason.valueOf(checkNotNull(row.reason))
+                    val reason = savedReasons.getValue(checkNotNull(row.reason))
                     assertEquals(SaveResult.NotFilled(reason), result, "Seed $seed")
                 }
                 model.add(row)

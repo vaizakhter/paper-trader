@@ -46,7 +46,7 @@ internal class OrderFuzzTest {
                 folder.deleteRecursively()
             }
         }
-        assertEquals(Reason.entries.map { it.name }.toSet() + null, seen)
+        assertEquals(savedReasons.keys + null, seen)
     }
 }
 
@@ -119,7 +119,8 @@ private class RandomUser(
             assertEquals(model.filledRow(order, checkNotNull(price), phone.time), row, case)
             assertTrue(result is SaveResult.Filled, "$case: $result")
         } else {
-            val reason = (result as? SaveResult.NotFilled)?.reason?.name
+            val refused = (result as? SaveResult.NotFilled)?.reason
+            val reason = savedReasons.entries.find { it.value == refused }?.key
             assertTrue(reason in reasons, "$case: $order at $price gives $result, not $reasons")
             assertEquals(refusedRow(order, checkNotNull(reason), phone.time), row, case)
         }
@@ -149,7 +150,7 @@ private class RandomUser(
 
         val result = ledger.save(changed, newPrice)
 
-        assertEquals(SaveResult.NotFilled(Reason.save_failed), result, case)
+        assertEquals(SaveResult.NotFilled(Reason.SaveFailed), result, case)
         assertEquals(null, newRow(), case)
     }
 
@@ -176,7 +177,7 @@ private class RandomUser(
                 val reason = checkNotNull(row.reason)
                 assertTrue(reason == "save_failed" || reason in reasons, "$case: $row")
                 assertEquals(refusedRow(order, reason, phone.time), row, case)
-                assertEquals(SaveResult.NotFilled(Reason.valueOf(reason)), result, case)
+                assertEquals(SaveResult.NotFilled(savedReasons.getValue(reason)), result, case)
             }
 
             else -> {
