@@ -9,6 +9,8 @@ internal interface DatabaseFiles {
 
     fun exists(path: String): Boolean
 
+    fun size(path: String): Long
+
     fun move(
         from: String,
         to: String,

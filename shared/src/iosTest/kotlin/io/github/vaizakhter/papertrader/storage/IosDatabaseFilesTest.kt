@@ -5,11 +5,17 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.JournalMode
+import io.github.vaizakhter.papertrader.money.Amount
 import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Satoshis
+import io.github.vaizakhter.papertrader.money.Side
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.toKString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.test.runTest
@@ -21,6 +27,14 @@ import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataWithContentsOfFile
+import platform.posix.F_GETPATH
+import platform.posix.PATH_MAX
+import platform.posix.S_IRUSR
+import platform.posix.S_IRWXU
+import platform.posix.S_IXUSR
+import platform.posix.chmod
+import platform.posix.fcntl
+import platform.posix.getdtablesize
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -164,6 +178,126 @@ internal class IosDatabaseFilesTest {
             assertEquals(content, read("paper-trader.db"))
         }
 
+    @Test
+    fun `F-39 an open that fails leaves no connection open`() =
+        runTest {
+            val waysToFail =
+                mapOf<String, () -> Unit>(
+                    "damaged" to { damage() },
+                    "newer version" to { createVersion2() },
+                    "read-only folder" to { createInReadOnlyFolder() },
+                )
+            newLedger().open()
+            assertTrue(openDatabaseFiles().isNotEmpty())
+            closeApp()
+            for ((case, prepare) in waysToFail) {
+                deleteFiles()
+                prepare()
+                assertEquals(emptyList(), openDatabaseFiles(), case)
+
+                assertEquals(OpenResult.CannotOpen, newLedger().open(), case)
+
+                assertEquals(emptyList(), openDatabaseFiles(), case)
+            }
+        }
+
+    @Test
+    fun `F-27 a lost main file with data in the wal file does not open and nothing changes`() =
+        runTest {
+            val trade = data("A trade")
+            for (main in listOf(null, NSData())) {
+                deleteFiles()
+                main?.let { write("paper-trader.db", it) }
+                write("paper-trader.db-wal", trade)
+
+                assertEquals(OpenResult.CannotOpen, newLedger().open())
+
+                assertEquals(main != null, files.exists("paper-trader.db"))
+                assertEquals(trade, read("paper-trader.db-wal"))
+                assertFalse(files.exists("old-data"))
+            }
+        }
+
+    // Source: "Worked money examples". $500.00 at $51,075.05 is 978,951 satoshis.
+    @Test
+    fun `F-21 a filled and a refused order survive a restart`() =
+        runTest {
+            val ledger = newLedger()
+            ledger.open()
+            val filled = ledger.save(buyFor(50_000), lastPrice.price)
+            val refused = ledger.save(buyFor(499), lastPrice.price)
+            val last = LastPrice(lastPrice.price, clock.now())
+            val wallet = Wallet(Cents(950_000), Satoshis(978_951), last)
+            assertEquals(wallet, ledger.wallet.value)
+            assertEquals(SaveResult.NotFilled(Reason.UnderMinimum), refused)
+            closeApp()
+
+            val restarted = newLedger()
+            restarted.open()
+
+            assertEquals(wallet, restarted.wallet.value)
+            assertEquals(filled, restarted.save(buyFor(50_000), price = null))
+            assertEquals(refused, restarted.save(buyFor(499), lastPrice.price))
+        }
+
+    // Only the real driver shows how a transaction ends after SQLite itself has ended it (X-10).
+    @Test
+    fun `X-10 a full disk changes nothing and orders fill again when there is room`() =
+        runTest {
+            val ledger = newLedger()
+            ledger.open()
+            limitPages(setting("page_count"))
+            var before = ledger.wallet.value
+            var number = 0
+            var result: SaveResult
+            do {
+                before = ledger.wallet.value
+                result = ledger.save(buyFor(500, id = "${number++}"), lastPrice.price)
+            } while (result is SaveResult.Filled && number < 500)
+
+            assertEquals(SaveResult.NotFilled(Reason.SaveFailed), result)
+            assertEquals(before, ledger.wallet.value)
+            limitPages("1000000")
+            val next = ledger.save(buyFor(500, id = "room again"), lastPrice.price)
+            assertTrue(next is SaveResult.Filled)
+            assertEquals(
+                before?.usd?.value,
+                ledger.wallet.value
+                    ?.usd
+                    ?.value
+                    ?.plus(500),
+            )
+        }
+
+    private fun buyFor(
+        cents: Long,
+        id: String = "$cents",
+    ) = OrderRequest(id, Side.Buy, Amount.Usd(Cents(cents)), wholeBalance = false)
+
+    // The limit belongs to one connection, and only a transaction uses the one that saves.
+    private fun limitPages(pages: String?) {
+        PaperTraderDatabase(drivers.last()).transaction { setting("max_page_count = $pages") }
+    }
+
+    private fun openDatabaseFiles(): List<String> =
+        memScoped {
+            val path = allocArray<ByteVar>(PATH_MAX)
+            (0 until getdtablesize())
+                .mapNotNull { if (fcntl(it, F_GETPATH, path) == 0) path.toKString() else null }
+                .filter { "paper-trader.db" in it }
+        }
+
+    private fun allowWriting(allowed: Boolean) {
+        val mode = if (allowed) S_IRWXU else S_IRUSR or S_IXUSR
+        assertEquals(0, chmod(folder, mode.toUShort()))
+    }
+
+    // SQLite cannot make its journal file here, so the change to WAL itself fails.
+    private fun createInReadOnlyFolder() {
+        createFile(version = 1)
+        allowWriting(false)
+    }
+
     private fun newLedger(): Ledger = SqlLedger(files, clock, Dispatchers.IO)
 
     private fun closeApp() {
@@ -184,12 +318,14 @@ internal class IosDatabaseFilesTest {
                 parameters = 0,
             ).value
 
-    private fun createVersion2() {
+    private fun createVersion2() = createFile(version = 2)
+
+    private fun createFile(version: Int) {
         val driver =
             NativeSqliteDriver(
                 DatabaseConfiguration(
                     name = "paper-trader.db",
-                    version = 2,
+                    version = version,
                     create = { it.rawExecSql("CREATE TABLE newer (id INTEGER)") },
                     journalMode = JournalMode.DELETE,
                     extendedConfig = DatabaseConfiguration.Extended(basePath = folder),
@@ -199,18 +335,28 @@ internal class IosDatabaseFilesTest {
         driver.close()
     }
 
-    @OptIn(BetaInteropApi::class)
     private fun damage(): NSData {
-        val text = NSString.create(string = "This is not a database. ".repeat(1_000))
-        val content = assertNotNull(text.dataUsingEncoding(NSUTF8StringEncoding))
-        manager.createFileAtPath("$folder/paper-trader.db", content, attributes = null)
+        val content = data("This is not a database. ".repeat(1_000))
+        write("paper-trader.db", content)
         return content
+    }
+
+    @OptIn(BetaInteropApi::class)
+    private fun data(text: String): NSData =
+        assertNotNull(NSString.create(string = text).dataUsingEncoding(NSUTF8StringEncoding))
+
+    private fun write(
+        path: String,
+        content: NSData,
+    ) {
+        manager.createFileAtPath("$folder/$path", content, attributes = null)
     }
 
     private fun read(path: String): NSData =
         assertNotNull(NSData.dataWithContentsOfFile("$folder/$path"))
 
     private fun deleteFiles() {
+        allowWriting(true)
         for (name in listOf("", "-wal", "-shm")) deleteFile("paper-trader.db$name")
         deleteFile("old-data")
     }
