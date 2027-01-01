@@ -7,8 +7,10 @@ final class DebugPageTests: XCTestCase {
 
     let row = app.buttons["Debug"]
     XCTAssertGreaterThan(row.frame.minY, app.staticTexts["BTC/USD"].frame.maxY)
-    XCTAssertGreaterThanOrEqual(row.frame.height, Layout.controlHeight)
-    openDebugPage(in: app)
+    XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+    // F-81: the row can be tapped where it has no letters too.
+    row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+    XCTAssertTrue(app.switches["Dark"].waitForExistence(timeout: 5))
 
     XCTAssertTrue(app.staticTexts["Screens"].exists)
     scroll(to: app.switches["Use scenarios"], in: app)

@@ -60,6 +60,35 @@ final class StyleTests: XCTestCase {
     }
   }
 
+  func testF77EveryTextSizeIsSmallerForAUserWhoChoseSmallerText() {
+    for size in TextSize.allCases {
+      let normal = drawn(Text("$1").textSize(size))
+      let smallest = drawn(Text("$1").textSize(size).dynamicTypeSize(.xSmall))
+      XCTAssertLessThan(smallest.height, normal.height, "\(size)")
+    }
+  }
+
+  func testF78ChartLabelsStopGrowingAtOneAndAHalfTimes() {
+    let largest = drawn(Text("USD").textSize(.chartLabel).dynamicTypeSize(.accessibility5))
+
+    // 1.5 times 13 pt.
+    XCTAssertEqual(largest, drawn(Text("USD").font(.system(size: 19.5).monospacedDigit())))
+  }
+
+  func testF78ARowBecomesTwoLinesAtTheAccessibilityTextSizes() {
+    let word = Color.clear.frame(width: 50, height: 20)
+    let row = OneOrTwoLines {
+      word
+      word
+    }
+
+    XCTAssertEqual(drawn(row.dynamicTypeSize(.xxxLarge)).height, 20)
+    for size in [DynamicTypeSize.accessibility1, .accessibility5] {
+      XCTAssertGreaterThanOrEqual(drawn(row.dynamicTypeSize(size)).height, 40)
+      XCTAssertEqual(drawn(row.dynamicTypeSize(size)).width, 50)
+    }
+  }
+
   func testDigitsHaveEqualWidthSoPricesDoNotShake() {
     for size in TextSize.allCases {
       XCTAssertEqual(

@@ -21,4 +21,10 @@ final class HomeWordsTests: XCTestCase {
     XCTAssertEqual(DataProblemWords.oldDataIsKept, "Your old data is kept on this phone.")
     XCTAssertEqual(DataProblemWords.cancel, "Cancel")
   }
+
+  func testF80AmountsAreReadAsWords() {
+    XCTAssertEqual(SpokenWords.usd("10,009", cents: "73"), "10,009 dollars 73")
+    XCTAssertEqual(SpokenWords.usd("9,500"), "9,500 dollars")
+    XCTAssertEqual(SpokenWords.usd("1", cents: "05"), "1 dollar 05")
+  }
 }
