@@ -4,25 +4,34 @@ import SwiftUI
 struct TicketSheet: View {
   let state: TicketState
   let trader: PaperTrader?
+  @State private var partsHeight = CGFloat.infinity
 
   var body: some View {
     VStack(spacing: Layout.sheetGap) {
-      // A scroll view only when the parts do not fit, and the button stays below it (F-54).
-      ViewThatFits(in: .vertical) {
-        parts
-        ScrollView { parts }
+      // The parts scroll when they do not fit, and the button stays below them (F-54). With
+      // ViewThatFits here, Xcode's audit of Dynamic Type fails.
+      ScrollView {
+        parts.onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          partsHeight = $0
+        }
       }
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: partsHeight)
       orderButton
     }
     .padding(.vertical, Layout.cardPadding)
     .contentWidth()
     .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin)
-    .background(
-      Color.sheet.shadow(.drop(color: .line, radius: 1)),
-      in: .rect(topLeadingRadius: Layout.sheetCorner, topTrailingRadius: Layout.sheetCorner)
-    )
+    .background {
+      UnevenRoundedRectangle(
+        topLeadingRadius: Layout.sheetCorner, topTrailingRadius: Layout.sheetCorner
+      )
+      .fill(Color.sheet.shadow(.drop(color: .line, radius: 1)))
+      .ignoresSafeArea(edges: .bottom)
+    }
     .frame(maxWidth: .infinity)
-    .background(alignment: .bottom) { Color.sheet.frame(height: 1).ignoresSafeArea() }
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
   }
 
@@ -48,7 +57,8 @@ struct TicketSheet: View {
         Image(systemName: "xmark")
           .textSize(.row)
           .foregroundStyle(Color.mainText)
-          .frame(width: Layout.controlHeight, height: Layout.controlHeight)
+          // At exactly 44 pt, iOS measures 43.9999 here.
+          .frame(width: Layout.mainButtonHeight, height: Layout.mainButtonHeight)
           .contentShape(.rect)
       }
       .accessibilityLabel(TicketWords.close)

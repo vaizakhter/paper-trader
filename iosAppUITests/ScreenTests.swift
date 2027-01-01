@@ -199,8 +199,9 @@ final class ScreenTests: XCTestCase {
     case .bitcoinNoPrice: [" ", "Connecting"]
     case .bitcoinBusy: ["$51,075.05", "Retry 14:35"]
     case .bitcoinNoData: ["$51,075.05 ▲", "Live"]
-    case .ticketBuy, .ticketSell, .ticketReady: ["$51,075.05 ▲", "Live", "Available"]
-    case .ticketNotLive: ["$51,075.05", "Reconnecting", "Available"]
+    case .ticketBuy, .ticketReady: ["$51,075.05 ▲", "Live", "Available", "$10,000.00"]
+    case .ticketSell: ["$51,075.05 ▲", "Live", "Available", "0.00978951 BTC"]
+    case .ticketNotLive: ["$51,075.05", "Reconnecting", "Available", "$10,000.00"]
     }
   }
 
@@ -217,7 +218,8 @@ final class ScreenTests: XCTestCase {
 
   private func buttonLabels(of screen: DebugScreen) -> [String] {
     if screen.isTicket {
-      return ["Buy", "Sell", "Close", screen == .ticketReady ? "Buy BTC" : "Enter an amount"]
+      // XCTest lists the button outside the scroll view before the buttons inside it.
+      return [screen == .ticketReady ? "Buy BTC" : "Enter an amount", "Buy", "Sell", "Close"]
     }
     if screen.isBitcoin {
       return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]

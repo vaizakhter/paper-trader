@@ -18,6 +18,7 @@ struct BitcoinScreen: View {
         // The place of the candles, which is the first thing to get smaller (F-54).
         Spacer(minLength: 0)
         TicketSheet(state: ticket, trader: trader)
+          .layoutPriority(1)
           .transition(.move(edge: .bottom))
       } else {
         priceRow
@@ -135,7 +136,7 @@ struct BitcoinScreen: View {
         .fontWeight(.semibold)
         .foregroundStyle(canTrade ? text : .quietText)
         .frame(maxWidth: .infinity, minHeight: Layout.mainButtonHeight)
-        .background(canTrade ? fill : .field, in: .rect(cornerRadius: Layout.corner))
+        .background(canTrade ? fill : .line, in: .rect(cornerRadius: Layout.corner))
     }
     .disabled(!canTrade)
   }
