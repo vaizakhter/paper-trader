@@ -10,7 +10,7 @@ internal sealed interface DatabaseState {
     ) : DatabaseState
 }
 
-internal enum class DataProblem { CannotOpen, DoesNotMatch }
+enum class DataProblem { CannotOpen, DoesNotMatch }
 
 internal sealed interface DatabaseEvent {
     data object OpenOK : DatabaseEvent
