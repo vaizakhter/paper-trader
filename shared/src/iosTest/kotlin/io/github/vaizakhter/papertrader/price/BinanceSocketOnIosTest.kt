@@ -143,6 +143,17 @@ class BinanceSocketOnIosTest {
             }
         }
 
+    // iOS may ask again by itself when the line drops.
+    @Test
+    fun `LT-8 a 101 that does not open the connection is Closed and not Refused`() =
+        localTest {
+            val events = scope.async { connect().toList() }
+
+            scope.launch { for (line in lines) line.refuse(101) }
+
+            assertEquals(listOf<SocketEvent>(SocketEvent.Closed), events.await())
+        }
+
     @Test
     fun `2_8 a ping is answered with a pong with the same content`() =
         localTest {
