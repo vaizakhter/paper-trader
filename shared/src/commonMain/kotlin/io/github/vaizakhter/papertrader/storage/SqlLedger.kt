@@ -7,14 +7,17 @@ import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Satoshis
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private val STARTING_BALANCES = Balances(Cents(1_000_000), Satoshis(0))
+internal val STARTING_BALANCES = Balances(Cents(1_000_000), Satoshis(0))
 
 // SQLite reads FULL back as 2, and ON as 1.
 private val SAFE_SETTINGS = mapOf("journal_mode" to "wal", "synchronous" to "2", "fullfsync" to "1")
@@ -72,7 +75,7 @@ internal class SqlLedger(
     // Each driver throws its own kind of exception (K-6).
     private fun reopen(beforeOpening: () -> Unit): OpenResult =
         try {
-            close()
+            closeDatabase()
             beforeOpening()
             oldData.finishMove()
             check(!mainFileIsLost()) { "The main file is lost, and its wal file has data" }
@@ -83,9 +86,11 @@ internal class SqlLedger(
 
     // SQLite deletes a wal file beside an empty main file, and the newest trades are in it (F-27).
     private fun mainFileIsLost(): Boolean =
-        files.size(DATABASE_NAME) == 0L && files.size("$DATABASE_NAME-wal") > 0
+        files.size(files.databaseName) == 0L && files.size("${files.databaseName}-wal") > 0
 
-    private fun close() {
+    override fun close(): Job = CoroutineScope(oneAtATime).launch { closeDatabase() }
+
+    private fun closeDatabase() {
         val driver = openDriver
         openDriver = null
         mutableWallet.value = null
@@ -156,6 +161,7 @@ private fun walletOf(
         if (lastPrice == null || lastPriceAt == null) {
             null
         } else {
+            check(lastPrice > 0) { "The last price is $lastPrice" }
             LastPrice(Price(lastPrice), Instant.fromEpochMilliseconds(lastPriceAt))
         }
     return Wallet(Cents(usd), Satoshis(btc), last)

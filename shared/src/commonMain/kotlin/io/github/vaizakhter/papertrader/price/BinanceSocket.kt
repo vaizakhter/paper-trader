@@ -46,14 +46,15 @@ internal class BinanceSocket(
     ): Flow<SocketEvent> =
         channelFlow {
             val opened = CompletableDeferred<WebSocketSession>()
+            val ended = CompletableDeferred<SocketEvent>()
             // Ktor cuts the connection when the coroutine that opened it is cancelled.
             // With its own job, it can still be closed properly.
             val connection =
                 CoroutineScope(coroutineContext + Job()).launch {
-                    channel.trySend(talk(address, send, opened) { channel.trySend(it) })
+                    ended.complete(talk(address, send, opened, ended) { channel.trySend(it) })
                 }
             try {
-                connection.join()
+                channel.trySend(ended.await())
             } finally {
                 withContext(NonCancellable) {
                     if (opened.isCompleted) {
@@ -71,6 +72,7 @@ internal class BinanceSocket(
         address: String,
         send: Flow<String>,
         opened: CompletableDeferred<WebSocketSession>,
+        ended: CompletableDeferred<SocketEvent>,
         onEvent: (SocketEvent) -> Unit,
     ): SocketEvent =
         try {
@@ -83,6 +85,8 @@ internal class BinanceSocket(
                 opened.complete(session)
                 onEvent(SocketEvent.Open)
                 exchangeTexts(session, send, onEvent)
+                // Ktor 3.6.3 on the JVM can wait for ever here after a drop while the app sends.
+                ended.complete(SocketEvent.Closed)
             }
             SocketEvent.Closed
         } catch (refused: RefusedException) {
