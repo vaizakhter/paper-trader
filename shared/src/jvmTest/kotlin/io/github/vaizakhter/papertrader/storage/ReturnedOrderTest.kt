@@ -10,7 +10,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal class ReturnedOrderTest : OrdersTest() {
     // $500 buys 0.00978951 BTC ("Worked money examples"). Selling 0.005 BTC of it gives
-    // 0.005 x 51,075.05 = 255.37525, so $255.37 (B-3).
+    // 0.005 x 51,075.05 = 255.37525, so $255.37 (F-15).
     @Test
     fun `F-29 save and find return every field of a buy, a refused order and a sell`() =
         runTest {

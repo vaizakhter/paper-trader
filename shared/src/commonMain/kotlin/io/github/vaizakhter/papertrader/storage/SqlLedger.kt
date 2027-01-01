@@ -2,6 +2,7 @@ package io.github.vaizakhter.papertrader.storage
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import io.github.vaizakhter.papertrader.money.Balances
 import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Satoshis
@@ -13,8 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private val STARTING_USD = Cents(1_000_000)
-private val STARTING_BTC = Satoshis(0)
+private val STARTING_BALANCES = Balances(Cents(1_000_000), Satoshis(0))
 
 // SQLite reads FULL back as 2, and ON as 1.
 private val SAFE_SETTINGS = mapOf("journal_mode" to "wal", "synchronous" to "2", "fullfsync" to "1")
@@ -77,7 +77,6 @@ internal class SqlLedger(
             oldData.finishMove()
             check(!mainFileIsLost()) { "The main file is lost, and its wal file has data" }
             openDatabase()
-            OpenResult.Ready
         } catch (_: Exception) {
             OpenResult.CannotOpen
         }
@@ -93,21 +92,28 @@ internal class SqlLedger(
         driver?.close()
     }
 
-    private fun openDatabase() {
+    private fun openDatabase(): OpenResult {
         val driver = files.openDriver()
-        try {
-            mutableWallet.value = prepare(driver)
-        } catch (error: Exception) {
+        val checkedWallet =
+            try {
+                prepare(driver)
+            } catch (error: Exception) {
+                driver.close()
+                throw error
+            }
+        if (checkedWallet == null) {
             driver.close()
-            throw error
+            return OpenResult.DoesNotMatch
         }
+        mutableWallet.value = checkedWallet
         openDriver = driver
+        return OpenResult.Ready
     }
 }
 
 // The iOS driver reads on a second connection, except inside a transaction. The settings
 // belong to one connection, so they are read back inside a transaction.
-private fun prepare(driver: SqlDriver): Wallet {
+private fun prepare(driver: SqlDriver): Wallet? {
     val database = PaperTraderDatabase(driver)
     val newest = PaperTraderDatabase.Schema.version
     val version = database.transactionWithResult { driver.read("user_version").toLong() }
@@ -123,13 +129,19 @@ private fun prepare(driver: SqlDriver): Wallet {
         }
         if (version == 0L) {
             PaperTraderDatabase.Schema.create(driver)
-            database.walletQueries.start(STARTING_USD.value, STARTING_BTC.value)
+            database.walletQueries.start(
+                usd = STARTING_BALANCES.usd.value,
+                btc = STARTING_BALANCES.btc.value,
+            )
         }
         // SQLite reports a read-only file only at a write, so this also runs for an old file (X-12).
         driver.set("user_version", "$newest")
-        database.readWallet()
+        database.readWallet().takeIf { Balances(it.usd, it.btc) == database.replayOrders() }
     }
 }
+
+private fun PaperTraderDatabase.replayOrders(): Balances? =
+    SavedOrders(ordersQueries).replay(STARTING_BALANCES)
 
 internal fun PaperTraderDatabase.readWallet(): Wallet =
     walletQueries.read(::walletOf).executeAsOne()
