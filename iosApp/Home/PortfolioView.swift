@@ -1,0 +1,53 @@
+import Shared
+import SwiftUI
+
+struct PortfolioView: View {
+  let portfolio: PortfolioReady
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(portfolio.total)
+        .textSize(.filledQuantity)
+        .fontWeight(.bold)
+        .foregroundStyle(portfolio.isTotalQuiet ? Color.quietText : .mainText)
+        .oneLineNumber()
+        .accessibilityIdentifier("total")
+      line
+        .textSize(.small)
+        .fontWeight(.semibold)
+      VStack(spacing: 0) {
+        BalanceRow(name: HomeWords.usd, value: portfolio.usd)
+        BalanceRow(name: HomeWords.btc, value: portfolio.btc)
+      }
+      .padding(.top, Layout.balancesTop)
+    }
+  }
+
+  private var line: some View {
+    switch onEnum(of: portfolio.line) {
+    case .up(let up):
+      Text("\(HomeWords.up) \(HomeWords.sinceStart(up.amount))").foregroundStyle(Color.buy)
+    case .down(let down):
+      Text("\(HomeWords.down) \(HomeWords.sinceStart(down.amount))").foregroundStyle(Color.sell)
+    case .same(let same):
+      Text(HomeWords.sinceStart(same.amount)).foregroundStyle(Color.quietText)
+    case .asOf(let asOf):
+      Text(HomeWords.asOf(asOf.time)).foregroundStyle(Color.quietText)
+    }
+  }
+}
+
+private struct BalanceRow: View {
+  let name: String
+  let value: String
+
+  var body: some View {
+    OneOrTwoLines {
+      Text(name).textSize(.row).fixedSize()
+      Spacer(minLength: 0)
+      Text(value).textSize(.row).fontWeight(.semibold).oneLineNumber()
+    }
+    .foregroundStyle(Color.mainText)
+    .frame(maxWidth: .infinity, minHeight: Layout.controlHeight, alignment: .leading)
+  }
+}

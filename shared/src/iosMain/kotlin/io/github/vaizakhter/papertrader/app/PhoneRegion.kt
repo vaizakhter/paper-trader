@@ -14,7 +14,7 @@ import platform.Foundation.secondsFromGMT
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-internal fun PaperTrader.readRegion() {
+fun PaperTrader.readRegion() {
     // Without this, iOS keeps giving the time zone from when the app started.
     NSTimeZone.resetSystemTimeZone()
     changeRegion(phoneRegion())

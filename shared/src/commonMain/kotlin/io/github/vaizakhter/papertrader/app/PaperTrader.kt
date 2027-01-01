@@ -23,17 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-sealed interface SampleState {
-    data object Loading : SampleState
-
-    data object Failed : SampleState
-
-    data class Opened(
-        val times: Long,
-    ) : SampleState
-}
-
-internal class PaperTrader(
+class PaperTrader internal constructor(
     private val ledger: Ledger,
     private val livePrice: LivePrice,
     private val clock: Clock,
@@ -99,7 +89,7 @@ internal class PaperTrader(
         reopen(DatabaseEvent.ResetConfirmed, ledger::startFresh)
     }
 
-    fun changeRegion(region: Region) {
+    internal fun changeRegion(region: Region) {
         scope.launch {
             this@PaperTrader.region = region
             update()

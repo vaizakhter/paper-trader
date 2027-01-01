@@ -2,12 +2,12 @@ package io.github.vaizakhter.papertrader.app
 
 import io.github.vaizakhter.papertrader.price.PriceStatus
 
-internal data class HomeState(
+data class HomeState(
     val portfolio: Portfolio,
     val card: PriceCard,
 )
 
-internal sealed interface Portfolio {
+sealed interface Portfolio {
     data object Loading : Portfolio
 
     data class Ready(
@@ -23,7 +23,7 @@ internal sealed interface Portfolio {
     ) : Portfolio
 }
 
-internal sealed interface PortfolioLine {
+sealed interface PortfolioLine {
     data class Up(
         val amount: String,
     ) : PortfolioLine
@@ -41,11 +41,11 @@ internal sealed interface PortfolioLine {
     ) : PortfolioLine
 }
 
-internal data class PriceCard(
+data class PriceCard(
     val price: String?,
     val direction: PriceDirection?,
     val status: PriceStatus,
     val retryTime: String?,
 )
 
-internal enum class PriceDirection { Up, Down }
+enum class PriceDirection { Up, Down }

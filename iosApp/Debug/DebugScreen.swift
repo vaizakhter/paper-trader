@@ -1,9 +1,19 @@
 #if DEBUG_TOOLS
   /// The screen tests are built with this file too (F-90), and they cannot import `Shared`.
   enum DebugScreen: String, CaseIterable, Identifiable {
-    case sampleOpening = "Sample, opening"
-    case sampleFailed = "Sample, could not open"
-    case sampleOpened = "Sample, opened"
+    case newUser = "Home, new user"
+    case inProfit = "Home, in profit"
+    case atALoss = "Home, at a loss"
+    case notLive = "Home, price not live"
+    case opening = "Home, opening"
+    case noPriceYet = "Home, no price yet"
+    case cannotOpen = "Home, data cannot be opened"
+    case doesNotMatch = "Home, data does not match"
+    case question = "Home, start fresh question"
+    case falling = "Price status, live and falling"
+    case waiting = "Price status, waiting"
+    case offline = "Price status, offline"
+    case busy = "Price status, busy"
 
     static let launchArgument = "debugScreen"
 
