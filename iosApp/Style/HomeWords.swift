@@ -10,6 +10,23 @@ enum HomeWords {
   static func asOf(_ time: String) -> String { "as of \(time)" }
 }
 
+/// The words of VoiceOver (F-80).
+enum SpokenWords {
+  static let market = "BTC USD"
+
+  static func usd(_ dollars: String, cents: String? = nil) -> String {
+    let whole = "\(dollars) \(dollars == "1" ? "dollar" : "dollars")"
+    return cents.map { "\(whole) \($0)" } ?? whole
+  }
+
+  static func up(_ amount: String) -> String { "up \(HomeWords.sinceStart(amount))" }
+  static func down(_ amount: String) -> String { "down \(HomeWords.sinceStart(amount))" }
+
+  static func item(_ parts: String?...) -> String {
+    parts.compactMap { $0 }.joined(separator: ", ")
+  }
+}
+
 enum DataProblemWords {
   static let nothingDeleted = "Nothing was deleted."
   static let tryAgain = "Try again"

@@ -20,6 +20,21 @@ fun priceText(
     region: Region,
 ): String = usdText(Cents(value.cents), region)
 
+data class SpokenUsd(
+    val dollars: String,
+    val cents: String?,
+)
+
+internal fun spokenUsd(usdText: String): SpokenUsd {
+    val cents = usdText.takeLast(AmountUnit.Usd.decimals)
+    return SpokenUsd(
+        dollars = usdText.removePrefix(DOLLAR_SIGN).dropLast(AmountUnit.Usd.decimals + 1),
+        cents = cents.takeIf { it != "00" },
+    )
+}
+
+internal fun spokenBtc(btcText: String): String = btcText.removeSuffix(BTC_ENDING)
+
 internal fun inGroups(
     digits: String,
     region: Region,

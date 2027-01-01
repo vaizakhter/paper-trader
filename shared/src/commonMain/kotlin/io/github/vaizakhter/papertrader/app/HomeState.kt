@@ -1,5 +1,8 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.money.SpokenUsd
+import io.github.vaizakhter.papertrader.money.spokenBtc
+import io.github.vaizakhter.papertrader.money.spokenUsd
 import io.github.vaizakhter.papertrader.price.PriceStatus
 
 data class HomeState(
@@ -16,7 +19,11 @@ sealed interface Portfolio {
         val line: PortfolioLine,
         val usd: String,
         val btc: String,
-    ) : Portfolio
+    ) : Portfolio {
+        val spokenTotal: SpokenUsd get() = spokenUsd(total)
+        val spokenUsd: SpokenUsd get() = spokenUsd(usd)
+        val spokenBtc: String get() = spokenBtc(btc)
+    }
 
     data class Failed(
         val problem: DataProblem,
@@ -26,15 +33,21 @@ sealed interface Portfolio {
 sealed interface PortfolioLine {
     data class Up(
         val amount: String,
-    ) : PortfolioLine
+    ) : PortfolioLine {
+        val spoken: SpokenUsd get() = spokenUsd(amount)
+    }
 
     data class Down(
         val amount: String,
-    ) : PortfolioLine
+    ) : PortfolioLine {
+        val spoken: SpokenUsd get() = spokenUsd(amount)
+    }
 
     data class Same(
         val amount: String,
-    ) : PortfolioLine
+    ) : PortfolioLine {
+        val spoken: SpokenUsd get() = spokenUsd(amount)
+    }
 
     data class AsOf(
         val time: String,
@@ -46,6 +59,8 @@ data class PriceCard(
     val direction: PriceDirection?,
     val status: PriceStatus,
     val retryTime: String?,
-)
+) {
+    val spokenDollars: String? get() = price?.let { spokenUsd(it).dollars }
+}
 
 enum class PriceDirection { Up, Down }

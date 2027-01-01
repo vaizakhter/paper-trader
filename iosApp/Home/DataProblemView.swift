@@ -30,6 +30,7 @@ struct DataProblemView: View {
         Text(DataProblemWords.startFresh)
           .foregroundStyle(Color.quietText)
           .frame(maxWidth: .infinity, minHeight: Layout.controlHeight)
+          .contentShape(.rect)
       }
     }
     .textSize(.row)
