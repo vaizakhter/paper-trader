@@ -19,14 +19,71 @@
 1. **Names for the test writer (R-3).**
 
 ```kotlin
+// Everything here is internal, in `orders/`.
+
+// What the user asked for, before there is a key (F-67). `order(id)` adds the key.
+data class OrderInput(val side: Side, val amount: Amount, val wholeBalance: Boolean)
+
+// What an order is checked against. It exists only while the price is `Live` and SM-1 is `Ready`.
+data class Market(val price: Price, val balances: Balances)
+
+sealed interface OrderState {
+    data object Empty
+    data class Invalid(val input: OrderInput?, val reason: Reason?)  // both null: not an amount
+    data class Blocked(val input: OrderInput)
+    data class Ready(val input: OrderInput)
+    data class Confirming(val order: OrderRequest)
+    data class ConfirmOff(val order: OrderRequest, val reason: Reason)
+    data class Submitting(val order: OrderRequest, val price: Price?)  // as taken at Confirm
+    data class Filled(val order: SavedOrder)
+    data class Rejected(val order: OrderRequest, val reason: Reason)
+    data class Unknown(val order: OrderRequest)
+}
+
+sealed interface OrderEvent {
+    data class Review(val id: String)
+    data class Confirm(val price: Price?)  // null: not `Live`
+    data class SaveOK(val order: SavedOrder)
+    data object SaveFailed
+    data object SaveUnknown
+    data class RuleFailed(val reason: Reason)
+}
+
+// The events that come from outside the engine.
+sealed interface TicketEvent : OrderEvent {
+    data object InputCleared
+    data class InputInvalid(val input: OrderInput?, val reason: Reason?)
+    data class InputValid(val input: OrderInput, val market: Market?)  // no market: Blocked
+    data class PriceFresh(val market: Market)
+    data object PriceStale
+    data object Cancel
+    data class Dismiss(val keepsAmount: Boolean, val market: Market?)  // Close keeps nothing
+}
+
 // one function per SM-5: old state and event in, new state out (K-3)
 fun nextOrderState(state: OrderState, event: OrderEvent): OrderState
 
-class OrderEngine(price: LivePrice, ledger: Ledger, ids: Ids) {
+fun interface Ids {
+    fun next(): String
+}
+
+class OrderEngine(
+    price: LivePrice,
+    ledger: Ledger,
+    ids: Ids,
+    scope: CoroutineScope,         // of the app, so no screen can stop an order (F-61)
+    stopsOnWrongBalance: Boolean,  // true in Debug builds (V-9)
+) {
     val state: StateFlow<OrderState>
+    fun handle(event: TicketEvent)
+    fun review()                   // takes a new key
+    fun confirm()                  // returns at once, and runs `execute` once in `scope` (F-59)
     suspend fun execute(order: OrderRequest): SaveResult   // filled, not filled or unknown (F-59)
+    suspend fun checkSaved()       // in `Unknown`, after SM-1 `Retry`: looks for the key
 }
 ```
+
+   `Cancel` needs no market: `Confirming` still fits, and the reason of `ConfirmOff` says whether the price or the amount is the problem. The app, which owns SM-1, sends `ReadFailed` when the order becomes `Unknown`, and opens the database before `checkSaved`.
 
 2. **The engine belongs to the app, not to the sheet.** That is why closing the sheet cannot stop an order.
 3. **A confirmation step, although it adds a tap.** It shows the live price and what the balances will be. Without it, a wrong tap trades at once.
