@@ -11,7 +11,8 @@ internal class OldData(
     private val clock: Clock,
 ) {
     fun moveDatabase() {
-        for (file in listOf(DATABASE_NAME, "$DATABASE_NAME-wal", "$DATABASE_NAME-shm")) {
+        val main = files.databaseName
+        for (file in listOf(main, "$main-wal", "$main-shm")) {
             if (files.exists(file)) files.move(file, "$UNFINISHED/$file")
         }
     }

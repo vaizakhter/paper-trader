@@ -5,6 +5,9 @@ enum Layout {
   static let mainButtonHeight: CGFloat = 56
   static let controlHeight: CGFloat = 44
   static let contentWidth: CGFloat = 600
+  static let cardPadding: CGFloat = 16
+  static let corner: CGFloat = 14
+  static let balancesTop: CGFloat = 12
 }
 
 extension View {
