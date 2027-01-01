@@ -6,7 +6,7 @@ Each numbered group is one small pull request on `part/add-candle-data/<number>-
 
 Fetching, saving and checking candles, and the chart states.
 
-- [ ] 1.1 Write the tests for B-1, C-1, C-3, C-4, C-12, C-13, C-14, C-15, 3.2, 3.6, 3.9, N-4. Verify: each one fails for the right reason before the code exists.
+- [ ] 1.1 Write the tests for B-1, C-1, C-3, C-4, C-12, C-13, C-14, C-15, 3.2, 3.6, 3.9, N-4, and from `add-live-price` the candle parts of 2.5, 2.8, L-14, L-20, LT-1 and "How failures are counted". Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Make CT-1, T-8, T-14 pass. Verify: paste the real output into the pull request.
 

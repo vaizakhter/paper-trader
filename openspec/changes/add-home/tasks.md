@@ -6,7 +6,7 @@ Each numbered group is one small pull request on `part/add-home/<number>-<name>`
 
 Total, balances, profit and their states, and the messages when saved data cannot be used.
 
-- [ ] 1.1 Write the tests for "Home layout", B-7, F-73, F-74, F-75, F-86, "What Home shows in each state", SM-6, F-26, F-82, N-1, F-94, F-95, "Exact words for data problems", F-25, the region change of F-97, and an order row that cannot be read (CannotOpen). Verify: each one fails for the right reason before the code exists.
+- [ ] 1.1 Write the tests for "Home layout", B-7, F-73, F-74, F-75, F-86, "What Home shows in each state", SM-6, F-26, F-82, N-1, F-94, F-95, "Exact words for data problems", F-25, the region change of F-97, and an order row that cannot be read (CannotOpen). From `add-live-price`, as far as the app and Home show them: B-2, L-1, L-13, L-16, X-8, 2.3, and a time source that also runs while the phone sleeps (L-2, L-10). Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail. The sample row and the sample screen from setup go, and the app opens the real ledger and the real live price. It saves the last price when `lastPriceIsDue` says so (F-25).
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 1.4 Make T-10 pass. Verify: paste the real output into the pull request.
