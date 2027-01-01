@@ -428,7 +428,7 @@ The app MUST match everything below.
 
 | Situation | Beside the price | Full message | Trading |
 |---|---|---|---|
-| First connection, until the first good price | "Connecting" | "Getting the live price…" | Blocked |
+| Not connected, before the first good price | "Connecting" | "Getting the live price…" | Blocked |
 | `Live` | "Live" | None | Allowed |
 | Connected, no good price | "Waiting" | "Getting the live price…" | Blocked |
 | Connection lost | "Reconnecting", with the last price marked not live | "Getting the live price…" | Blocked |
