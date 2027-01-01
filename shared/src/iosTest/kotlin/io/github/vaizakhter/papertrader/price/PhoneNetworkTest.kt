@@ -44,8 +44,8 @@ class PhoneNetworkTest {
     @Test
     fun `L-19 only a real change between offline and online is reported`() =
         runTest(UnconfinedTestDispatcher()) {
-            val network = PhoneNetwork(nw_path_monitor_create_with_type(nw_interface_type_loopback))
-            network.close()
+            val network = closedNetwork()
+            network.update(satisfied)
             val seen = mutableListOf<Boolean>()
             backgroundScope.launch { network.online.toList(seen) }
 
@@ -56,14 +56,21 @@ class PhoneNetworkTest {
         }
 
     @Test
-    fun `K-7 the monitor stops with its owner`() =
+    fun `K-7 the monitor stops with its owner`() {
+        closedNetwork()
+    }
+
+    // iOS can still report a status after close, until it says that the monitor has stopped.
+    private fun closedNetwork(): PhoneNetwork =
         runBlocking {
             val stopped = CompletableDeferred<Unit>()
             val monitor = nw_path_monitor_create_with_type(nw_interface_type_cellular)
             nw_path_monitor_set_cancel_handler(monitor) { stopped.complete(Unit) }
+            val network = PhoneNetwork(monitor)
 
-            PhoneNetwork(monitor).close()
+            network.close()
 
             withTimeout(5.seconds) { stopped.await() }
+            network
         }
 }
