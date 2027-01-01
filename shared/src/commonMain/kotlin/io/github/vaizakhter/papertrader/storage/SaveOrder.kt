@@ -92,7 +92,6 @@ internal class SaveOrder(
         saved: SavedOrder,
     ): SaveResult {
         if (saved.side != order.side || saved.asked != order.amount) {
-            println("F-68: the key of a saved order came with another side, amount or unit")
             return SaveResult.NotFilled(Reason.SaveFailed)
         }
         return when (val outcome = saved.outcome) {
