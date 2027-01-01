@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.management.ManagementFactory
+import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,7 +54,7 @@ class BinanceSocketCloseTest {
 
     @Test
     fun `L-15 cancelling a handshake without an answer closes the connection`() =
-        ServerSocket(0).use { server ->
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             socketTest {
                 val connection = connect(address = "ws://127.0.0.1:${server.localPort}$STREAM")
                 withContext(Dispatchers.IO) { server.accept() }.use { line ->
