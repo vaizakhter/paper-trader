@@ -110,8 +110,8 @@ class LivePrice(
         val before = memory
         memory = decided
         noteArrival()
-        val waitChanged = memory.askedToWaitUntil != before.askedToWaitUntil
-        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow(), waitChanged)
+        val retryChanged = memory.retryAt != before.retryAt
+        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow(), retryChanged)
         if (memory.onBackup != before.onBackup) {
             shownHost.value = LiveHost(memory.onBackup, switches = shownHost.value.switches + 1)
         }
@@ -120,7 +120,7 @@ class LivePrice(
         if (isNewConnection) {
             connection = scope.launch { connect(memory.connection) }
         }
-        if (nextDueEvent(memory)?.event != nextDueEvent(before)?.event) {
+        if (isDueSooner(nextDueEvent(memory), than = nextDueEvent(before))) {
             timer?.cancel()
             timer = scope.launch { watchTime() }
         }
@@ -128,6 +128,12 @@ class LivePrice(
     }
 
     private fun waitLeftNow(): Duration? = waitLeft(memory, appStart.elapsedNow())
+
+    // A later time needs no new timer: watchTime reads the time again when it wakes up.
+    private fun isDueSooner(
+        due: DueEvent?,
+        than: DueEvent?,
+    ) = due?.event != than?.event || (due != null && than != null && due.at < than.at)
 
     private fun noteArrival() {
         val price = memory.lastPrice ?: return

@@ -107,6 +107,12 @@ private fun keepWait(memory: PriceMemory): PriceMemory {
     return if (isTooEarly) memory.copy(retryAt = until) else memory
 }
 
+// After a wait the app tries at once, also when an older random wait (L-17) ends later.
+private fun dropLaterRetry(memory: PriceMemory): PriceMemory {
+    val until = memory.askedToWaitUntil ?: return memory
+    return memory.copy(retryAt = minOf(memory.retryAt, until))
+}
+
 internal fun networkReturns(
     memory: PriceMemory,
     now: Duration,
@@ -114,7 +120,7 @@ internal fun networkReturns(
     when (memory.state) {
         PriceState.Connecting,
         PriceState.Disconnected,
-        -> if (mustWait(memory, now)) memory else connect(memory, now)
+        -> if (mustWait(memory, now)) dropLaterRetry(memory) else connect(memory, now)
 
         PriceState.Stopped,
         PriceState.Waiting,
@@ -150,9 +156,17 @@ private fun enterForeground(
     now: Duration,
 ): PriceMemory =
     when {
-        memory.state != PriceState.Stopped -> memory
-        mustWait(memory, now) -> keepWait(memory.copy(state = PriceState.Disconnected))
-        else -> connect(memory, now)
+        memory.state != PriceState.Stopped -> {
+            memory
+        }
+
+        mustWait(memory, now) -> {
+            keepWait(dropLaterRetry(memory.copy(state = PriceState.Disconnected)))
+        }
+
+        else -> {
+            connect(memory, now)
+        }
     }
 
 private fun retry(

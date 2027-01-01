@@ -32,6 +32,83 @@ class ChartRaceTest {
         }
 
     @Test
+    fun `3-6 the candles of the old interval go at once when another one is chosen`() =
+        chartTest {
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(2)) }
+            chart.show()
+            runCurrent()
+            assertEquals(ChartState.Ready, chart.state.value)
+            store.heldRead = CompletableDeferred()
+
+            chart.changeInterval("1h")
+            runCurrent()
+
+            assertEquals(ChartState.Loading, chart.state.value)
+            assertTrue(chart.candles.value.isEmpty(), "15m candles on the 1h chart")
+            assertEquals(null, chart.updatedAt.value)
+        }
+
+    // The network goes and returns during the read, and its return fetches (L-19).
+    private fun ChartSetup.loadDuringSlowRead(saved: SavedCandles?) {
+        val fresh = klinesText(5, 60)
+        source.onGet = { _, number ->
+            if (number == 2) CandleReply.Ok(fresh) else CandleReply.Failed
+        }
+        chart.show()
+        runCurrent()
+        val read = CompletableDeferred<Unit>()
+        store.heldRead = read
+        saved?.let { store.saved["1h"] = it }
+        chart.changeInterval("1h")
+        runCurrent()
+        network.online.value = false
+        runCurrent()
+        network.online.value = true
+        runCurrent()
+        assertEquals(parsedCandles(fresh, "1h"), chart.candles.value)
+
+        saved?.let { store.saved["1h"] = it }
+        read.complete(Unit)
+        runCurrent()
+
+        assertEquals(parsedCandles(fresh, "1h"), chart.candles.value)
+        assertEquals(ChartState.Outdated, chart.state.value)
+    }
+
+    @Test
+    fun `3-7 a slow read of an old set does not replace fresh candles`() =
+        chartTest {
+            loadDuringSlowRead(
+                SavedCandles(clock.time, parsedCandles(klinesText(3, 60), "1h")),
+            )
+        }
+
+    @Test
+    fun `3-7 a slow read of nothing does not remove fresh candles`() =
+        chartTest {
+            store.saveThrows = true
+            loadDuringSlowRead(saved = null)
+        }
+
+    @Test
+    fun `L-21 a fetch that is running moves to the new host of the price`() =
+        chartTest {
+            source.hold(1)
+            source.hold(2)
+            chart.show()
+            runCurrent()
+
+            price.switchHost()
+
+            assertEquals(listOf(1), source.cancelled)
+            val hosts = source.addresses.map { it.substringBefore("/api/v3") }
+            assertEquals(
+                listOf("https://data-api.binance.vision", "https://api.binance.com"),
+                hosts,
+            )
+        }
+
+    @Test
     fun `C-13 going to background while saved candles are read sends nothing`() =
         chartTest {
             val read = CompletableDeferred<Unit>()

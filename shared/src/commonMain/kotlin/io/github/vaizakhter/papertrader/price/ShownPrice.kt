@@ -29,7 +29,7 @@ internal fun nextStatus(
     memory: PriceMemory,
     online: Boolean,
     now: Duration,
-    waitChanged: Boolean = false,
+    retryChanged: Boolean = false,
 ): PriceStatus =
     when (memory.state) {
         is PriceState.Live -> {
@@ -41,11 +41,11 @@ internal fun nextStatus(
         }
 
         PriceState.Disconnected -> {
-            val left = waitLeft(memory, now)
+            val mustWait = waitLeft(memory, now) != null
             when {
-                !online || left == null -> statusWithoutConnection(memory, online)
-                before is PriceStatus.Busy && !waitChanged -> before
-                else -> PriceStatus.Busy(left)
+                !online || !mustWait -> statusWithoutConnection(memory, online)
+                before is PriceStatus.Busy && !retryChanged -> before
+                else -> PriceStatus.Busy(left = memory.retryAt - now)
             }
         }
 

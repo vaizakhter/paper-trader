@@ -105,6 +105,8 @@ class ChartData(
             currentInterval = interval
             price.changeInterval(interval)
             stopFetch()
+            showCandles(interval, fetched = null)
+            move(ChartEvent.IntervalChanged(saved = false))
             if (isOpen) showSavedAndFetch()
         }
     }
@@ -116,11 +118,13 @@ class ChartData(
     private suspend fun showSavedAndFetch() {
         val number = ++readNumber
         val interval = currentInterval
-        val isLoaded = loadedInterval == interval
-        val saved = if (isLoaded) null else readSaved(interval)
-        if (number != readNumber) return
-        if (!isLoaded) showCandles(interval, saved)
-        val hasCandles = isLoaded || saved != null
+        if (loadedInterval != interval) {
+            val saved = readSaved(interval)
+            if (number != readNumber) return
+            // A fetch can end during the read, and its candles are newer.
+            if (loadedInterval != interval) showCandles(interval, saved)
+        }
+        val hasCandles = loadedInterval == interval
         val isHidden = shownState.value == ChartState.Hidden
         move(if (isHidden) ChartEvent.Shown(hasCandles) else ChartEvent.IntervalChanged(hasCandles))
         startFetch()
