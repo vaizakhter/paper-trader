@@ -84,7 +84,7 @@ class ChartData(
             }
         }
         scope.launch {
-            network.online.collect { online -> if (online) planRetry() else networkLost() }
+            network.online.collect { online -> if (online) networkReturned() else networkLost() }
         }
     }
 
@@ -206,10 +206,6 @@ class ChartData(
         number: Int,
         interval: String,
     ) {
-        if (!network.online.value) {
-            move(ChartEvent.LoadFailed)
-            return
-        }
         waitForBinance()
         val address = klinesAddress(symbol, interval, onBackup)
         val reply =
@@ -285,9 +281,9 @@ class ChartData(
 
     private fun fetchFailed() {
         move(ChartEvent.LoadFailed)
-        if (!network.online.value) return
         planRetry(waitAfter(failures, random))
         failures++
+        if (!network.online.value) return
         failuresOfHost++
         if (failuresOfHost == FAILURES_TO_SWITCH_HOST) {
             failuresOfHost = 0
@@ -312,9 +308,13 @@ class ChartData(
         if (isLoading()) startFetch()
     }
 
+    private fun networkReturned() {
+        if (isLoading()) startFetch() else planRetry()
+    }
+
     private fun networkLost() {
         if (!isLoading()) return
         stopFetch()
-        move(ChartEvent.LoadFailed)
+        fetchFailed()
     }
 }

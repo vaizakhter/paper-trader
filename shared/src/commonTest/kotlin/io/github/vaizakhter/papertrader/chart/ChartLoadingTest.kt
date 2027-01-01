@@ -94,11 +94,10 @@ class ChartLoadingTest {
             assertEquals(ChartState.Outdated, chart.state.value)
             assertEquals(old, chart.candles.value)
             assertEquals(oldTime, chart.updatedAt.value)
-            assertTrue(source.addresses.isEmpty())
         }
 
     @Test
-    fun `3-6 no network with nothing saved is failed and sends nothing`() =
+    fun `3-6 no network with nothing saved is failed`() =
         chartTest {
             network.online.value = false
 
@@ -107,7 +106,72 @@ class ChartLoadingTest {
 
             assertEquals(ChartState.Failed, chart.state.value)
             assertTrue(chart.candles.value.isEmpty())
-            assertTrue(source.addresses.isEmpty())
+        }
+
+    // The phone can report this wrongly, so the chart tries like the live price (L-17).
+    @Test
+    fun `C-15 a chart without a network loads when the phone reports it wrongly`() =
+        chartTest(random = MaxRandom) {
+            network.online.value = false
+            source.onGet = { _, number ->
+                if (number < 3) CandleReply.Failed else CandleReply.Ok(klinesText(2))
+            }
+
+            chart.show()
+            runCurrent()
+            assertEquals(1, source.addresses.size)
+            pass(1.seconds)
+            assertEquals(2, source.addresses.size)
+            pass(2.seconds)
+
+            assertEquals(ChartState.Ready, chart.state.value)
+        }
+
+    @Test
+    fun `C-15 Retry tries without a network`() =
+        chartTest(random = MaxRandom) {
+            network.online.value = false
+            chart.show()
+            runCurrent()
+
+            chart.retry()
+            runCurrent()
+
+            assertEquals(2, source.addresses.size)
+        }
+
+    @Test
+    fun `C-15 a load that loses the network fails and is tried again`() =
+        chartTest(random = MaxRandom) {
+            source.hold(1)
+            source.hold(2)
+            chart.show()
+            runCurrent()
+
+            network.online.value = false
+            runCurrent()
+
+            assertEquals(ChartState.Failed, chart.state.value)
+            assertEquals(listOf(1), source.cancelled)
+            pass(1.seconds)
+            assertEquals(2, source.addresses.size)
+        }
+
+    @Test
+    fun `L-19 a load that began without a network starts again when it returns`() =
+        chartTest {
+            network.online.value = false
+            source.hold(1)
+            source.hold(2)
+            chart.show()
+            runCurrent()
+
+            network.online.value = true
+            runCurrent()
+
+            assertEquals(listOf(1), source.cancelled)
+            assertEquals(2, source.addresses.size)
+            assertEquals(ChartState.Loading, chart.state.value)
         }
 
     @Test
@@ -559,19 +623,15 @@ class ChartLoadingTest {
             network.online.value = false
             runCurrent()
             pass(5.minutes)
-            assertEquals(2, source.addresses.size)
-            chart.retry()
-            runCurrent()
-            assertEquals(2, source.addresses.size)
+            val sent = source.addresses.size
+            assertTrue(sent > 10, "only $sent tries without a network")
+            assertTrue(source.addresses.all { it == main15m }, "${source.addresses}")
 
             network.online.value = true
             runCurrent()
-            assertEquals(3, source.addresses.size)
-            assertEquals(main15m, source.addresses[2])
-            pass(3_999.milliseconds)
-            assertEquals(3, source.addresses.size)
-            pass(1.milliseconds)
-            assertEquals(4, source.addresses.size)
-            assertEquals(backup15m, source.addresses[3])
+            assertEquals(sent + 1, source.addresses.size)
+            assertEquals(main15m, source.addresses.last())
+            pass(30.seconds)
+            assertEquals(backup15m, source.addresses.last())
         }
 }
