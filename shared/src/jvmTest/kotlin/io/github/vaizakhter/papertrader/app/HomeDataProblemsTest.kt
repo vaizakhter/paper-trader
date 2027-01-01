@@ -106,6 +106,17 @@ class HomeDataProblemsTest {
             assertEquals(PortfolioLine.AsOf("14:34"), (portfolio as Portfolio.Ready).line)
         }
 
+    @Test
+    fun `F-26 as of is the time of the saved price and not of the opening`() =
+        homeTest {
+            buyBtc()
+            clockJump = 2.minutes
+
+            open()
+
+            assertEquals(PortfolioLine.AsOf("14:32"), (portfolio as Portfolio.Ready).line)
+        }
+
     // A database that still fails, so that nothing but the tap itself can bring the gray bars.
     private fun grayBarsAfter(tap: PaperTrader.() -> Unit) =
         homeTest {
