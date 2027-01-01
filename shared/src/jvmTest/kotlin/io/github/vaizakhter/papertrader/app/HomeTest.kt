@@ -398,6 +398,18 @@ class HomeTest {
             assertEquals("$51.075,05", app.card.price)
         }
 
+    @Test
+    fun `F-96 the number of the question follows a new region`() =
+        homeTest {
+            val app = app(phone())
+            app.open()
+            val before = app.home.startingBalance
+
+            app.act { changeRegion(Region(',', '.', 3, 3, clock24 = false, { 1.hours })) }
+
+            assertEquals(listOf("$10,000", "$10.000"), listOf(before, app.home.startingBalance))
+        }
+
     // 2.3 and design: 14:32:00 plus 60 s is 14:33, worked out once when it begins.
     @Test
     fun `L-13 the retry time stays the same while the wait goes on`() =

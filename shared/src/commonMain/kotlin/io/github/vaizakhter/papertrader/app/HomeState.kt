@@ -8,6 +8,7 @@ import io.github.vaizakhter.papertrader.price.PriceStatus
 data class HomeState(
     val portfolio: Portfolio,
     val card: PriceCard,
+    val startingBalance: String,
 )
 
 sealed interface Portfolio {

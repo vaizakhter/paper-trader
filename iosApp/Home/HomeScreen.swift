@@ -22,7 +22,9 @@ struct HomeScreen: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(Color.chartBackground)
-    .alert(DataProblemWords.question, isPresented: $isQuestionOpen) {
+    .alert(
+      DataProblemWords.question(state.startingBalance), isPresented: $isQuestionOpen
+    ) {
       Button(DataProblemWords.startFresh, role: .destructive, action: startFresh)
       Button(DataProblemWords.cancel, role: .cancel) {}
     } message: {

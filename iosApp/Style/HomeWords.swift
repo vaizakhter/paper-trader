@@ -31,7 +31,7 @@ enum DataProblemWords {
   static let nothingDeleted = "Nothing was deleted."
   static let tryAgain = "Try again"
   static let startFresh = "Start fresh"
-  static let question = "Start again with $10,000?"
+  static func question(_ amount: String) -> String { "Start again with \(amount)?" }
   static let oldDataIsKept = "Your old data is kept on this phone."
   static let cancel = "Cancel"
 }
