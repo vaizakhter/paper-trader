@@ -106,6 +106,7 @@ class ChartFuzzTest {
         val fits = if (newest.finished) 1 else 0
         val steps = if (random.nextInt(20) == 0) random.nextInt(-1, 3) else fits
         return newest.copy(
+            interval = if (random.nextInt(8) == 0) interval else newest.interval,
             start = newest.start + MINUTES.getValue(newest.interval).minutes * steps,
             trades = newest.trades + random.nextLong(-2, 6).coerceAtLeast(-newest.trades),
             finished = random.nextBoolean(),
