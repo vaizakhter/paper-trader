@@ -117,7 +117,7 @@ internal class BinanceSocket(client: HttpClient) : Socket
 
 2. **One queue handles everything (L-11).** `takePrice` goes through the same queue as prices and disconnects, so it cannot return a price that has just died.
 3. **Tries go on while the phone says it has no network (L-17, L-19).** They are not counted as failures. Waiting only for the network to return was rejected: if iOS reports it wrongly, the app would never connect.
-4. **Candle requests come with the chart.** Their failure count, their host and the L-20 wait for REST are built in `add-bitcoin-screen`, where the first request is made.
+4. **Candle requests come with the chart.** Their failure count, their host and the L-20 wait for REST are built in `add-candle-data`, where the first request is made.
 5. **The live price, not a locked quote.** A market order fills at the live price, so no quote with a countdown is offered.
 
 An order uses the exact live WebSocket price. "Live" has no standard time limit, so we chose 10 s.

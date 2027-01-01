@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 4 of 10. Needs: 2 add-money-and-saved-data, 3 add-live-price.
+Feature 4 of 11. Needs: 2 add-money-and-saved-data, 3 add-live-price.
 
 ## Why
 

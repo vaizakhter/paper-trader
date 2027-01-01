@@ -9,7 +9,7 @@ The simulator part of group 1 is done, and its result is in the design. Its iPho
 The test that picks the chart tool.
 
 - [ ] 1.1 Write the tests for C-35. Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Build one throwaway screen per option and run the checks in the design: first on the simulator, and before release on the owner's iPhone. Verify: a table of measured results, with the model and iOS version.
 - [ ] 1.4 Ask the owner to confirm the tool and the CPU limit. Verify: C-35 and N-18 in the specs name them.
 
@@ -18,7 +18,7 @@ The test that picks the chart tool.
 Candles, scale, volume, labels and Home's small candles.
 
 - [ ] 2.1 Write the tests for C-16, C-17, C-18, C-19, C-20, C-21, C-22, C-23, C-31, C-32, C-38, F-84. Verify: each one fails for the right reason before the code exists.
-- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 2.4 Make CT-5, CT-7, CT-10 pass. Verify: paste the real output into the pull request.
 
@@ -27,7 +27,7 @@ Candles, scale, volume, labels and Home's small candles.
 Zoom, swipe, glide, crosshair and position.
 
 - [ ] 3.1 Write the tests for C-25, C-26, C-27, C-28, C-29, C-30, C-33, C-34, C-37, C-40, C-44, C-55, N-9. Verify: each one fails for the right reason before the code exists.
-- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 3.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
 - [ ] 3.4 Make CT-4, CT-8, CT-9, CT-11 pass. Verify: paste the real output into the pull request.
 

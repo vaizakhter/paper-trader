@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 8 of 10. Needs: 5 add-bitcoin-screen.
+Feature 9 of 11. Needs: 4 add-home, 5 add-bitcoin-screen, 8 add-candle-data.
 
 ## Why
 
