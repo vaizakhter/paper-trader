@@ -16,6 +16,7 @@ class ChartRaceTest {
         chartTest {
             val read = CompletableDeferred<Unit>()
             store.heldRead = read
+            store.saved["15m"] = SavedCandles(clock.time, parsedCandles(klinesText(2), "15m"))
             source.hold(1)
             chart.show()
             runCurrent()
@@ -25,6 +26,7 @@ class ChartRaceTest {
             runCurrent()
 
             assertEquals(ChartState.Loading, chart.state.value)
+            assertTrue(chart.candles.value.isEmpty(), "15m candles on the 1h chart")
             assertEquals(1, source.addresses.size)
             assertTrue("interval=1h" in source.addresses.single(), "${source.addresses}")
         }
