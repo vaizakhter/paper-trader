@@ -35,17 +35,21 @@ class LivePrice(
     private val scope = CoroutineScope(queue)
     private val appStart = time.markNow()
     private val shownState = MutableStateFlow<PriceState>(PriceState.Stopped)
+    private val shownPrice = MutableStateFlow(ShownPrice(PriceStatus.Connecting, lastPrice = null))
 
     private val interval = MutableStateFlow(START_INTERVAL)
     private val candleBuffer = CandleBuffer()
     private val oneAtATime = Mutex()
 
     private var memory = PriceMemory()
+    private var status: PriceStatus = PriceStatus.Connecting
     private var connection: Job? = null
     private var timer: Job? = null
     private var screenUpdate: Job? = null
 
     val state: StateFlow<PriceState> = shownState.asStateFlow()
+
+    val shown: StateFlow<ShownPrice> = shownPrice.asStateFlow()
 
     val candles: Flow<CandleEvent> = candleBuffer.events
 
@@ -76,6 +80,7 @@ class LivePrice(
     private fun follow(decided: PriceMemory) {
         val before = memory
         memory = decided
+        status = nextStatus(status, memory, network.online.value, appStart.elapsedNow())
         val isNewConnection = memory.connection != before.connection
         if (isNewConnection || !hasConnection(memory)) connection?.cancel()
         if (isNewConnection) {
@@ -162,12 +167,15 @@ class LivePrice(
         }
     }
 
+    private fun newestToShow() = ShownPrice(status, memory.lastPrice)
+
     private fun updateScreen() {
         if (screenUpdate?.isActive == true) return
         screenUpdate =
             scope.launch {
-                while (shownState.value != memory.state) {
+                while (shownState.value != memory.state || shownPrice.value != newestToShow()) {
                     shownState.value = memory.state
+                    shownPrice.value = newestToShow()
                     delay(TIME_BETWEEN_SCREEN_CHANGES)
                 }
             }
