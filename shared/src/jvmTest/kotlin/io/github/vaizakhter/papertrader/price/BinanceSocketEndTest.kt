@@ -1,6 +1,8 @@
 package io.github.vaizakhter.papertrader.price
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -101,6 +103,27 @@ class BinanceSocketEndTest {
                 )
             val line = binance.requests.receive().accept()
             line.received.receive()
+
+            line.drop()
+
+            assertEquals(listOf(SocketEvent.Open, SocketEvent.Closed), connection.rest())
+        }
+
+    // The line is full, so Ktor cannot finish its own close.
+    @Test
+    fun `LT-8 a drop with a text half sent is one Closed`() =
+        socketTest {
+            val isSent = CompletableDeferred<Unit>()
+            val connection =
+                connect(
+                    flow {
+                        emit("x".repeat(20_000_000))
+                        isSent.complete(Unit)
+                        awaitCancellation()
+                    },
+                )
+            val line = binance.requests.receive().accept(isReading = false)
+            isSent.await()
 
             line.drop()
 

@@ -21,6 +21,8 @@ import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
@@ -71,6 +73,7 @@ internal class Line(
     private val input: ByteReadChannel,
     private val output: ByteWriteChannel,
     private val closeAnswer: Duration?,
+    private val isReading: Boolean,
 ) {
     val received = Channel<Received>(Channel.UNLIMITED)
     val ended = CompletableDeferred<Unit>()
@@ -96,6 +99,7 @@ internal class Line(
     suspend fun serve(scope: CoroutineScope) {
         val reading =
             scope.launch {
+                if (!isReading) awaitCancellation()
                 try {
                     while (true) read()
                 } catch (_: IOException) {
@@ -105,7 +109,7 @@ internal class Line(
                 }
             }
         dropped.await()
-        reading.cancel()
+        reading.cancelAndJoin()
         ended.complete(Unit)
     }
 
@@ -164,15 +168,19 @@ internal class Request(
         call.respond(HttpStatusCode.fromValue(status), "")
     }
 
-    suspend fun accept(closeAnswer: Duration? = Duration.ZERO): Line {
+    suspend fun accept(
+        closeAnswer: Duration? = Duration.ZERO,
+        isReading: Boolean = true,
+    ): Line {
         val line = CompletableDeferred<Line>()
-        answer.complete { it.respond(Upgrade(line, closeAnswer)) }
+        answer.complete { it.respond(Upgrade(line, closeAnswer, isReading)) }
         return line.await()
     }
 
     private inner class Upgrade(
         private val line: CompletableDeferred<Line>,
         private val closeAnswer: Duration?,
+        private val isReading: Boolean,
     ) : OutgoingContent.ProtocolUpgrade() {
         private val hash =
             MessageDigest.getInstance("SHA-1").digest((key + HANDSHAKE_ID).encodeToByteArray())
@@ -189,7 +197,7 @@ internal class Request(
             engineContext: CoroutineContext,
             userContext: CoroutineContext,
         ): Job {
-            val opened = Line(input, output, closeAnswer)
+            val opened = Line(input, output, closeAnswer, isReading)
             openLines.incrementAndGet()
             line.complete(opened)
             return CoroutineScope(engineContext).launch {

@@ -25,7 +25,7 @@
       }
       .debugLabel(isShown: scenarios.areOn)
       .fullScreenCover(item: $openScreen) { screen in
-        screen.example
+        DebugExample(screen: screen)
           .overlay(alignment: .bottomLeading) { closeButton }
           .debugLabel(isShown: scenarios.areOn)
           .preferredColorScheme(isDark.wrappedValue ? .dark : .light)
@@ -48,6 +48,7 @@
       switch choice {
       case .opens: "Opens"
       case .doesNotOpen: "Does not open"
+      case .doesNotMatch: "Does not match the history"
       }
     }
   }

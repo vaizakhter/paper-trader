@@ -1,6 +1,7 @@
 package io.github.vaizakhter.papertrader.storage
 
 import io.github.vaizakhter.papertrader.money.Price
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Instant
 
@@ -27,6 +28,8 @@ internal interface Ledger {
     ): Boolean
 
     suspend fun readCandles(interval: String): SavedCandleSet?
+
+    fun close(): Job
 }
 
 internal sealed interface OpenResult {

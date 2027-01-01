@@ -29,6 +29,11 @@ data class LiveHost(
     val switches: Int,
 )
 
+internal data class Arrival(
+    val price: Price,
+    val tradeId: Long,
+)
+
 class LivePrice(
     private val socket: Socket,
     private val network: Network,
@@ -44,6 +49,8 @@ class LivePrice(
     private val shownPrice = MutableStateFlow(ShownPrice(PriceStatus.Connecting, lastPrice = null))
     private val shownHost = MutableStateFlow(LiveHost(onBackup = false, switches = 0))
 
+    private val newestArrival = MutableStateFlow<Arrival?>(null)
+
     private val interval = MutableStateFlow(START_INTERVAL)
     private val candleBuffer = CandleBuffer()
     private val oneAtATime = Mutex()
@@ -51,7 +58,8 @@ class LivePrice(
     private var memory = PriceMemory()
     private var status: PriceStatus = PriceStatus.Connecting
 
-    // network.online can change and change back before watchNetwork runs, and then no event corrects the status.
+    // network.online can change and change back before watchNetwork runs, and then no event
+    // corrects the status.
     private var handledOnline = network.online.value
     private var connection: Job? = null
     private var timer: Job? = null
@@ -60,6 +68,9 @@ class LivePrice(
     val state: StateFlow<PriceState> = shownState.asStateFlow()
 
     val shown: StateFlow<ShownPrice> = shownPrice.asStateFlow()
+
+    // Every good price, also one equal to the last, which `shown` cannot tell apart.
+    internal val arrivals: StateFlow<Arrival?> = newestArrival.asStateFlow()
 
     val candles: Flow<CandleEvent> = candleBuffer.events
 
@@ -98,6 +109,7 @@ class LivePrice(
     private fun follow(decided: PriceMemory) {
         val before = memory
         memory = decided
+        noteArrival()
         val waitChanged = memory.askedToWaitUntil != before.askedToWaitUntil
         status = nextStatus(status, memory, handledOnline, appStart.elapsedNow(), waitChanged)
         if (memory.onBackup != before.onBackup) {
@@ -116,6 +128,12 @@ class LivePrice(
     }
 
     private fun waitLeftNow(): Duration? = waitLeft(memory, appStart.elapsedNow())
+
+    private fun noteArrival() {
+        val price = memory.lastPrice ?: return
+        val tradeId = memory.lastTradeId ?: return
+        newestArrival.value = Arrival(price, tradeId)
+    }
 
     private suspend fun connect(number: Int) =
         oneAtATime.withLock {
