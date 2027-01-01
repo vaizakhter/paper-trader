@@ -2,8 +2,11 @@ package io.github.vaizakhter.papertrader.chart
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
@@ -102,8 +105,10 @@ class ChartRaceTest {
         chartTest(random = MaxRandom) {
             source.onGet = { _, number ->
                 if (number == 1) {
-                    // In this order the chart reads `online` again only when it is back.
-                    test.launch { network.online.value = true }
+                    // In the chart's own queue, so that it comes before the chart reads the flow.
+                    CoroutineScope(currentCoroutineContext() + Job()).launch {
+                        network.online.value = true
+                    }
                     network.online.value = false
                 }
                 CandleReply.Failed
