@@ -6,27 +6,31 @@ final class DebugPageTests: XCTestCase {
     let app = openedApp()
 
     let row = app.buttons["Debug"]
-    XCTAssertGreaterThan(row.frame.minY, app.staticTexts["sample"].frame.maxY)
-    XCTAssertGreaterThanOrEqual(row.frame.height, Layout.controlHeight)
-    openPage(in: app)
+    XCTAssertGreaterThan(row.frame.minY, app.staticTexts["BTC/USD"].frame.maxY)
+    XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+    // F-81: the row can be tapped where it has no letters too.
+    row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+    XCTAssertTrue(app.switches["Dark"].waitForExistence(timeout: 5))
 
     XCTAssertTrue(app.staticTexts["Screens"].exists)
+    scroll(to: app.switches["Use scenarios"], in: app)
     XCTAssertTrue(app.staticTexts["Scenarios"].exists)
   }
 
-  func testF89EveryStateOpensAndClosesAgain() {
+  func testF89EveryStateOpensItsButtonsDoNothingAndItClosesAgain() {
     let app = openedApp()
-    openPage(in: app)
+    openDebugPage(in: app)
 
     for screen in DebugScreen.allCases {
+      scroll(to: app.buttons[screen.rawValue], in: app)
       app.buttons[screen.rawValue].tap()
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5), screen.rawValue)
-      XCTAssertTrue(
-        inFront("sample", in: app).contains { $0.label == exampleText(of: screen) }, screen.rawValue
-      )
-      let buttons = app.buttons.allElementsBoundByIndex.filter(\.isHittable)
-      XCTAssertEqual(buttons.map(\.label), ["Close debug"], screen.rawValue)
+      if screen == .question { app.alerts.buttons["Cancel"].tap() }
+      tapOwnButtons(in: app)
+      for text in texts(of: screen) {
+        XCTAssertTrue(showsInFront(text, in: app), "\(screen.rawValue): \(text)")
+      }
       XCTAssertGreaterThanOrEqual(close.frame.height, Layout.controlHeight)
       XCTAssertLessThan(close.frame.midX, app.frame.midX)
       XCTAssertGreaterThan(close.frame.minY, app.frame.height * 0.8)
@@ -37,13 +41,13 @@ final class DebugPageTests: XCTestCase {
 
   func testF89LightAndDarkApplyToTheOpenedScreen() throws {
     let app = openedApp()
-    openPage(in: app)
+    openDebugPage(in: app)
 
     // The chart background in "App colours and text sizes".
     for (choice, colour) in [("1", "0B0C0E"), ("0", "F2F3F5"), ("1", "0B0C0E")] {
       let dark = app.switches["Dark"]
       if dark.value as? String != choice { dark.switches.firstMatch.tap() }
-      app.buttons[DebugScreen.sampleOpened.rawValue].tap()
+      app.buttons[DebugScreen.inProfit.rawValue].tap()
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5))
       XCTAssertEqual(try edgeColours(), [colour], "Dark: \(choice)")
@@ -53,107 +57,103 @@ final class DebugPageTests: XCTestCase {
   }
 
   func testF89AnExampleDoesNotOpenTheDatabase() throws {
-    let before = try openings(in: openedApp())
-    _ = openedApp(showing: .sampleOpened)
-    let after = try openings(in: openedApp())
+    let app = openedApp()
+    waitFor("US dollars", in: app)
+    app.terminate()
+    let before = try timeOfSave(in: "paper-trader.db")
 
-    XCTAssertEqual(after, before + 1)
+    let example = openedApp(showing: .inProfit)
+
+    // The real app opens it about 0.3 s after the launch.
+    XCTAssertFalse(example.staticTexts["no text"].waitForExistence(timeout: 3))
+    XCTAssertEqual(try timeOfSave(in: "paper-trader.db"), before)
   }
 
-  func testF91DatabaseThatDoesNotOpen() {
+  func testF91F92F93AScenarioShowsItsProblemAndLeavesTheRealDataAlone() {
     let app = openedApp()
-    openPage(in: app)
-    XCTAssertTrue(app.buttons["Database, Opens"].exists)
+    waitFor("US dollars", in: app)
+    let real = app.staticTexts["total"].label
 
+    openDebugPage(in: app)
     chooseDatabase("Does not open", in: app)
     switchScenarios(in: app)
-    waitForSample("Could not open", in: app)
+    waitFor("Couldn’t open your data", in: app)
+    XCTAssertTrue(showsDebugLabel(app), "F-93: also without a database")
+    // F-94. The price is that of the fake socket, so nothing here comes from Binance.
+    waitFor("$51,075.05", in: app)
 
-    openPage(in: app)
+    openDebugPage(in: app)
+    chooseDatabase("Does not match the history", in: app)
+    waitFor("Let’s check your data", in: app)
+
+    openDebugPage(in: app)
     chooseDatabase("Opens", in: app)
-    waitForSample("Opened: ", in: app)
-  }
+    waitFor("$0.00 since start", in: app)
 
-  // Each file counts its own openings. With one file, the numbers would go on together.
-  func testF92ScenariosHaveTheirOwnDatabase() throws {
-    let app = openedApp()
-    let real = try openings(in: app)
-
-    let debug = try openingsAfterSwitch(in: app)
-    XCTAssertEqual(try openingsAfterSwitch(in: app), real + 1)
-    XCTAssertEqual(try openingsAfterSwitch(in: app), debug + 1)
-    XCTAssertEqual(try openingsAfterSwitch(in: app), real + 2)
+    openDebugPage(in: app)
+    switchScenarios(in: app)
+    waitFor("US dollars", in: app)
+    XCTAssertFalse(showsDebugLabel(app))
+    XCTAssertEqual(app.staticTexts["total"].label, real)
   }
 
   func testF93LabelShowsWhileScenariosAreOnAndARestartTurnsThemOff() {
     let app = openedApp()
     XCTAssertFalse(showsDebugLabel(app))
 
-    openPage(in: app)
+    openDebugPage(in: app)
     switchScenarios(in: app)
-    waitForSample("Opened: ", in: app)
+    waitFor("$51,075.05", in: app)
     XCTAssertTrue(showsDebugLabel(app), "Home")
     // F-77: at least 15 pt.
     XCTAssertGreaterThanOrEqual(
       app.staticTexts["debugLabel"].frame.height, UIFont.systemFont(ofSize: 15).lineHeight - 0.5)
-    openPage(in: app)
+    openDebugPage(in: app)
     XCTAssertTrue(showsDebugLabel(app), "debug page")
-    app.buttons[DebugScreen.sampleOpened.rawValue].tap()
+    app.buttons[DebugScreen.inProfit.rawValue].tap()
     XCTAssertTrue(app.buttons["Close debug"].waitForExistence(timeout: 5))
     XCTAssertTrue(showsDebugLabel(app), "example")
 
     app.terminate()
     let again = openedApp()
     XCTAssertFalse(showsDebugLabel(again))
-    openPage(in: again)
+    openDebugPage(in: again)
+    scroll(to: again.switches["Use scenarios"], in: again)
     XCTAssertEqual(again.switches["Use scenarios"].value as? String, "0")
   }
 
-  private func openPage(in app: XCUIApplication) {
-    app.buttons["Debug"].tap()
-    XCTAssertTrue(app.switches["Use scenarios"].waitForExistence(timeout: 5))
-  }
-
-  private func switchScenarios(in app: XCUIApplication) {
-    app.switches["Use scenarios"].switches.firstMatch.tap()
-  }
-
-  private func chooseDatabase(_ choice: String, in app: XCUIApplication) {
-    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Database'")).firstMatch.tap()
-    app.buttons[choice].tap()
-  }
-
-  private func openingsAfterSwitch(in app: XCUIApplication) throws -> Int {
-    let wasOn = showsDebugLabel(app)
-    openPage(in: app)
-    switchScenarios(in: app)
-    XCTAssertTrue(app.switches["Use scenarios"].waitForNonExistence(timeout: 5))
-    XCTAssertNotEqual(showsDebugLabel(app), wasOn)
-    return try openings(in: app)
-  }
-
   private func showsDebugLabel(_ app: XCUIApplication) -> Bool {
-    inFront("debugLabel", in: app).contains {
-      $0.label == "Debug" && $0.frame.maxY < app.frame.height * 0.2
+    app.staticTexts.matching(identifier: "debugLabel").allElementsBoundByIndex.contains {
+      $0.isHittable && $0.label == "Debug" && $0.frame.maxY < app.frame.height * 0.2
     }
   }
 
-  /// The texts behind a sheet are still in the tree, but nobody can touch them.
-  private func inFront(_ identifier: String, in app: XCUIApplication) -> [XCUIElement] {
-    app.staticTexts.matching(identifier: identifier).allElementsBoundByIndex.filter(\.isHittable)
+  private func tapOwnButtons(in app: XCUIApplication) {
+    for name in ["Try again", "Start fresh"] where app.buttons[name].exists {
+      app.buttons[name].tap()
+      XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1), name)
+    }
   }
 
-  private func waitForSample(_ start: String, in app: XCUIApplication) {
-    let right = NSPredicate(format: "label BEGINSWITH %@", start)
-    wait(for: [expectation(for: right, evaluatedWith: app.staticTexts["sample"])], timeout: 20)
+  private func waitFor(_ text: String, in app: XCUIApplication) {
+    XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 20), text)
   }
 
-  /// The words of the sample screen. No spec has them.
-  private func exampleText(of screen: DebugScreen) -> String {
+  /// From "What Home shows in each state", F-94 and the "Beside the price" column of 2.3.
+  private func texts(of screen: DebugScreen) -> [String] {
     switch screen {
-    case .sampleOpening: "Opening"
-    case .sampleFailed: "Could not open"
-    case .sampleOpened: "Opened: 3"
+    case .newUser: ["$10,000.00", "$0.00 since start", "0.00000000 BTC", "Live"]
+    case .inProfit: ["$10,009.73", "▲ $9.73 since start", "0.00998003 BTC", "Live"]
+    case .atALoss: ["$9,992.05", "▼ $7.95 since start", "0.00963391 BTC", "Live"]
+    case .notLive: ["$10,009.73", "as of 14:32", "$51,075.05", "Reconnecting"]
+    case .opening: ["Practice portfolio", "$51,075.05 ▲", "Live"]
+    case .noPriceYet: ["$10,000.00", "$0.00 since start", "Connecting"]
+    case .cannotOpen, .question: ["Couldn’t open your data", "Nothing was deleted.", "Live"]
+    case .doesNotMatch: ["Let’s check your data", "Nothing was deleted.", "Live"]
+    case .falling: ["$51,075.05 ▼", "Live"]
+    case .waiting: ["as of 14:32", "Waiting"]
+    case .offline: ["as of 14:32", "Offline"]
+    case .busy: ["as of 14:32", "Retry 14:35"]
     }
   }
 }

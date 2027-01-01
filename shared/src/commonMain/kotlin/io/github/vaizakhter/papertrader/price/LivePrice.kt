@@ -23,6 +23,11 @@ private const val SCREEN_CHANGES_PER_SECOND = 4
 private val TIME_BETWEEN_SCREEN_CHANGES = 1.seconds / SCREEN_CHANGES_PER_SECOND
 private val TIME_BETWEEN_INTERVAL_CHANGES = 1.seconds
 
+internal data class Arrival(
+    val price: Price,
+    val tradeId: Long,
+)
+
 class LivePrice(
     private val socket: Socket,
     private val network: Network,
@@ -37,6 +42,8 @@ class LivePrice(
     private val shownState = MutableStateFlow<PriceState>(PriceState.Stopped)
     private val shownPrice = MutableStateFlow(ShownPrice(PriceStatus.Connecting, lastPrice = null))
 
+    private val newestArrival = MutableStateFlow<Arrival?>(null)
+
     private val interval = MutableStateFlow(START_INTERVAL)
     private val candleBuffer = CandleBuffer()
     private val oneAtATime = Mutex()
@@ -44,7 +51,8 @@ class LivePrice(
     private var memory = PriceMemory()
     private var status: PriceStatus = PriceStatus.Connecting
 
-    // network.online can change and change back before watchNetwork runs, and then no event corrects the status.
+    // network.online can change and change back before watchNetwork runs, and then no event
+    // corrects the status.
     private var handledOnline = network.online.value
     private var connection: Job? = null
     private var timer: Job? = null
@@ -53,6 +61,9 @@ class LivePrice(
     val state: StateFlow<PriceState> = shownState.asStateFlow()
 
     val shown: StateFlow<ShownPrice> = shownPrice.asStateFlow()
+
+    // Every good price, also one equal to the last, which `shown` cannot tell apart.
+    internal val arrivals: StateFlow<Arrival?> = newestArrival.asStateFlow()
 
     val candles: Flow<CandleEvent> = candleBuffer.events
 
@@ -83,6 +94,7 @@ class LivePrice(
     private fun follow(decided: PriceMemory) {
         val before = memory
         memory = decided
+        noteArrival()
         status = nextStatus(status, memory, handledOnline, appStart.elapsedNow())
         val isNewConnection = memory.connection != before.connection
         if (isNewConnection || !hasConnection(memory)) connection?.cancel()
@@ -94,6 +106,12 @@ class LivePrice(
             timer = scope.launch { watchTime() }
         }
         updateScreen()
+    }
+
+    private fun noteArrival() {
+        val price = memory.lastPrice ?: return
+        val tradeId = memory.lastTradeId ?: return
+        newestArrival.value = Arrival(price, tradeId)
     }
 
     private suspend fun connect(number: Int) =
