@@ -11,7 +11,10 @@ import io.github.vaizakhter.papertrader.chart.OlderState.Failed
 import io.github.vaizakhter.papertrader.chart.OlderState.Idle
 import io.github.vaizakhter.papertrader.chart.OlderState.Loading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -413,5 +416,43 @@ class OlderCandlesTest {
             assertEquals(Idle, chart.older.value)
             lookAt(0)
             assertEquals(2, pages.size)
+        }
+
+    @Test
+    fun `C-12 a cancelled page that ends late with an error does not fail the new one`() =
+        chartTest {
+            val history = History(1_000)
+            open(history)
+            source.onGet = { address, number ->
+                when (number) {
+                    2 -> {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            withContext(NonCancellable) { delay(1.seconds) }
+                            error("late")
+                        }
+                    }
+
+                    3 -> {
+                        CandleReply.Ok(history.reply(address))
+                    }
+
+                    else -> {
+                        awaitCancellation()
+                    }
+                }
+            }
+            lookAt(0)
+            chart.hide()
+            runCurrent()
+            chart.show()
+            runCurrent()
+            assertEquals(2, pages.size)
+            assertEquals(Loading, chart.older.value)
+
+            pass(2.seconds)
+
+            assertEquals(Loading, chart.older.value)
         }
 }
