@@ -8,11 +8,11 @@
   }
 
   struct DebugRoot: View {
-    @State private var paperTrader: PaperTrader
+    @State private var paperTrader: SampleApp
     @State private var scenarios = ScenarioChoices()
     @State private var isPageOpen = false
 
-    init(paperTrader: PaperTrader) {
+    init(paperTrader: SampleApp) {
       _paperTrader = State(initialValue: paperTrader)
     }
 

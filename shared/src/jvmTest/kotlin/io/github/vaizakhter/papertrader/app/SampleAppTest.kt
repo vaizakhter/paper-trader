@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class PaperTraderTest {
+class SampleAppTest {
     private val file = File.createTempFile("sample", ".db").apply { delete() }
 
     @AfterTest
@@ -43,7 +43,7 @@ class PaperTraderTest {
         runTest {
             var closed = false
             val app =
-                PaperTrader({ closed = true }, StandardTestDispatcher(testScheduler)) {
+                SampleApp({ closed = true }, StandardTestDispatcher(testScheduler)) {
                     error("The database is not opened in this test")
                 }
 
@@ -55,7 +55,7 @@ class PaperTraderTest {
     private suspend fun TestScope.openApp(): SampleState {
         var driver: SqlDriver? = null
         val app =
-            PaperTrader({}, StandardTestDispatcher(testScheduler)) {
+            SampleApp({}, StandardTestDispatcher(testScheduler)) {
                 val opened =
                     JdbcSqliteDriver(
                         "jdbc:sqlite:${file.path}",

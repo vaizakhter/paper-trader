@@ -1,21 +1,21 @@
 package io.github.vaizakhter.papertrader.fakes
 
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
-import io.github.vaizakhter.papertrader.app.PaperTrader
+import io.github.vaizakhter.papertrader.app.SampleApp
 import io.github.vaizakhter.papertrader.app.createPaperTrader
 import io.github.vaizakhter.papertrader.storage.PaperTraderDatabase
 
 enum class DatabaseChoice { OPENS, DOES_NOT_OPEN }
 
 fun restartApp(
-    old: PaperTrader,
+    old: SampleApp,
     scenario: DatabaseChoice?,
-): PaperTrader {
+): SampleApp {
     old.close()
     return if (scenario == null) createPaperTrader() else createScenarioApp(scenario)
 }
 
-private fun createScenarioApp(database: DatabaseChoice): PaperTrader =
+private fun createScenarioApp(database: DatabaseChoice): SampleApp =
     createPaperTrader {
         when (database) {
             DatabaseChoice.OPENS -> {

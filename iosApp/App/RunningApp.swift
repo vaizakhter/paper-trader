@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 
 struct RunningApp: View {
-  let paperTrader: PaperTrader
+  let paperTrader: SampleApp
   @State private var state: SampleState = SampleStateLoading.shared
 
   var body: some View {
