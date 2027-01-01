@@ -35,7 +35,7 @@ class ChartFuzzTest {
             val end = address.substringAfter("endTime=", "").toLongOrNull()
             val good =
                 if (end == null) {
-                    val moved = random.nextInt(-1, 3) * minutes * 60_000L
+                    val moved = random.nextInt(-1, 9) * minutes * 60_000L
                     klinesText(3, minutes, start = CHART_START + moved)
                 } else {
                     klinesText(300, minutes, start = end + 1 - 300 * minutes * 60_000L)

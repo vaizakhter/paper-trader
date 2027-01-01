@@ -157,7 +157,12 @@ class ChartData(
     private fun loadOlderAfter(event: OlderEvent) {
         val before = shownOlder.value
         shownOlder.value = nextOlder(before, event)
-        if (shownOlder.value != before) olderJob = scope.launch { loadOlder(currentInterval) }
+        if (shownOlder.value != before) startOlder()
+    }
+
+    private fun startOlder() {
+        olderJob?.cancel()
+        olderJob = scope.launch { loadOlder(currentInterval) }
     }
 
     private suspend fun loadOlder(interval: String) {
@@ -376,7 +381,7 @@ class ChartData(
     }
 
     private fun useHost(backup: Boolean) {
-        hostNumber++
+        if (backup != onBackup) hostNumber++
         onBackup = backup
         failuresOfHost = 0
     }
@@ -398,10 +403,15 @@ class ChartData(
     }
 
     private fun networkReturned() {
+        if (shownOlder.value == OlderState.Loading) startOlder()
         if (isLoading()) startFetch() else planRetry()
     }
 
     private fun networkLost() {
+        if (shownOlder.value == OlderState.Loading) {
+            olderJob?.cancel()
+            endPage(OlderEvent.PageFailed)
+        }
         if (!isLoading()) return
         stopFetch()
         fetchFailed()

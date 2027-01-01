@@ -618,4 +618,94 @@ class OlderCandlesTest {
             }
         }
     }
+
+    @Test
+    fun `L-21 a page that loses the network fails at once and does not count`() =
+        chartTest {
+            open(History(1_000))
+            source.hold(2)
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+
+            network.online.value = false
+            runCurrent()
+            assertEquals(Failed, chart.older.value)
+            network.online.value = true
+            pass(10.seconds)
+            assertEquals(1, pages.size)
+            retryPages(4)
+
+            assertEquals(listOf(false, false, false, false, true), hosts(pages))
+        }
+
+    @Test
+    fun `L-21 a page that began without a network starts again when it returns`() =
+        chartTest {
+            val history = History(1_000)
+            open(history)
+            network.online.value = false
+            runCurrent()
+            source.hold(2)
+            lookAt(0)
+            assertEquals(Loading, chart.older.value)
+
+            network.online.value = true
+            runCurrent()
+
+            assertEquals(2, pages.size)
+            assertEquals(600, chart.candles.value.size)
+        }
+
+    @Test
+    fun `L-21 rejected replies count and a 429 does not`() {
+        val unreadable = CandleReply.Ok("[[")
+        for ((reply, switches) in listOf(
+            unreadable to true,
+            CandleReply.Refused(429, 1.seconds) to false,
+        )) {
+            chartTest {
+                open(History(1_000))
+                source.onGet = { _, _ -> reply }
+                lookAt(0)
+                repeat(3) {
+                    retryPages(1)
+                    pass(1.seconds)
+                }
+
+                assertEquals(listOf(false, false, false, switches), hosts(pages), "$reply")
+            }
+        }
+    }
+
+    @Test
+    fun `L-21 rejected normal replies count`() =
+        chartTest {
+            source.onGet = { _, _ -> CandleReply.Ok("[[") }
+            chart.show()
+            runCurrent()
+            repeat(3) {
+                chart.retry()
+                runCurrent()
+            }
+
+            assertEquals(listOf(false, false, false, true), hosts(source.addresses))
+        }
+
+    @Test
+    fun `L-21 a page counts when the price joins the host of the candles`() =
+        chartTest {
+            open(History(1_000))
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+            retryPages(2)
+            val page = source.hold(5)
+            retryPages(1)
+            price.switchHost()
+            page.complete(CandleReply.Failed)
+            runCurrent()
+
+            retryPages(3)
+
+            assertEquals(listOf(false, false, false, true, true, true, false), hosts(pages))
+        }
 }
