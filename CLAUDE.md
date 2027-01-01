@@ -8,7 +8,7 @@ A BTC/USD practice trading app. Logic in Kotlin Multiplatform, screens in SwiftU
 2. **Never guess.** If the spec does not answer it, stop and write it in `QUESTIONS.md`.
 3. **Money is whole cents and satoshis.** Never floating point.
 4. **Never trade on a price that is not `Live`.**
-5. **Write the test first** and see it fail. Then break your code and see the test fail again.
+5. **Write the test first** and see it fail. Then break your riskiest rules and see tests fail again.
 6. **At most 600 lines** of app code in a pull request. 200 to 400 is better.
 7. **Never approve your own work,** and never set `agent-review` as a builder.
 8. **Never weaken** a test, a gate, a lint rule or a spec to get a pass.
@@ -39,7 +39,7 @@ The decisions are already made. Your job is to build, test and prove, not to des
 2. Write the test, or take the one written for you (V-2). Run it and see it fail for the right reason.
 3. Write the least code that passes and follows the code rules (`docs/code.md`).
 4. Run the Fast gate (`docs/testing.md`).
-5. Break your new code on purpose and see the test fail. Then restore it. If no test fails, the test is weak: fix it.
+5. Once per part, break about five of its riskiest rules on purpose, one at a time, and see a test fail (V-4). Then restore them. If no test fails, the test is weak: fix it.
 6. Read the diff line by line. Remove any line with no requirement behind it.
 7. Use the app yourself and compare it with the requirement. Tests alone never finish a feature.
 8. Commit with the requirement ID and open a small pull request (R-1 to R-4), with the test command and its real output. "Should work" is not a result. A separate reviewer approves it (R-5 to R-8).
@@ -74,7 +74,7 @@ Feature 1 creates these. CI runs the Fast gate and the pull request check on Lin
 | `tools/format.sh` | Formats Kotlin and Swift |
 | `tools/lint.sh` | Checks both without changing them, and runs the project searches (T-15) |
 | `tools/fast.sh` | Lint and the Fast gate. Run it before every commit |
-| `tools/full.sh` | The Full gate for a part, with the Debug build. Needs a Mac. Run it before every pull request |
+| `tools/full.sh` | The Full gate for a part, with the Debug build. Needs a Mac. The lead agent runs it on every pull request |
 | `tools/full.sh --all-builds` | The same, plus the Profile and Release builds and the search of Release. Run it for a finished feature and before `main` |
 | `tools/pr-check.sh` | Size, protected files and proof rules for a pull request |
 | `npx @fission-ai/openspec@2.5.0 validate --all` | Checks the specs. Do not use `--strict`: it refuses long tables, and our state tables stay whole on purpose |

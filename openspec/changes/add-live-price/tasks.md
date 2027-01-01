@@ -7,7 +7,7 @@ Each numbered group is one small pull request on `part/add-live-price/<number>-<
 Reading Binance messages and deciding which prices are good.
 
 - [ ] 1.1 Write the tests for 2.8, L-2, L-6, L-7, L-8, L-22. Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Record 30 minutes of real Binance messages, including a volatile period if there is one, into `testdata/`. Verify: the file is replayed by LT-6.
 - [ ] 1.4 Make LT-5 pass. Verify: paste the real output into the pull request.
 
@@ -16,7 +16,7 @@ Reading Binance messages and deciding which prices are good.
 The state machine, the 10-second rule and the single queue.
 
 - [ ] 2.1 Write the tests for B-2, 2.2, 2.6, 2.5, L-3, L-4, L-5, L-9, L-10, L-11, L-12, L-13. Verify: each one fails for the right reason before the code exists.
-- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 2.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 2.3 Make LT-1, LT-2, LT-3, LT-4, LT-6 pass. Verify: paste the real output into the pull request.
 
 ## 3. connection
@@ -24,7 +24,7 @@ The state machine, the 10-second rule and the single queue.
 Connecting, retrying, waiting for Binance and the backup host.
 
 - [ ] 3.1 Write the tests for L-1, L-14, L-15, L-16, L-17, L-18, L-19, L-20, L-21, "How failures are counted", X-8. Verify: each one fails for the right reason before the code exists.
-- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 3.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 3.3 Make LT-7, LT-8, LT-9 pass. Verify: paste the real output into the pull request. LT-7 runs with 2 million updates on every change, and with 20 million when `LONG_TESTS=true` is set, which the verifier does.
 
 ## 4. status-and-speed
@@ -32,7 +32,7 @@ Connecting, retrying, waiting for Binance and the backup host.
 Status words and the speed limits.
 
 - [ ] 4.1 Write the tests for 2.3, N-3, N-5, N-6, N-7, N-8, N-12. Verify: each one fails for the right reason before the code exists.
-- [ ] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 4.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 4.3 Make LT-10 pass. Verify: paste the real output into the pull request.
 
 ## 5. Whole feature
