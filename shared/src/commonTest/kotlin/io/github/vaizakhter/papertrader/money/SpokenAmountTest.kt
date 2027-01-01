@@ -30,6 +30,8 @@ class SpokenAmountTest {
 
             assertEquals(SpokenUsd("10${region.thousands}009", "73"), usd)
             assertEquals("0${region.decimalPoint}00998003", btc)
+            val half = spokenBtc(btcText(Satoshis(50_000_000), region))
+            assertEquals("0${region.decimalPoint}50000000", half)
         }
     }
 }

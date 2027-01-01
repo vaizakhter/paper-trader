@@ -33,8 +33,7 @@ struct HomeScreen: View {
   @ViewBuilder private var portfolio: some View {
     switch onEnum(of: state.portfolio) {
     case .loading:
-      HomeTitle()
-      LoadingBars()
+      PortfolioView(portfolio: .hidden, isLoading: true)
     case .ready(let ready):
       PortfolioView(portfolio: ready)
     case .failed(let failed):

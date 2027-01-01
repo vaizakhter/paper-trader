@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PortfolioView: View {
   let portfolio: PortfolioReady
+  var isLoading = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -13,19 +14,26 @@ struct PortfolioView: View {
           .fontWeight(.bold)
           .foregroundStyle(portfolio.isTotalQuiet ? Color.quietText : .mainText)
           .oneLineNumber()
+          .grayBar(isShown: isLoading, width: 190)
         line
           .textSize(.small)
           .fontWeight(.semibold)
+          .hidden(isLoading)
       }
       .accessibilityElement(children: .combine)
       .accessibilityLabel(
-        SpokenWords.item(HomeWords.title, portfolio.spokenTotal.words, spokenLine)
+        isLoading
+          ? HomeWords.title
+          : SpokenWords.item(HomeWords.title, portfolio.spokenTotal.words, spokenLine)
       )
       .accessibilityIdentifier("total")
       VStack(spacing: 0) {
         BalanceRow(
-          name: HomeWords.usd, value: portfolio.usd, spokenValue: portfolio.spokenUsd.words)
+          name: HomeWords.usd, value: portfolio.usd, spokenValue: portfolio.spokenUsd.words
+        )
+        .grayBar(isShown: isLoading, gap: 4.3)
         BalanceRow(name: HomeWords.btc, value: portfolio.btc, spokenValue: portfolio.spokenBtc)
+          .grayBar(isShown: isLoading, gap: 4.3)
       }
       .padding(.top, Layout.balancesTop)
     }

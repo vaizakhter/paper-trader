@@ -4,6 +4,7 @@ import XCTest
 final class ScreenTests: XCTestCase {
   private let normalSize = "UICTContentSizeCategoryL"
   private let largestSize = "UICTContentSizeCategoryAccessibilityXXXL"
+  private var cardTops: [String: CGFloat] = [:]
 
   override func tearDown() async throws {
     XCUIDevice.shared.orientation = .portrait
@@ -44,6 +45,7 @@ final class ScreenTests: XCTestCase {
       if let screen, orientation == .portrait {
         checkSpokenTexts(of: screen, in: app)
         checkButtons(of: screen, in: app)
+        checkCardDoesNotJump(screen, size: size, in: app)
         try checkPicture(of: screen, size: size, mode: mode, in: app)
         if size == largestSize && screen == .cannotOpen { checkItScrolls(app) }
       }
@@ -75,15 +77,36 @@ final class ScreenTests: XCTestCase {
     issue.auditType == .dynamicType && screen == .question
   }
 
+  /// F-78 and "the same layout" of `Loading`. At the largest text, "▲ $9.73 since start" needs a
+  /// line more than "as of 14:32", so in profit the card is lower there.
+  private func checkCardDoesNotJump(
+    _ screen: DebugScreen, size: String, in app: XCUIApplication
+  ) {
+    let card = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'BTC USD'"))
+    let top = card.firstMatch.frame.minY
+    if screen == .notLive { cardTops[size] = top }
+    if screen == .inProfit && size == normalSize { cardTops["profit"] = top }
+    guard screen == .opening else { return }
+    XCTAssertEqual(top, cardTops[size] ?? 0, accuracy: 0.1, size)
+    XCTAssertEqual(cardTops["profit"] ?? 0, cardTops[normalSize] ?? 1, accuracy: 0.1)
+  }
+
   /// The tree also has the texts inside an item, after the items, and VoiceOver skips those.
   private func checkSpokenTexts(of screen: DebugScreen, in app: XCUIApplication) {
     let question = ["Start again with $10,000?", "Your old data is kept on this phone."]
     let all = app.staticTexts.allElementsBoundByIndex.map { (label: $0.label, frame: $0.frame) }
       .filter { !question.contains($0.label) }
     var items: [(label: String, frame: CGRect)] = []
-    for text in all where !items.contains(where: { $0.frame.contains(text.frame.center) }) {
-      items.append(text)
+    var inside: [String] = []
+    for text in all {
+      if items.contains(where: { $0.frame.contains(text.frame.center) }) {
+        inside.append(text.label)
+      } else {
+        items.append(text)
+      }
     }
+    XCTAssertEqual(inside, textsInsideItems(of: screen), screen.rawValue)
+    XCTAssertEqual(app.images.allElementsBoundByIndex.map(\.label), [], screen.rawValue)
     XCTAssertEqual(items.map(\.label), spokenTexts(of: screen), screen.rawValue)
     let tops = items.map(\.frame.minY)
     XCTAssertEqual(tops, tops.sorted(), screen.rawValue)
@@ -119,6 +142,34 @@ final class ScreenTests: XCTestCase {
     case .waiting: saved + ["\(price), waiting"]
     case .offline: saved + ["\(price), offline"]
     case .busy: saved + ["\(price), retry 14:35"]
+    }
+  }
+
+  /// "Home layout", with the values of "What Home shows in each state" and 2.3.
+  private func textsInsideItems(of screen: DebugScreen) -> [String] {
+    let balances = ["US dollars", "$9,500.00", "Bitcoin", "0.00998003 BTC"]
+    let new = [
+      "Practice portfolio", "$10,000.00", "$0.00 since start", "US dollars", "$10,000.00",
+      "Bitcoin", "0.00000000 BTC",
+    ]
+    let profit = ["Practice portfolio", "$10,009.73", "▲ $9.73 since start"] + balances
+    let saved = ["Practice portfolio", "$10,009.73", "as of 14:32"] + balances
+    let live = ["BTC/USD", "Live", "$51,075.05 ▲"]
+    return switch screen {
+    case .newUser: new + live
+    case .inProfit: profit + live
+    case .falling: profit + ["BTC/USD", "Live", "$51,075.05 ▼"]
+    case .atALoss:
+      [
+        "Practice portfolio", "$9,992.05", "▼ $7.95 since start", "US dollars", "$9,500.00",
+        "Bitcoin", "0.00963391 BTC",
+      ] + live
+    case .notLive: saved + ["BTC/USD", "Reconnecting", "$51,075.05"]
+    case .noPriceYet: new + ["BTC/USD", "Connecting", " "]
+    case .opening, .cannotOpen, .doesNotMatch, .question: live
+    case .waiting: saved + ["BTC/USD", "Waiting", "$51,075.05"]
+    case .offline: saved + ["BTC/USD", "Offline", "$51,075.05"]
+    case .busy: saved + ["BTC/USD", "Retry 14:35", "$51,075.05"]
     }
   }
 
