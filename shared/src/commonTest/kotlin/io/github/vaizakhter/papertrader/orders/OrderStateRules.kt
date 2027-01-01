@@ -52,29 +52,50 @@ private fun nameFor(
     return options.single { it in names }
 }
 
-private fun afterCancel(state: OrderState): String =
-    when {
-        state !is ConfirmOff -> "Ready"
-        state.reason == Reason.PriceLost -> "Blocked"
-        else -> "Invalid"
-    }
+private fun afterCancel(state: OrderState): String {
+    if (state !is ConfirmOff) return "Ready"
+    return if (state.reason == Reason.PriceLost) "Blocked" else "Invalid"
+}
 
 private fun marketOf(event: OrderEvent): Market? =
     when (event) {
         is TicketEvent.PriceFresh -> event.market
+
         is TicketEvent.Dismiss -> event.market
-        else -> null
+
+        is TicketEvent.InputCleared,
+        is TicketEvent.InputInvalid,
+        is TicketEvent.InputValid,
+        is TicketEvent.PriceStale,
+        is TicketEvent.Cancel,
+        is OrderEvent.Review,
+        is OrderEvent.Confirm,
+        is OrderEvent.SaveOK,
+        is OrderEvent.SaveFailed,
+        is OrderEvent.SaveUnknown,
+        is OrderEvent.RuleFailed,
+        -> null
     }
 
 private fun askedIn(state: OrderState): OrderInput? =
     when (state) {
         is Invalid -> state.input
+
         is OrderState.Blocked -> state.input
+
         is OrderState.Ready -> state.input
+
         is OrderState.Confirming -> inputOf(state.order)
+
         is ConfirmOff -> inputOf(state.order)
+
         is OrderState.Rejected -> inputOf(state.order)
-        else -> null
+
+        is OrderState.Empty,
+        is OrderState.Submitting,
+        is OrderState.Filled,
+        is OrderState.Unknown,
+        -> null
     }
 
 internal fun inputOf(order: OrderRequest) = OrderInput(order.side, order.amount, order.wholeBalance)

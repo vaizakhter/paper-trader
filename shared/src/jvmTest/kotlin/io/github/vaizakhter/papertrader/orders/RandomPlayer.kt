@@ -91,8 +91,18 @@ internal class RandomPlayer(
     private fun reasonIn(state: OrderState): Reason? =
         when (state) {
             is OrderState.Invalid -> state.reason
+
             is OrderState.ConfirmOff -> state.reason
-            else -> null
+
+            is OrderState.Empty,
+            is OrderState.Blocked,
+            is OrderState.Ready,
+            is OrderState.Confirming,
+            is OrderState.Submitting,
+            is OrderState.Filled,
+            is OrderState.Rejected,
+            is OrderState.Unknown,
+            -> null
         }
 
     private fun newPrice() {
