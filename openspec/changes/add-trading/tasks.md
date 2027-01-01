@@ -6,6 +6,8 @@ Each numbered group is one small pull request on `part/add-trading/<number>-<nam
 
 The order ticket: amounts, units, percentages and when the button works.
 
+Two pull requests: 1a is `orders/Ticket.kt`, without a screen: F-10, F-47, F-48, F-50, `wholeBalance`, and F-97 with an amount typed. 1b is the sheet on the Bitcoin screen and what 3.1a says about connecting the engine.
+
 - [ ] 1.1 Write the tests for "Order ticket layout", F-10, F-12, F-46, F-47, F-48, F-49, F-50, F-51, F-52, F-54, X-14, F-97 with an amount typed, and that only the 100% Sell button sets `wholeBalance`. Verify: each one fails for the right reason before the code exists.
 - [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 Add the new states and Scenarios to the debug page. Verify: each state opens, and its screenshots are in the pull request.
