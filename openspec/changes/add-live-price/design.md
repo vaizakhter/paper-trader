@@ -32,11 +32,26 @@ class LivePrice(
     dispatcher: CoroutineDispatcher, random: Random, symbol: String,
 ) {
     val state: StateFlow<PriceState>          // for screens, at most 4 changes a second
+    val shown: StateFlow<ShownPrice>          // the words of 2.3, as often as state
     val candles: Flow<CandleEvent>            // passed on to the chart, never read here
     suspend fun takePrice(): Price?           // the newest good price, or null if not Live
     fun enterForeground()
     fun enterBackground()
     fun changeInterval(interval: String)      // "15m" until it is called. A reconnect keeps the last one
+}
+data class ShownPrice(
+    val status: PriceStatus,
+    val lastPrice: Price?,                    // the newest good price since the app started. Live only if status is Live
+)
+sealed interface PriceStatus {
+    data object Connecting : PriceStatus      // no good price since the app started, and not connected
+    data object Live : PriceStatus
+    data object Waiting : PriceStatus         // connected, no good price
+    data object Reconnecting : PriceStatus    // had a good price, and is not connected
+    data object Offline : PriceStatus         // wins over Busy, Connecting and Reconnecting
+    // left is counted when the status begins. The clock time for "Retry 14:35" is worked out once from it,
+    // outside price/ (L-10), and rounded up to the next full minute.
+    data class Busy(val left: Duration) : PriceStatus
 }
 sealed interface CandleEvent {
     data class Update(val update: CandleUpdate) : CandleEvent
@@ -102,7 +117,7 @@ interface Socket {
 sealed interface SocketEvent {
     data object Open : SocketEvent
     data class Text(val text: String) : SocketEvent   // a binary message arrives as "": unreadable (L-6)
-    // Any answer that does not open the connection, for example 429, 418, 403, 451 or 5xx. A redirect is not followed.
+    // Any answer that refuses the connection, for example 429, 418, 403, 451 or 5xx. A 101 that does not open is Closed. A redirect is not followed.
     // retryAfter is null if it is missing or is not a whole number of seconds, such as a date (L-20: then 60 s).
     data class Refused(val status: Int, val retryAfter: Duration?) : SocketEvent
     data object Closed : SocketEvent          // also any error
