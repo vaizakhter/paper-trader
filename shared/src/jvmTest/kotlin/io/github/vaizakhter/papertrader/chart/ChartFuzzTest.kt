@@ -35,7 +35,8 @@ class ChartFuzzTest {
             val end = address.substringAfter("endTime=", "").toLongOrNull()
             val good =
                 if (end == null) {
-                    klinesText(3, minutes)
+                    val moved = random.nextInt(-1, 3) * minutes * 60_000L
+                    klinesText(3, minutes, start = CHART_START + moved)
                 } else {
                     klinesText(300, minutes, start = end + 1 - 300 * minutes * 60_000L)
                 }
@@ -116,6 +117,8 @@ class ChartFuzzTest {
         val candles = chart.candles.value
         assertTrue(candles.all { it.interval == chosen }, "$label: not only $chosen")
         assertEquals(candles.map { it.start }.distinct().sorted(), candles.map { it.start }, label)
+        val steps = candles.zipWithNext { a, b -> b.start - a.start }
+        assertTrue(steps.all { it == MINUTES.getValue(chosen).minutes }, "$label: a hole")
         val isShown = chart.state.value in listOf(ChartState.Ready, ChartState.Outdated)
         assertTrue(!isShown || candles.isNotEmpty(), "$label: no candles")
     }

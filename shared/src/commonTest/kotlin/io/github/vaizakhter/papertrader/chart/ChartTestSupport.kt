@@ -197,15 +197,13 @@ internal class TestSource : CandleSource {
     val cancelled = mutableListOf<Int>()
     private val held = mutableMapOf<Int, CompletableDeferred<CandleReply>>()
     private var calls = 0
-    var onGet: suspend (String, Int) -> CandleReply = { _, number ->
-        held.remove(number)?.await() ?: CandleReply.Failed
-    }
+    var onGet: suspend (String, Int) -> CandleReply = { _, _ -> CandleReply.Failed }
 
     override suspend fun get(address: String): CandleReply {
         val number = ++calls
         addresses += address
         return try {
-            onGet(address, number)
+            held.remove(number)?.await() ?: onGet(address, number)
         } catch (cancelled: CancellationException) {
             this.cancelled += number
             throw cancelled

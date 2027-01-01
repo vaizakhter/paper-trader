@@ -492,4 +492,128 @@ class OlderCandlesTest {
             }
         }
     }
+
+    private fun ChartSetup.retryPages(times: Int) =
+        repeat(times) {
+            chart.retryOlder()
+            runCurrent()
+        }
+
+    private fun hosts(addresses: List<String>) = addresses.map { "https://api.binance.com" in it }
+
+    @Test
+    fun `L-21 a page that failed on the old host does not count for the new one`() =
+        chartTest {
+            open(History(1_000))
+            val page = source.hold(2)
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+            price.switchHost()
+            page.complete(CandleReply.Failed)
+            runCurrent()
+            assertEquals(Failed, chart.older.value)
+
+            retryPages(4)
+
+            assertEquals(listOf(false, true, true, true, false), hosts(pages))
+        }
+
+    @Test
+    fun `L-21 a good page of the old host does not clear failures of the new one`() =
+        chartTest {
+            val history = History(1_000)
+            open(history)
+            val page = source.hold(2)
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+            price.switchHost()
+            price.sendReload()
+            chart.retry()
+            runCurrent()
+            page.complete(CandleReply.Ok(history.reply(pages[0])))
+            runCurrent()
+            assertEquals(600, chart.candles.value.size)
+
+            repeat(2) {
+                chart.retry()
+                runCurrent()
+            }
+
+            val fetches = source.addresses.filter { "endTime" !in it }
+            assertEquals(listOf(false, true, true, true, false), hosts(fetches))
+        }
+
+    @Test
+    fun `L-21 a normal fetch of the old host does not count for the new one`() =
+        chartTest {
+            open(History(1_000))
+            val fetch = source.hold(3)
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+            price.sendReload()
+            retryPages(2)
+            fetch.complete(CandleReply.Failed)
+            runCurrent()
+
+            retryPages(3)
+
+            assertEquals(listOf(false, false, false, true, true, true), hosts(pages))
+        }
+
+    @Test
+    fun `L-21 a good page clears the failures before it`() =
+        chartTest {
+            val history = History(1_000)
+            open(history)
+            source.onGet = { _, number ->
+                if (number == 4) CandleReply.Ok(history.reply(pages.last())) else CandleReply.Failed
+            }
+            lookAt(0)
+            retryPages(2)
+            assertEquals(Idle, chart.older.value)
+            lookAt(0)
+            retryPages(2)
+
+            assertEquals(List(6) { false }, hosts(pages))
+        }
+
+    @Test
+    fun `C-43 Retry asks for no page when a live candle brought the chart to 3000`() =
+        chartTest {
+            val history = History(2_999)
+            store.saved["15m"] = SavedCandles(clock.time, history.candles(0))
+            open(history)
+            source.onGet = { _, _ -> CandleReply.Failed }
+            lookAt(0)
+            val final =
+                chart.candles.value
+                    .last()
+                    .copy(finished = true)
+            price.send(final)
+            price.send(final.copy(start = final.start + 15.minutes, finished = false))
+            assertEquals(3_000, chart.candles.value.size)
+
+            retryPages(1)
+
+            assertEquals(1, pages.size)
+            assertEquals(End, chart.older.value)
+        }
+
+    @Test
+    fun `SM-8 leaving keeps the end and a failure`() {
+        for ((size, state) in listOf(350 to End, 1_000 to Failed)) {
+            chartTest {
+                val history = History(size)
+                open(history)
+                if (state == Failed) source.onGet = { _, _ -> CandleReply.Failed }
+                lookAt(0)
+                assertEquals(state, chart.older.value)
+
+                chart.hide()
+                runCurrent()
+
+                assertEquals(state, chart.older.value)
+            }
+        }
+    }
 }

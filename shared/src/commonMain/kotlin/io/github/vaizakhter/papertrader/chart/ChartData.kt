@@ -67,6 +67,7 @@ class ChartData(
     private var leftEdge: Instant? = null
     private var failures = 0
     private var failuresOfHost = 0
+    private var hostNumber = 0
     private var onBackup = price.host.value.onBackup
     private var hostSwitchesSeen = price.host.value.switches
 
@@ -160,39 +161,33 @@ class ChartData(
     }
 
     private suspend fun loadOlder(interval: String) {
+        waitForBinance()
+        if (shownCandles.value.size >= MOST_CANDLES) return endPage(OlderEvent.PageLast)
         val oldest = shownCandles.value.first().start
-        val reply = requestPage(interval, oldest)
-        val page = (reply as? CandleReply.Ok)?.let { readOlderPage(it.text, interval, oldest) }
-        if (page == null) {
-            countFailureOfHost()
-            shownOlder.value = nextOlder(shownOlder.value, OlderEvent.PageFailed)
-            return
+        val host = hostNumber
+        val reply = request(klinesAddress(symbol, interval, onBackup, before = oldest))
+        currentCoroutineContext().ensureActive()
+        val asked = (reply as? CandleReply.Refused)?.let { askedToWait(it.status, it.retryAfter) }
+        if (asked != null) {
+            // A 429 or 418 is not a failed page: it waits and asks again (L-20).
+            price.restAskedToWait(asked)
+            return loadOlder(interval)
         }
-        failuresOfHost = 0
+        val page = (reply as? CandleReply.Ok)?.let { readOlderPage(it.text, interval, oldest) }
+        countForHost(host, isGood = page != null)
+        if (page == null) return endPage(OlderEvent.PageFailed)
         val shown = shownCandles.value
         // A normal fetch during the wait can have added candles at the start.
         val older = page.filter { it.start < shown.first().start }
         val room = (MOST_CANDLES - shown.size).coerceAtLeast(0)
         shownCandles.value = older.takeLast(room) + shown
         val isLast = page.size < CANDLE_LIMIT || shownCandles.value.size >= MOST_CANDLES
-        shownOlder.value =
-            nextOlder(shownOlder.value, if (isLast) OlderEvent.PageLast else OlderEvent.PageOk)
+        endPage(if (isLast) OlderEvent.PageLast else OlderEvent.PageOk)
         loadOlderNearStart()
     }
 
-    // A 429 or 418 is not a failed page: it waits and asks again (L-20).
-    private suspend fun requestPage(
-        interval: String,
-        oldest: Instant,
-    ): CandleReply {
-        while (true) {
-            waitForBinance()
-            val reply = request(klinesAddress(symbol, interval, onBackup, before = oldest))
-            currentCoroutineContext().ensureActive()
-            val refused = reply as? CandleReply.Refused ?: return reply
-            val asked = askedToWait(refused.status, refused.retryAfter) ?: return reply
-            price.restAskedToWait(asked)
-        }
+    private fun endPage(event: OlderEvent) {
+        shownOlder.value = nextOlder(shownOlder.value, event)
     }
 
     private fun resetOlder() {
@@ -286,20 +281,24 @@ class ChartData(
         interval: String,
     ) {
         waitForBinance()
+        val host = hostNumber
         val reply = request(klinesAddress(symbol, interval, onBackup))
         if (number != fetchNumber) return
         when (reply) {
             is CandleReply.Ok -> {
                 val candles = readKlines(reply.text, interval)
+                countForHost(host, isGood = candles != null)
                 if (candles == null) fetchFailed() else fetchSucceeded(interval, candles)
             }
 
             is CandleReply.Refused -> {
                 val asked = askedToWait(reply.status, reply.retryAfter)
+                if (asked == null) countForHost(host, isGood = false)
                 if (asked == null) fetchFailed() else askedToWaitFor(asked)
             }
 
             CandleReply.Failed -> {
+                countForHost(host, isGood = false)
                 fetchFailed()
             }
         }
@@ -332,7 +331,6 @@ class ChartData(
         showCandles(interval, fetched.copy(candles = joined))
         move(ChartEvent.LoadOk)
         failures = 0
-        failuresOfHost = 0
         loadOlderNearStart()
         withContext(NonCancellable) { save(interval, fetched) }
     }
@@ -361,16 +359,26 @@ class ChartData(
         move(ChartEvent.LoadFailed)
         planRetry(waitAfter(failures, random))
         failures++
-        countFailureOfHost()
     }
 
-    private fun countFailureOfHost() {
-        if (!network.online.value) return
-        failuresOfHost++
-        if (failuresOfHost == FAILURES_TO_SWITCH_HOST) {
+    // A request can end after the host changed, and then it says nothing about the new one (L-21).
+    private fun countForHost(
+        host: Int,
+        isGood: Boolean,
+    ) {
+        if (host != hostNumber) return
+        if (isGood) {
             failuresOfHost = 0
-            onBackup = !onBackup
+        } else if (network.online.value) {
+            failuresOfHost++
         }
+        if (failuresOfHost == FAILURES_TO_SWITCH_HOST) useHost(!onBackup)
+    }
+
+    private fun useHost(backup: Boolean) {
+        hostNumber++
+        onBackup = backup
+        failuresOfHost = 0
     }
 
     private fun planRetry(wait: Duration = Duration.ZERO) {
@@ -385,8 +393,7 @@ class ChartData(
 
     private fun joinHost(host: LiveHost) {
         hostSwitchesSeen = host.switches
-        onBackup = host.onBackup
-        failuresOfHost = 0
+        useHost(host.onBackup)
         if (isLoading()) startFetch()
     }
 
