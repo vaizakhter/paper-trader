@@ -29,7 +29,7 @@ From top to bottom. Do not add, remove or reorder parts.
  +-----------------------------------+     opens the Order history page (F-64)
 ```
 
-There is no Buy or Sell on Home and no tab bar. The page scrolls only when it does not fit.
+Before the first price of all, the card shows "Connecting" and its price line is empty but keeps its height. There is no Buy or Sell on Home and no tab bar. The page scrolls only when it does not fit.
 
 #### Scenario: Example
 
@@ -184,6 +184,8 @@ The app MUST match everything below.
 | X-16: balances do not match the history | Let’s check your data | Nothing was deleted. | Try again, Start fresh |
 | Start fresh was tapped | Start again with $10,000? | Your old data is kept on this phone. | Start fresh, Cancel |
 
+The number in the question follows the region (F-96), such as "Start again with $10.000?".
+
 The first two use the amber Waiting icon and the style in F-58. Try again is the main button. The question is a standard iOS alert, with Start fresh in the system's warning style. VoiceOver reads the title and line as soon as they appear.
 
 #### Scenario: Example
@@ -220,7 +222,7 @@ MUST: Colour is never the only sign. Changes have ▲ or ▼, status has words, 
 
 ### Requirement: F-80 VoiceOver order and words
 
-MUST: VoiceOver on Home reads, in order: "Practice portfolio, 10,009 dollars 73, up 9 dollars 73 since start", "US dollars, 9,500 dollars", "Bitcoin, 0.00998003", "BTC USD, 51,075 dollars, live, button", "Order history, button". On the Bitcoin screen: Back, the title, the price and status, the chart (C-37), the time tabs, Buy, Sell. It does not read each price change.
+MUST: VoiceOver on Home reads, in order: "Practice portfolio, 10,009 dollars 73, up 9 dollars 73 since start", "US dollars, 9,500 dollars", "Bitcoin, 0.00998003", "BTC USD, 51,075 dollars, live, button", "Order history, button". The price on the card is read without its cents, and every other amount with them, unless they are 0. On the Bitcoin screen: Back, the title, the price and status, the chart (C-37), the time tabs, Buy, Sell. It does not read each price change.
 
 #### Scenario: VoiceOver order and words
 
