@@ -708,4 +708,31 @@ class OlderCandlesTest {
 
             assertEquals(listOf(false, false, false, true, true, true, false), hosts(pages))
         }
+
+    @Test
+    fun `L-20 L-21 a page that waited for a 429 counts for the host it then uses`() =
+        chartTest {
+            open(History(1_000))
+            val page = source.hold(2)
+            val fetch = source.hold(5)
+            source.onGet = { address, number ->
+                if ("endTime" !in address && number > 5) awaitCancellation()
+                CandleReply.Failed
+            }
+            lookAt(0)
+            price.sendReload()
+            repeat(2) {
+                chart.retry()
+                runCurrent()
+            }
+            page.complete(CandleReply.Refused(429, 5.seconds))
+            runCurrent()
+            fetch.complete(CandleReply.Failed)
+            runCurrent()
+
+            pass(5.seconds)
+            retryPages(3)
+
+            assertEquals(listOf(false, true, true, true, false), hosts(pages))
+        }
 }
