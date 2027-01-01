@@ -43,6 +43,9 @@ class LivePrice(
 
     private var memory = PriceMemory()
     private var status: PriceStatus = PriceStatus.Connecting
+
+    // network.online can change and change back before watchNetwork runs, and then no event corrects the status.
+    private var handledOnline = network.online.value
     private var connection: Job? = null
     private var timer: Job? = null
     private var screenUpdate: Job? = null
@@ -80,7 +83,7 @@ class LivePrice(
     private fun follow(decided: PriceMemory) {
         val before = memory
         memory = decided
-        status = nextStatus(status, memory, network.online.value, appStart.elapsedNow())
+        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow())
         val isNewConnection = memory.connection != before.connection
         if (isNewConnection || !hasConnection(memory)) connection?.cancel()
         if (isNewConnection) {
@@ -128,6 +131,7 @@ class LivePrice(
 
     private suspend fun watchNetwork() {
         network.online.collect { online ->
+            handledOnline = online
             if (online) {
                 follow(networkReturns(memory, appStart.elapsedNow()))
             } else {

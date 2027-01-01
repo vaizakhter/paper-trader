@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,7 +60,7 @@ class BinanceSocketEndTest {
 
     @Test
     fun `LT-8 a server that answers no handshake is one Closed`() {
-        val nobody = ServerSocket(0).use { it.localPort }
+        val nobody = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val addresses: Map<String, (FakeBinance) -> String> =
             mapOf(
                 "nobody listens" to { "ws://127.0.0.1:$nobody$STREAM" },
@@ -76,7 +77,7 @@ class BinanceSocketEndTest {
 
     @Test
     fun `LT-8 a drop during the handshake is one Closed`() =
-        ServerSocket(0).use { server ->
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             socketTest {
                 val connection = connect(address = "ws://127.0.0.1:${server.localPort}$STREAM")
 
