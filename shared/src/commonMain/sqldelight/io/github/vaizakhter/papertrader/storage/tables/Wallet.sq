@@ -1,0 +1,18 @@
+CREATE TABLE wallet (
+    usd INTEGER NOT NULL CHECK (usd >= 0),
+    btc INTEGER NOT NULL CHECK (btc >= 0),
+    last_price INTEGER,
+    last_price_at INTEGER
+);
+
+start:
+INSERT INTO wallet (usd, btc) VALUES (?, ?);
+
+read:
+SELECT usd, btc, last_price, last_price_at FROM wallet;
+
+saveLastPrice:
+UPDATE wallet SET last_price = ?, last_price_at = ?;
+
+saveTrade:
+UPDATE wallet SET usd = ?, btc = ?, last_price = ?, last_price_at = ?;
