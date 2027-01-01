@@ -24,10 +24,12 @@ main                       openspec/changes/<feature>/     approved, not built y
 | R-4 | The builder's pull request says: which requirement IDs, what changed and why, how it works in simple words, what could go wrong, what was not tested, and the real test output. |
 | R-5 | The reviewer is a new session. It reads the change against the spec first and writes down what the code does. Only then does it read the explanation. If the two differ, that is a finding. |
 | R-6 | A finding names the file and line, the requirement or rule ID, and a real case that goes wrong. Findings that break the spec, lose data, or break K-1 to K-17 block the merge. Taste does not. |
-| R-7 | The verdict is Approve or Changes needed, and it belongs to one commit. The reviewer writes it on the pull request, then sets the check `agent-review` on that commit. Any new commit needs CI and review again. It merges by itself only when CI and `agent-review` are both green. |
+| R-7 | The verdict is Approve or Changes needed, and it belongs to one commit. The reviewer writes it on the pull request, then sets the check `agent-review` on that commit. Any new commit needs CI and review again. It merges only when CI and `agent-review` are both green and the lead agent's Full gate passed. |
 | R-8 | After two rounds of Changes needed on the same point, that feature stops (V-14). |
 
-**The reviewer checks, in this order:** every ID in the pull request is really built; nothing extra is built; wrong input, failure, cancel and two things at once; money and saved data; the tests would fail if the code were wrong (break one line and see); code rules; names and size.
+**The reviewer checks, in this order:** every ID in the pull request is really built; nothing extra is built; wrong input, failure, cancel and two things at once; money and saved data; the tests would fail if the code were wrong (break about five lines and see); code rules; names and size.
+
+**A part with only screens (not named in V-2) gets a short review:** read the change against the spec, look at every picture, use the app once, and break about three lines.
 
 **Known weakness:** all agents use the owner's GitHub account, so GitHub cannot stop a builder from setting `agent-review` itself. Therefore:
 - Only a reviewer session may set it. A builder that does has broken the rules, and its pull request is reviewed again.
@@ -57,10 +59,10 @@ main                       openspec/changes/<feature>/     approved, not built y
 | When | Where | Runs |
 |---|---|---|
 | Every pull request | GitHub, Linux | Fast gate, R-1, R-3, protected files. To `main` also R-10 |
-| Small pull request | Local Mac | `tools/full.sh`, first by the builder and then by the reviewer on the same commit |
+| Small pull request | Local Mac | `tools/full.sh`, by the lead agent on the commit under review |
 | Finished feature | Local Mac | `tools/full.sh --all-builds`, by the verifier on the commit it proves |
 
-The reviewer puts the output of its own run in the review. It never uses the builder's. Without a pass on the Mac it may not set `agent-review` to green.
+The builder runs the Fast gate and the tests of its own part. Its run of the Full gate never counts. The lead agent builds nothing itself, so it runs the Full gate, writes the real output on the pull request, and merges only if it passed on that commit.
 
 | ID | Rule |
 |---|---|

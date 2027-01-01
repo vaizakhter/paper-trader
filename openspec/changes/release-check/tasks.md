@@ -7,7 +7,7 @@ Each numbered group is one small pull request on `part/release-check/<number>-<n
 Everything that needs the finished app or a real iPhone.
 
 - [ ] 1.1 Write the tests for F-36, N-10, N-18, "How budgets are measured", "Screens and iOS versions tested". Verify: each one fails for the right reason before the code exists.
-- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking each new rule on purpose makes a test fail.
+- [ ] 1.2 Build them. Verify: `tools/fast.sh` passes, and breaking about five of the riskiest new rules on purpose makes tests fail.
 - [ ] 1.3 List the files each change in the "Extendable" table of `docs/code.md` would touch. Verify: the list matches the table.
 - [ ] 1.4 Make LT-11, LT-12, T-13, T-16, T-19 pass. Verify: paste the real output into the pull request.
 

@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 9 of 10. Needs: 8 add-chart-drawing.
+Feature 10 of 11. Needs: 9 add-chart-drawing.
 
 ## Why
 

@@ -68,14 +68,15 @@ No rule makes code free of bugs. These make bugs harder to write and easier to s
 | 2 | `add-money-and-saved-data` | 1 |
 | 3 | `add-live-price` | 1 |
 | 4 | `add-home` | 2, 3 |
-| 5 | `add-bitcoin-screen`: screen and candle data, without the drawn chart | 3 |
+| 5 | `add-bitcoin-screen`: the screen, with a placeholder for the chart | 3, 4 |
 | 6 | `add-trading`: ticket, confirm, results, banner | 2, 3, 5 |
 | 7 | `add-order-history` | 2, 6 |
-| 8 | `add-chart-drawing`: drawing, gestures, and Home's small candles | 5 |
-| 9 | `add-full-screen-chart`: full screen, ruler and tools | 8 |
-| 10 | `release-check`: every gate, real iPhone, README | All |
+| 8 | `add-candle-data`: loading, joining and saving candles | 3 |
+| 9 | `add-chart-drawing`: drawing, gestures, and Home's small candles | 4, 5, 8 |
+| 10 | `add-full-screen-chart`: full screen, ruler and tools | 9 |
+| 11 | `release-check`: every gate, real iPhone, README | All |
 
-Each feature adds its own states and Scenarios to the debug page. Features 2 and 3 can run at the same time. Until feature 8, the Bitcoin screen shows the chart placeholder and Home's card shows no candles.
+Each feature adds its own states and Scenarios to the debug page. Features 2 and 3 can run at the same time. Until feature 9, the Bitcoin screen shows the chart placeholder and Home's card shows no candles.
 
 **Extendable** means that a likely change touches few files. Before each release, check this table against the code by listing the files each change would touch. Do not build any of these changes.
 

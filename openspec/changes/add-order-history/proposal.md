@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 7 of 10. Needs: 2 add-money-and-saved-data, 6 add-trading.
+Feature 7 of 11. Needs: 2 add-money-and-saved-data, 6 add-trading.
 
 ## Why
 

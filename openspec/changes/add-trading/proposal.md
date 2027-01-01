@@ -1,6 +1,6 @@
 # Proposal
 
-Feature 6 of 10. Needs: 2 add-money-and-saved-data, 3 add-live-price, 5 add-bitcoin-screen.
+Feature 6 of 11. Needs: 2 add-money-and-saved-data, 3 add-live-price, 5 add-bitcoin-screen.
 
 ## Why
 
