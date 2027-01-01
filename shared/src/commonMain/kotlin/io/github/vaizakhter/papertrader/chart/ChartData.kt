@@ -148,7 +148,7 @@ class ChartData(
     private fun loadOlderNearStart() {
         val edge = leftEdge ?: return
         val candles = shownCandles.value
-        if (shownState.value != ChartState.Ready || candles.size >= MOST_CANDLES) return
+        if (shownState.value != ChartState.Ready) return
         if (candles.count { it.start < edge } < CANDLES_TO_THE_LEFT) {
             loadOlderAfter(OlderEvent.NearStart)
         }
