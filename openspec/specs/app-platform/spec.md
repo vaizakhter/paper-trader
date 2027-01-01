@@ -101,7 +101,7 @@ The app MUST match everything below.
 
 The candles and the Buy and Sell buttons on the Bitcoin screen use these colours too (3.9).
 
-Use the iOS system font with equal-width digits, so prices do not shake. Amount 22 pt, filled quantity 32 pt, rows 15 to 16 pt. No text is smaller than 15 pt, except chart labels at 13 pt (F-77). These are the sizes at the iPhone's normal text size. All text follows the user's text size, also when it is smaller. Side margin 20 pt. Main buttons 54 to 56 pt high, every other control at least 44 pt.
+Use the iOS system font with equal-width digits, so prices do not shake. Total on Home 38 pt, amount 22 pt, filled quantity 32 pt, rows 15 to 16 pt. No text is smaller than 15 pt, except chart labels at 13 pt (F-77). These are the sizes at the iPhone's normal text size. All text follows the user's text size, also when it is smaller. Side margin 20 pt. Main buttons 54 to 56 pt high, every other control at least 44 pt.
 
 #### Scenario: Example
 
