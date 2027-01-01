@@ -132,7 +132,8 @@ final class TicketTests: XCTestCase {
     XCTAssertTrue(app.buttons["Enter an amount"].waitForExistence(timeout: 5))
   }
 
-  // F-48: $500 is 0.00978951 BTC, and that is $499.99 when it is read back, both rounded down.
+  // F-48: $500 buys 0.00978951 BTC, which costs $500.00 (a buy rounds up); switching back shows
+  // $499.99, rounded down, which is 0.00978931 BTC.
   func testF48SwitchingTheUnitConvertsTheAmount() {
     let app = openedTicket("Buy")
     type("500", in: app)
@@ -140,11 +141,11 @@ final class TicketTests: XCTestCase {
     app.buttons["BTC"].tap()
     XCTAssertTrue(app.buttons["BTC"].isSelected)
     XCTAssertEqual(amount(in: app), "0.00978951")
-    XCTAssertTrue(app.staticTexts["Total, about $499.99"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Total, about $500.00"].waitForExistence(timeout: 5))
 
     app.buttons["USD"].tap()
     XCTAssertEqual(amount(in: app), "499.99")
-    XCTAssertTrue(app.staticTexts["Quantity, about 0.00978951 BTC"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Quantity, about 0.00978931 BTC"].waitForExistence(timeout: 5))
   }
 
   // F-50 and F-98.
@@ -203,16 +204,18 @@ final class TicketTests: XCTestCase {
 
   private func type(_ text: String, in app: XCUIApplication) {
     let field = app.textFields["Amount"]
-    if !app.keyboards.firstMatch.exists { tapEnd(of: field) }
+    if !app.keyboards.firstMatch.exists { tap(field) }
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
     settle(app)
     field.typeText(text)
     settle(app)
   }
 
-  /// A tap in the middle puts the caret there.
-  private func tapEnd(of field: XCUIElement) {
-    field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+  /// A tap at the end puts the caret there; an empty field has no middle to stay in.
+  private func tap(_ field: XCUIElement) {
+    let value = field.value as? String ?? ""
+    let dx = value.isEmpty || value == "0" ? 0.5 : 0.99
+    field.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).tap()
   }
 
   /// Cmd+V does nothing in the simulator without a hardware keyboard, so this uses the field's
@@ -220,7 +223,7 @@ final class TicketTests: XCTestCase {
   private func paste(_ text: String, in app: XCUIApplication) {
     UIPasteboard.general.string = text
     let field = app.textFields["Amount"]
-    tapEnd(of: field)
+    tap(field)
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
     settle(app)
     field.press(forDuration: 1.5)
