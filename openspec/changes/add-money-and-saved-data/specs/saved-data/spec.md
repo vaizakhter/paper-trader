@@ -231,7 +231,7 @@ MUST: Never edit or delete a saved order. The app has no code that does so.
 
 ### Requirement: F-65 Not filled orders are saved too
 
-MUST: Save a not filled order with its reason, in its own save after the trade is rolled back. If that save also fails, show the result as usual and do not retry. Never save an unknown result as not filled.
+MUST: Save a not filled order with its reason, in its own save after the trade is rolled back. If that save also fails, show the result as usual and do not retry. The app then does not send this key again: a new Confirm is a new order with a new key. Never save an unknown result as not filled.
 
 #### Scenario: Not filled orders are saved too
 
@@ -389,7 +389,7 @@ MUST: Replay for M-2 and X-16 reads filled orders only. A not filled order never
 
 ### Requirement: F-45 Every trade is checked
 
-MUST: The check that balances match the ledger (M-2, X-16) covers every trade, not only loaded pages. It runs without holding all trades in memory.
+MUST: The check that balances match the ledger (M-2, X-16) covers every trade, not only loaded pages. It starts at $10,000.00 and 0 BTC and adds the filled orders one by one in the order of their numbers. After each one the sums must equal the balances saved with that order, and at the end the saved balances. It runs without holding all trades in memory.
 
 #### Scenario: Every trade is checked
 
