@@ -392,4 +392,26 @@ class OlderCandlesTest {
             assertEquals(3_000, chart.candles.value.size)
             assertTrue(pages.isEmpty())
         }
+
+    @Test
+    fun `SM-8 C-42 dropped older pages can be loaded again after the end`() =
+        chartTest {
+            val history = History(350)
+            open(history)
+            lookAt(0)
+            assertEquals(End, chart.older.value)
+            price.send(
+                chart.candles.value
+                    .last()
+                    .copy(finished = true),
+            )
+            history.newest += 301
+
+            price.sendReload()
+
+            assertEquals(300, chart.candles.value.size)
+            assertEquals(Idle, chart.older.value)
+            lookAt(0)
+            assertEquals(2, pages.size)
+        }
 }
