@@ -67,7 +67,7 @@ internal data class DueEvent(
 private val PRICE_TIME_LIMIT = 10.seconds
 private val LONGEST_WAITS = listOf(1, 2, 4, 8, 16, 30).map { it.seconds }
 private val LIVE_TIME_TO_RESET = 30.seconds
-private const val FAILURES_TO_SWITCH_HOST = 3
+internal const val FAILURES_TO_SWITCH_HOST = 3
 
 internal fun next(
     memory: PriceMemory,
@@ -92,6 +92,27 @@ private fun decide(
         PriceEvent.RetryDue -> retry(memory, now)
     }
 
+internal fun waitUntil(
+    memory: PriceMemory,
+    until: Duration,
+): PriceMemory {
+    val longest = maxOf(until, memory.askedToWaitUntil ?: until)
+    return keepWait(memory.copy(askedToWaitUntil = longest))
+}
+
+// A retry that is due before the wait ends would be refused and due again without a pause.
+private fun keepWait(memory: PriceMemory): PriceMemory {
+    val until = memory.askedToWaitUntil ?: return memory
+    val isTooEarly = memory.state == PriceState.Disconnected && memory.retryAt < until
+    return if (isTooEarly) memory.copy(retryAt = until) else memory
+}
+
+// After a wait the app tries at once, also when an older random wait (L-17) ends later.
+private fun dropLaterRetry(memory: PriceMemory): PriceMemory {
+    val until = memory.askedToWaitUntil ?: return memory
+    return memory.copy(retryAt = minOf(memory.retryAt, until))
+}
+
 internal fun networkReturns(
     memory: PriceMemory,
     now: Duration,
@@ -99,7 +120,7 @@ internal fun networkReturns(
     when (memory.state) {
         PriceState.Connecting,
         PriceState.Disconnected,
-        -> if (mustWait(memory, now)) memory else connect(memory, now)
+        -> if (mustWait(memory, now)) dropLaterRetry(memory) else connect(memory, now)
 
         PriceState.Stopped,
         PriceState.Waiting,
@@ -135,9 +156,17 @@ private fun enterForeground(
     now: Duration,
 ): PriceMemory =
     when {
-        memory.state != PriceState.Stopped -> memory
-        mustWait(memory, now) -> memory.copy(state = PriceState.Disconnected)
-        else -> connect(memory, now)
+        memory.state != PriceState.Stopped -> {
+            memory
+        }
+
+        mustWait(memory, now) -> {
+            keepWait(dropLaterRetry(memory.copy(state = PriceState.Disconnected)))
+        }
+
+        else -> {
+            connect(memory, now)
+        }
     }
 
 private fun retry(
@@ -239,8 +268,7 @@ private fun lose(
 private fun waitForBinance(
     memory: PriceMemory,
     until: Duration,
-): PriceMemory =
-    memory.copy(state = PriceState.Disconnected, askedToWaitUntil = until, retryAt = until)
+): PriceMemory = waitUntil(memory.copy(state = PriceState.Disconnected, retryAt = until), until)
 
 private fun fail(
     memory: PriceMemory,
@@ -248,15 +276,23 @@ private fun fail(
     random: Random,
 ): PriceMemory {
     if (!hasConnection(memory)) return memory
-    val longestWait = LONGEST_WAITS.getOrElse(memory.failures) { LONGEST_WAITS.last() }
-    val wait = random.nextLong(longestWait.inWholeMilliseconds + 1).milliseconds
     val failed =
-        memory.copy(
-            state = PriceState.Disconnected,
-            retryAt = now + wait,
-            failures = memory.failures + 1,
+        keepWait(
+            memory.copy(
+                state = PriceState.Disconnected,
+                retryAt = now + waitAfter(memory.failures, random),
+                failures = memory.failures + 1,
+            ),
         )
     return if (memory.online) countFailureOfHost(failed) else failed
+}
+
+internal fun waitAfter(
+    failures: Int,
+    random: Random,
+): Duration {
+    val longest = LONGEST_WAITS.getOrElse(failures) { LONGEST_WAITS.last() }
+    return random.nextLong(longest.inWholeMilliseconds + 1).milliseconds
 }
 
 private fun countFailureOfHost(memory: PriceMemory): PriceMemory {

@@ -16,12 +16,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private const val SCREEN_CHANGES_PER_SECOND = 4
 private val TIME_BETWEEN_SCREEN_CHANGES = 1.seconds / SCREEN_CHANGES_PER_SECOND
 private val TIME_BETWEEN_INTERVAL_CHANGES = 1.seconds
+
+data class LiveHost(
+    val onBackup: Boolean,
+    val switches: Int,
+)
 
 internal data class Arrival(
     val price: Price,
@@ -41,6 +47,7 @@ class LivePrice(
     private val appStart = time.markNow()
     private val shownState = MutableStateFlow<PriceState>(PriceState.Stopped)
     private val shownPrice = MutableStateFlow(ShownPrice(PriceStatus.Connecting, lastPrice = null))
+    private val shownHost = MutableStateFlow(LiveHost(onBackup = false, switches = 0))
 
     private val newestArrival = MutableStateFlow<Arrival?>(null)
 
@@ -67,6 +74,8 @@ class LivePrice(
 
     val candles: Flow<CandleEvent> = candleBuffer.events
 
+    val host: StateFlow<LiveHost> = shownHost.asStateFlow()
+
     init {
         scope.launch { watchNetwork() }
     }
@@ -86,6 +95,12 @@ class LivePrice(
         this.interval.value = interval
     }
 
+    suspend fun waitLeft(): Duration = withContext(queue) { waitLeftNow() ?: Duration.ZERO }
+
+    fun restAskedToWait(asked: Duration) {
+        scope.launch { follow(waitUntil(memory, until = appStart.elapsedNow() + asked)) }
+    }
+
     private fun handle(event: PriceEvent) =
         follow(
             next(memory.copy(online = network.online.value), event, appStart.elapsedNow(), random),
@@ -95,18 +110,30 @@ class LivePrice(
         val before = memory
         memory = decided
         noteArrival()
-        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow())
+        val retryChanged = memory.retryAt != before.retryAt
+        status = nextStatus(status, memory, handledOnline, appStart.elapsedNow(), retryChanged)
+        if (memory.onBackup != before.onBackup) {
+            shownHost.value = LiveHost(memory.onBackup, switches = shownHost.value.switches + 1)
+        }
         val isNewConnection = memory.connection != before.connection
         if (isNewConnection || !hasConnection(memory)) connection?.cancel()
         if (isNewConnection) {
             connection = scope.launch { connect(memory.connection) }
         }
-        if (nextDueEvent(memory)?.event != nextDueEvent(before)?.event) {
+        if (isDueSooner(nextDueEvent(memory), than = nextDueEvent(before))) {
             timer?.cancel()
             timer = scope.launch { watchTime() }
         }
         updateScreen()
     }
+
+    private fun waitLeftNow(): Duration? = waitLeft(memory, appStart.elapsedNow())
+
+    // A later time needs no new timer: watchTime reads the time again when it wakes up.
+    private fun isDueSooner(
+        due: DueEvent?,
+        than: DueEvent?,
+    ) = due?.event != than?.event || (due != null && than != null && due.at < than.at)
 
     private fun noteArrival() {
         val price = memory.lastPrice ?: return
@@ -116,6 +143,12 @@ class LivePrice(
 
     private suspend fun connect(number: Int) =
         oneAtATime.withLock {
+            // Closing the old connection takes time, and a candle request can get a 429 meanwhile.
+            val left = waitLeftNow()
+            if (left != null) {
+                handle(PriceEvent.Lost(number, askedToWait = left))
+                return@withLock
+            }
             val first = interval.value
             socket
                 .connect(streamAddress(symbol, first, memory.onBackup), intervalMessages(first))
@@ -128,7 +161,9 @@ class LivePrice(
         flow {
             var current = first
             var nextId = 1
-            interval.collect { chosen ->
+            interval.collect {
+                while (true) delay(waitLeftNow() ?: break)
+                val chosen = interval.value
                 if (chosen != current) {
                     val messages = changeIntervalMessages(symbol, current, chosen, nextId)
                     current = chosen
