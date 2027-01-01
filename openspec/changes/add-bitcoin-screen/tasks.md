@@ -17,6 +17,7 @@ Tests that the final check of Home missed. Only tests, no change to the app.
 - [ ] 2.1 A test fails when the app stops asking iOS for time to save (X-8), when it does not read the region again on return (F-97), and when VoiceOver does not get the title and line of a data problem at once. Verify: plant each bug and see its test fail.
 - [ ] 2.2 A test of the time source that also runs while the phone sleeps (L-2, L-10). Verify: a time source that stops during sleep makes it fail.
 - [ ] 2.3 `ScreenTests` also passes on a 13-inch iPad, where the data message fits. `DebugPageTests` compares the saved rows or an account without bitcoin, and not a total that follows the price. Verify: both pass, the second also with bitcoin in the real data.
+- [ ] 2.4 The contrast check in `ScreenTests` gives the same result every time. In landscape, the bottom edge cuts the Debug button of "Couldn't open your data", and the check sometimes fails on the visible half. The button is checked when all of it is visible, and nothing is left out. Verify: ten runs of that screen pass, and a button with low contrast fails.
 
 ## 3. Whole feature
 
