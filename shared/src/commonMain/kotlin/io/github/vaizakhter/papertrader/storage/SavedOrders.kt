@@ -1,10 +1,14 @@
 package io.github.vaizakhter.papertrader.storage
 
+import app.cash.sqldelight.db.QueryResult
 import io.github.vaizakhter.papertrader.money.Amount
+import io.github.vaizakhter.papertrader.money.Balances
 import io.github.vaizakhter.papertrader.money.Cents
 import io.github.vaizakhter.papertrader.money.Price
+import io.github.vaizakhter.papertrader.money.Quote
 import io.github.vaizakhter.papertrader.money.Satoshis
 import io.github.vaizakhter.papertrader.money.Side
+import io.github.vaizakhter.papertrader.money.balancesAfter
 import io.github.vaizakhter.papertrader.storage.tables.Orders
 import io.github.vaizakhter.papertrader.storage.tables.OrdersQueries
 import kotlin.time.Instant
@@ -16,6 +20,19 @@ internal class SavedOrders(
     private val queries: OrdersQueries,
 ) {
     fun find(id: String): SavedOrder? = queries.find(id).executeAsOneOrNull()?.let(::savedOrderOf)
+
+    // A list of all orders could fill the memory (F-45).
+    fun replay(start: Balances): Balances? {
+        val filled = queries.filled()
+        return filled
+            .execute { cursor ->
+                var balances: Balances? = start
+                while (balances != null && cursor.next().value) {
+                    balances = replayOne(filled.mapper(cursor), balances)
+                }
+                QueryResult.Value(balances)
+            }.value
+    }
 
     fun add(
         order: OrderRequest,
@@ -49,6 +66,15 @@ internal class SavedOrders(
     }
 }
 
+private fun replayOne(
+    row: Orders,
+    before: Balances,
+): Balances? {
+    val order = filledOf(row)
+    val after = balancesAfter(sideOf(row), Quote.Ok(order.usd, order.btc), before)
+    return after.takeIf { it == Balances(order.usdAfter, order.btcAfter) }
+}
+
 private fun sideText(side: Side): String =
     when (side) {
         Side.Buy -> "buy"
@@ -74,11 +100,13 @@ private fun savedOrderOf(row: Orders): SavedOrder =
     SavedOrder(
         number = row.number,
         id = row.id,
-        side = Side.entries.first { sideText(it) == row.side },
+        side = sideOf(row),
         asked = amountOf(row.asked_unit, row.asked),
         at = Instant.fromEpochMilliseconds(row.at),
         outcome = outcomeOf(row),
     )
+
+private fun sideOf(row: Orders): Side = Side.entries.first { sideText(it) == row.side }
 
 private fun amountOf(
     unit: String,
@@ -89,11 +117,14 @@ private fun outcomeOf(row: Orders): Outcome {
     if (row.reason != null) {
         return Outcome.NotFilled(Reason.entries.first { reasonText(it) == row.reason })
     }
-    return Outcome.Filled(
+    return filledOf(row)
+}
+
+private fun filledOf(row: Orders): Outcome.Filled =
+    Outcome.Filled(
         usd = Cents(checkNotNull(row.usd)),
         btc = Satoshis(checkNotNull(row.btc)),
         price = Price(checkNotNull(row.price)),
         usdAfter = Cents(checkNotNull(row.usd_after)),
         btcAfter = Satoshis(checkNotNull(row.btc_after)),
     )
-}

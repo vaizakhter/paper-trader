@@ -40,3 +40,6 @@ VALUES (:id, 'not_filled', :reason, :side, :unit, :asked, :at);
 
 find:
 SELECT * FROM orders WHERE id = ?;
+
+filled:
+SELECT * FROM orders WHERE status = 'filled' ORDER BY number;

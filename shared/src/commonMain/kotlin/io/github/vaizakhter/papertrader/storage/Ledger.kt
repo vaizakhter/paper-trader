@@ -24,4 +24,6 @@ internal sealed interface OpenResult {
     data object Ready : OpenResult
 
     data object CannotOpen : OpenResult
+
+    data object DoesNotMatch : OpenResult
 }
