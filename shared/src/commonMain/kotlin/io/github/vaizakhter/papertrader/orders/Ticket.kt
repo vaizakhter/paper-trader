@@ -10,15 +10,14 @@ import io.github.vaizakhter.papertrader.money.Quote
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.Satoshis
 import io.github.vaizakhter.papertrader.money.Side
-import io.github.vaizakhter.papertrader.money.btcText
+import io.github.vaizakhter.papertrader.money.amountText
 import io.github.vaizakhter.papertrader.money.quartersOf
 import io.github.vaizakhter.papertrader.money.quote
 import io.github.vaizakhter.papertrader.money.readPasted
 import io.github.vaizakhter.papertrader.money.readTyped
-import io.github.vaizakhter.papertrader.money.usdText
 
-internal enum class Share(
-    val quarters: Int,
+enum class Share(
+    internal val quarters: Int,
 ) {
     Quarter(quarters = 1),
     Half(quarters = 2),
@@ -52,7 +51,7 @@ internal fun Ticket.type(
     text: String,
     region: Region,
 ): Ticket {
-    if (text.isNotEmpty() && hasRefusedPaste(region)) {
+    if (text.isNotBlank() && hasRefusedPaste(region)) {
         return copy(entry = pasted(text, unit, region))
     }
     val kept = digitsAndPoint(text, region)
@@ -86,7 +85,9 @@ internal fun Ticket.switchUnit(
                 if (entry.amount == null) {
                     pasted(entry.text, unit, region)
                 } else {
-                    val converted = inOtherUnit(entry.amount, price) ?: return this
+                    val converted =
+                        inOtherUnit(sideRoundingDown(entry.amount), entry.amount, price)
+                            ?: return this
                     Entry.Typed(fieldText(converted, region), converted)
                 }
             }
@@ -166,23 +167,26 @@ private fun digitsAndPoint(
     region: Region,
 ): String = text.filter { it.isDigit() || it == region.decimalPoint }
 
-private fun fieldText(
+internal fun fieldText(
     amount: Amount,
     region: Region,
-): String =
+): String = digitsAndPoint(amountText(amount, region), region)
+
+// A unit switch always rounds down (F-48), whichever side the ticket has.
+private fun sideRoundingDown(amount: Amount): Side =
     when (amount) {
-        is Amount.Usd -> digitsAndPoint(usdText(amount.cents, region), region)
-        is Amount.Btc -> digitsAndPoint(btcText(amount.satoshis, region), region)
+        is Amount.Usd -> Side.Buy
+        is Amount.Btc -> Side.Sell
     }
 
-// Only Buy with USD and Sell with BTC round down, so the side of the ticket is not used here.
-private fun inOtherUnit(
+internal fun inOtherUnit(
+    side: Side,
     amount: Amount,
     price: Price,
 ): Amount? =
     when (amount) {
         is Amount.Usd -> {
-            when (val quote = quote(Side.Buy, amount, price)) {
+            when (val quote = quote(side, amount, price)) {
                 is Quote.Ok -> Amount.Btc(quote.btc)
                 Quote.TooSmall -> Amount.Btc(Satoshis(0))
                 Quote.Overflow -> null
@@ -190,7 +194,7 @@ private fun inOtherUnit(
         }
 
         is Amount.Btc -> {
-            when (val quote = quote(Side.Sell, amount, price)) {
+            when (val quote = quote(side, amount, price)) {
                 is Quote.Ok -> Amount.Usd(quote.usd)
                 Quote.TooSmall -> Amount.Usd(Cents(0))
                 Quote.Overflow -> null

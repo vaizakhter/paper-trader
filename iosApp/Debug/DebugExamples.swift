@@ -20,7 +20,8 @@
         isQuestionOpen: Binding(
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
-          get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 })
+          get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
+        ticket: ticket
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
@@ -29,8 +30,12 @@
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
     private var state: HomeState {
       switch screen {
-      case .bitcoinLive:
+      case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady:
         example(portfolio: profit, card: live)
+      case .ticketNotLive:
+        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
+      case .bitcoinNoData:
+        example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
       case .bitcoinFalling:
         example(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
       case .bitcoinNotLive:
@@ -69,6 +74,32 @@
       case .busy:
         example(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
       }
+    }
+
+    private var ticket: TicketState? {
+      let empty = TicketNumberExact(text: "")
+      let zero = TicketNumberAbout(text: "0.00000000 BTC")
+      return switch screen {
+      case .ticketBuy: ticket(.buy, field: empty, result: zero)
+      case .ticketSell: ticket(.sell, field: empty, result: zero)
+      case .ticketReady:
+        ticket(
+          .buy, field: TicketNumberExact(text: "500"),
+          result: TicketNumberAbout(text: "0.00978951 BTC"), isReady: true)
+      case .ticketNotLive:
+        ticket(.buy, field: empty, result: TicketNumberNoNumber.shared)
+      default: nil
+      }
+    }
+
+    private func ticket(
+      _ side: Side, field: TicketNumber, result: TicketNumber, isReady: Bool = false
+    ) -> TicketState {
+      let isLive = screen != .ticketNotLive
+      return TicketState(
+        side: side, unit: .usd, field: field, result: result, market: state.card,
+        available: side == .buy ? "$10,000.00" : "0.00978951 BTC", share: nil,
+        isOrderOn: isReady, isUnitSwitchOn: isLive, areSharesOn: isLive, problem: nil)
     }
 
     private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {

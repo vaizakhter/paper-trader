@@ -28,9 +28,17 @@ final class BitcoinTests: XCTestCase {
     app.buttons["1 hour"].tap()
     XCTAssertEqual(chosenTabs(in: app), ["1 hour"])
 
-    // The tickets they open are built in `add-trading`.
+    // Buy and Sell open the ticket; closing it keeps the chosen tab.
     app.buttons["Buy"].tap()
+    XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
+    app.buttons["Close"].tap()
+    XCTAssertTrue(app.buttons["1 hour"].waitForExistence(timeout: 5))
+    XCTAssertEqual(chosenTabs(in: app), ["1 hour"])
     app.buttons["Sell"].tap()
+    XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
+    app.buttons["Close"].tap()
+    XCTAssertTrue(app.buttons["1 hour"].waitForExistence(timeout: 5))
+    XCTAssertEqual(chosenTabs(in: app), ["1 hour"])
     XCTAssertTrue(title.exists)
 
     app.navigationBars.buttons.firstMatch.tap()

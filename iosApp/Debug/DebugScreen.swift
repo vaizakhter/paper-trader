@@ -19,15 +19,25 @@
     case bitcoinNotLive = "Bitcoin, price not live"
     case bitcoinNoPrice = "Bitcoin, no price yet"
     case bitcoinBusy = "Bitcoin, busy"
+    case bitcoinNoData = "Bitcoin, data cannot be opened"
+    case ticketBuy = "Order ticket, buy, empty"
+    case ticketSell = "Order ticket, sell, empty"
+    case ticketReady = "Order ticket, buy, ready"
+    case ticketNotLive = "Order ticket, price not live"
 
     static let launchArgument = "debugScreen"
 
     var id: Self { self }
 
     var isBitcoin: Bool {
-      [.bitcoinLive, .bitcoinFalling, .bitcoinNotLive, .bitcoinNoPrice, .bitcoinBusy]
-        .contains(self)
+      [
+        .bitcoinLive, .bitcoinFalling, .bitcoinNotLive, .bitcoinNoPrice, .bitcoinBusy,
+        .bitcoinNoData,
+      ]
+      .contains(self) || isTicket
     }
+
+    var isTicket: Bool { [.ticketBuy, .ticketSell, .ticketReady, .ticketNotLive].contains(self) }
 
     var next: Self? { Self.allCases.drop { $0 != self }.dropFirst().first }
   }

@@ -149,6 +149,13 @@ class TicketRareCasesTest {
     }
 
     @Test
+    fun `F-98 a refused paste edited until only spaces are left is nothing`() {
+        val refused = openTicket(Side.Buy).paste(" a ", unitedStates)
+
+        assertEquals(Entry.Nothing, refused.type("  ", unitedStates).entry)
+    }
+
+    @Test
     fun `F-50 typing after a corrected paste ignores characters again`() {
         val corrected =
             openTicket(Side.Buy).paste("1,50", unitedStates).type("1.50", unitedStates)

@@ -1,8 +1,24 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.money.AmountUnit
+import io.github.vaizakhter.papertrader.money.Balances
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Region
+import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.timeText
+import io.github.vaizakhter.papertrader.orders.Market
+import io.github.vaizakhter.papertrader.orders.OrderEngine
+import io.github.vaizakhter.papertrader.orders.Share
+import io.github.vaizakhter.papertrader.orders.Ticket
+import io.github.vaizakhter.papertrader.orders.TicketEvent
+import io.github.vaizakhter.papertrader.orders.changeRegion
+import io.github.vaizakhter.papertrader.orders.choose
+import io.github.vaizakhter.papertrader.orders.event
+import io.github.vaizakhter.papertrader.orders.paste
+import io.github.vaizakhter.papertrader.orders.switchSide
+import io.github.vaizakhter.papertrader.orders.switchUnit
+import io.github.vaizakhter.papertrader.orders.type
 import io.github.vaizakhter.papertrader.price.LivePrice
 import io.github.vaizakhter.papertrader.price.PriceStatus
 import io.github.vaizakhter.papertrader.price.ShownPrice
@@ -22,6 +38,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import io.github.vaizakhter.papertrader.orders.openTicket as emptyTicket
 
 class PaperTrader internal constructor(
     private val ledger: Ledger,
@@ -33,6 +51,14 @@ class PaperTrader internal constructor(
     private val network: AutoCloseable,
 ) {
     private val scope = CoroutineScope(dispatcher.limitedParallelism(1))
+    private val engine =
+        OrderEngine(
+            livePrice,
+            ledger,
+            ids = { Uuid.random().toString() },
+            scope,
+            stopsOnWrongBalance = false,
+        )
     private val oneMoveAtATime = Mutex()
     private var database: DatabaseState = DatabaseState.Opening
     private var portfolio = PortfolioState.Loading
@@ -45,6 +71,9 @@ class PaperTrader internal constructor(
     private var isOpeningStarted = false
     private val mutableHome = MutableStateFlow(homeState())
     val home: StateFlow<HomeState> = mutableHome.asStateFlow()
+    private var entered: Ticket? = null
+    private val mutableTicket = MutableStateFlow<TicketState?>(null)
+    val ticket: StateFlow<TicketState?> = mutableTicket.asStateFlow()
 
     init {
         scope.launch { livePrice.shown.collect(::take) }
@@ -97,8 +126,37 @@ class PaperTrader internal constructor(
         }
     }
 
+    fun openTicket(side: Side) =
+        changeTicket { if (database is DatabaseState.Failed) it else emptyTicket(side) }
+
+    fun closeTicket() = changeTicket { null }
+
+    fun typeAmount(text: String) = changeTicket { it?.type(text, region) }
+
+    fun pasteAmount(text: String) = changeTicket { it?.paste(text, region) }
+
+    fun switchSide(side: Side) = changeTicket { it?.switchSide(side) }
+
+    fun switchUnit(unit: AmountUnit) =
+        changeTicket { ticket ->
+            livePriceNow()?.let { ticket?.switchUnit(unit, it, region) } ?: ticket
+        }
+
+    fun chooseShare(share: Share) =
+        changeTicket { ticket -> market()?.let { ticket?.choose(share, it.balances) } ?: ticket }
+
+    private fun changeTicket(change: (Ticket?) -> Ticket?) {
+        scope.launch {
+            val changed = change(entered)
+            entered = changed
+            engine.handle(changed?.event(market()) ?: TicketEvent.InputCleared)
+            update()
+        }
+    }
+
     internal fun changeRegion(region: Region) {
         scope.launch {
+            entered = entered?.changeRegion(this@PaperTrader.region, region)
             this@PaperTrader.region = region
             update()
         }
@@ -159,13 +217,34 @@ class PaperTrader internal constructor(
     private fun update() {
         val wallet = ledger.wallet.value
         if (database == DatabaseState.Ready && wallet != null) {
-            val isFresh = shown.status == PriceStatus.Live && shown.lastPrice != null
+            val isFresh = livePriceNow() != null
             val hasPrice = shown.lastPrice != null || wallet.lastPrice != null
             portfolio = next(portfolio, PortfolioEvent.WalletLoaded(isFresh, hasPrice))
             val price = if (isFresh) PortfolioEvent.PriceFresh else PortfolioEvent.PriceStale
             portfolio = next(portfolio, price)
         }
         mutableHome.value = homeState()
+        updateTicket()
+    }
+
+    private fun updateTicket() {
+        engine.handle(market()?.let { TicketEvent.PriceFresh(it) } ?: TicketEvent.PriceStale)
+        mutableTicket.value =
+            entered?.let {
+                val card = home.value.card
+                ticketState(it, engine.state.value, card, livePriceNow(), balances(), region)
+            }
+    }
+
+    private fun livePriceNow(): Price? = shown.lastPrice.takeIf { shown.status == PriceStatus.Live }
+
+    private fun balances(): Balances? = ledger.wallet.value?.let { Balances(it.usd, it.btc) }
+
+    private fun market(): Market? {
+        val price = livePriceNow()
+        val balances = balances()
+        if (database != DatabaseState.Ready || price == null || balances == null) return null
+        return Market(price, balances)
     }
 
     private fun homeState(): HomeState {
