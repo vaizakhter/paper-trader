@@ -101,8 +101,10 @@ interface Socket {
 }
 sealed interface SocketEvent {
     data object Open : SocketEvent
-    data class Text(val text: String) : SocketEvent
-    data class Refused(val status: Int, val retryAfter: Duration?) : SocketEvent   // 429, 418, 403, 451, 5xx
+    data class Text(val text: String) : SocketEvent   // a binary message arrives as "": unreadable (L-6)
+    // Any answer that does not open the connection, for example 429, 418, 403, 451 or 5xx. A redirect is not followed.
+    // retryAfter is null if it is missing or is not a whole number of seconds, such as a date (L-20: then 60 s).
+    data class Refused(val status: Int, val retryAfter: Duration?) : SocketEvent
     data object Closed : SocketEvent          // also any error
 }
 interface Network { val online: StateFlow<Boolean> }
