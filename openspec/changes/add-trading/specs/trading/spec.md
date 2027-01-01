@@ -121,7 +121,7 @@ MUST: `≈` marks every number that moves with the live price. The exact side ha
 
 ### Requirement: F-50 The iOS number pad
 
-MUST: Use the iOS decimal number pad, not one we build. Accept a hardware keyboard and paste, with the checks in F-20 and F-98. An iPad may show its full keyboard instead, so ignore any typed character that cannot be part of an amount. Percentages close the pad.
+MUST: Use the iOS decimal number pad, not one we build. Accept a hardware keyboard and paste, with the checks in F-20 and F-98. An iPad may show its full keyboard instead, so ignore any typed character that cannot be part of an amount. SwiftUI does not report a one-character paste separately from typing, so a one-character edit is read as typing: a digit or the region's decimal separator is accepted, and any other single character is ignored. A paste of two or more characters follows F-98. Percentages close the pad.
 
 #### Scenario: The iOS number pad
 
