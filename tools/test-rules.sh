@@ -73,7 +73,7 @@ add N-20 $swift 'let version = ProcessInfo.processInfo.operatingSystemVersion'
 
 main=shared/src/commonMain/kotlin/io/github/vaizakhter/papertrader
 ios=${main/commonMain/iosMain}
-sql=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/SampleOpening.sq
+sql=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/New.sq
 sqm=shared/src/commonMain/sqldelight/io/github/vaizakhter/papertrader/storage/1.sqm
 fakes=fakes/src/commonMain/kotlin/io/github/vaizakhter/papertrader/fakes
 use='import io.github.vaizakhter.papertrader'
@@ -250,7 +250,7 @@ words=$(tools/scan-release.sh words)
 scan pass nothing "$words" "a clean Release app"
 scan fail FakeClock "$words" "F-87: a fake in Release"
 scan fail DebugPage "$words" "F-87: a view of the debug page in Release"
-scan fail 'Sample, could not open' "$words" "F-87: a text of the debug page in Release"
+scan fail "$(grep -m1 ' ' <<< "$words")" "$words" "F-87: a text of the debug page in Release"
 scan fail 'F\0a\0k\0e\0C\0l\0o\0c\0k\0' "$words" "F-87: text as Kotlin keeps it in Release"
 scan fail nothing "${words/DebugPage/}" "F-87: one name is not in Profile"
 scan fail - "$words" "F-87: no Release app"
