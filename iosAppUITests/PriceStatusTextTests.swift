@@ -22,4 +22,9 @@ final class PriceStatusTextTests: XCTestCase {
       XCTAssertEqual(row.status.colour, row.colour, row.word)
     }
   }
+
+  func testF80VoiceOverReadsTheWordOfTheStatus() {
+    XCTAssertEqual(PriceStatusText.live.spoken, "live")
+    XCTAssertEqual(PriceStatusText.busy(retryTime: "2:35 PM").spoken, "retry 2:35 PM")
+  }
 }

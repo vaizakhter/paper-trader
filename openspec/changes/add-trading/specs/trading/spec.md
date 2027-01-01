@@ -465,7 +465,7 @@ The app MUST match everything below.
 | Number pad opens or closes | Sheet and chart resize together | iOS keyboard timing |
 | Buy or Sell chosen | Coloured highlight slides across | 0.28 s |
 | Ticket to Confirm order | Content slides in from the right and fades | 0.32 s |
-| Price changes | Price turns green with ▲ or red with ▼ | 0.3 s |
+| Price changes | The arrow turns to a green ▲ or a red ▼ | 0.3 s |
 | Error or warning appears | Fades in while rising 12 pt | 0.22 s |
 | **Order filled** | Circle grows with a small bounce and one ring spreads out. The tick draws itself. Then title, details and balances rise in one after another. | 0.85 s in all; Done works from the start |
 | Order failed | Icon grows in, no bounce and no shake | 0.35 s |

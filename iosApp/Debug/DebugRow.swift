@@ -17,6 +17,7 @@
             .textSize(.row)
             .foregroundStyle(Color.mainText)
             .frame(maxWidth: .infinity, minHeight: Layout.controlHeight, alignment: .leading)
+            .contentShape(.rect)
         }
       }
     }

@@ -13,9 +13,14 @@ import platform.Foundation.NSFileSize
 import platform.Foundation.NSUserDomainMask
 
 @OptIn(ExperimentalForeignApi::class)
-internal class IosDatabaseFiles : DatabaseFiles {
+internal class IosDatabaseFiles(
+    override val databaseName: String = DATABASE_NAME,
+    chosenFolder: String? = null,
+) : DatabaseFiles {
     private val manager = NSFileManager.defaultManager
-    private val folder: String by lazy {
+    private val folder: String by lazy { chosenFolder ?: applicationSupport() }
+
+    private fun applicationSupport(): String {
         val url =
             manager.URLForDirectory(
                 NSApplicationSupportDirectory,
@@ -24,13 +29,13 @@ internal class IosDatabaseFiles : DatabaseFiles {
                 create = true,
                 error = null,
             )
-        checkNotNull(url?.path) { "There is no Application Support folder" }
+        return checkNotNull(url?.path) { "There is no Application Support folder" }
     }
 
     override fun openDriver(): SqlDriver =
         NativeSqliteDriver(
             DatabaseConfiguration(
-                name = DATABASE_NAME,
+                name = databaseName,
                 version = NO_VERSION_CHECK,
                 create = {},
                 extendedConfig = DatabaseConfiguration.Extended(basePath = folder),

@@ -52,6 +52,7 @@ private const val TOO_MANY_REQUESTS = 429
 private const val BANNED = 418
 private val WAIT_IF_BINANCE_DOES_NOT_SAY = 60.seconds
 private val SHORTEST_ASKED_WAIT = 1.seconds
+internal const val BTC_USD = "btcusdt"
 internal const val START_INTERVAL = "15m"
 
 internal fun streamAddress(
