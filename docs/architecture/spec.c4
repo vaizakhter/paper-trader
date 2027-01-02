@@ -22,6 +22,5 @@ specification {
   deploymentNode build { style { color ours } }
   deploymentNode cloud { style { color gray } }
 
-  tag conditional { color #8A5A00 }
   tag debugOnly { color #5B626C }
 }

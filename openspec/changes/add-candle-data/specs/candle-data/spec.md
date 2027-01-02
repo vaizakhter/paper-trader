@@ -145,7 +145,6 @@ The app MUST match everything below.
 | Saved candles cannot be read | Treat as nothing saved, and fetch |
 | Saving candles fails | Still show them. Trading is not affected |
 | Older page fails or times out | C-44. Loaded candles stay |
-| Saved drawings cannot be read | Start with none, no message. Money data is stored elsewhere and is not affected |
 | Fast interval changes | Only the last chosen interval is shown |
 
 #### Scenario: Example
