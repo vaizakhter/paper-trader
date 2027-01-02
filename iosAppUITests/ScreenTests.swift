@@ -70,7 +70,8 @@ final class ScreenTests: XCTestCase {
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
     [
       nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive,
-      .ticketReady, .historyAll, .historyFailed, .historyFilledDetails, .historyNotFilledDetails,
+      .ticketReady, .confirmMoved, .filledBuy, .rejectedMoved, .bannerBuy, .historyAll,
+      .historyFailed, .historyFilledDetails, .historyNotFilledDetails,
     ].contains(screen)
   }
 
@@ -238,28 +239,28 @@ final class ScreenTests: XCTestCase {
     case .confirmBuy:
       [
         "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
-        "Market price, $51,075.05 ▲", "Quantity, about +0.00978951 BTC", "Total, -$500.00",
+        "Market price, $51,075.05", "Quantity, about +0.00978951 BTC", "Total, -$500.00",
         "Fees, No fees", "USD after, $9,500.00", "BTC after, about 0.00978951 BTC",
         "Final price is set when you confirm.",
       ]
     case .confirmSell:
       [
         "BTC USD", "51,075 dollars, live", "Confirm order", "Sell", "Market",
-        "Market price, $51,075.05 ▲", "Quantity, -0.00500000 BTC", "Total, about +$255.37",
+        "Market price, $51,075.05", "Quantity, -0.00500000 BTC", "Total, about +$255.37",
         "Fees, No fees", "USD after, about $9,755.37", "BTC after, 0.00478951 BTC",
         "Final price is set when you confirm.",
       ]
     case .confirmMoved:
       [
         "BTC USD", "51,090 dollars, live", "Confirm order", "Buy", "Market",
-        "Market price, $51,090.00 ▲", "Quantity, +0.01000000 BTC", "Total, about -$510.90",
+        "Market price, $51,090.00", "Quantity, +0.01000000 BTC", "Total, about -$510.90",
         "Fees, No fees", "USD after, --", "BTC after, --", "Price moved",
         "You’re $0.10 short. Lower the amount or wait.",
       ]
     case .confirmMinimum:
       [
         "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
-        "Market price, $51,075.05 ▲", "Quantity, about +0.00009789 BTC", "Total, -$5.00",
+        "Market price, $51,075.05", "Quantity, about +0.00009789 BTC", "Total, -$5.00",
         "Fees, No fees", "USD after, --", "BTC after, --", "Price moved",
         "This order is now under $5. Raise the amount.",
       ]
