@@ -1,5 +1,6 @@
 import Shared
 import SwiftUI
+
 extension TicketNumber {
   var shown: String {
     switch onEnum(of: self) {

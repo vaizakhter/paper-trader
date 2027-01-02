@@ -21,11 +21,10 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket, confirm: confirmStep,
+        ticket: ticket, confirm: confirmStep, banner: banner,
         placingFixed: screen == .confirmPlacing
           ? false
-          : screen == .confirmPlacingHide ? true : nil,
-        banner: banner
+          : screen == .confirmPlacingHide ? true : nil
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }

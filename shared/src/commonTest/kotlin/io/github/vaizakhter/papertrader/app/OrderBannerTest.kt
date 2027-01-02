@@ -89,7 +89,7 @@ class OrderBannerTest {
             PriceCard(
                 price = null,
                 direction = null,
-                status = PriceStatusConnecting.shared,
+                status = PriceStatus.Connecting,
                 retryTime = null,
             )
         val confirm =

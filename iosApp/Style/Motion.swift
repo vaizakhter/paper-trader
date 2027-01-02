@@ -1,4 +1,5 @@
 import SwiftUI
+
 enum Motion {
   static let ticketOpen = Animation.easeOut(duration: 0.48)
   static let ticketClose = Animation.easeOut(duration: 0.28)
