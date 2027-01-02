@@ -12,8 +12,7 @@ struct PriceCardView: View {
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
     layout {
       texts.frame(maxWidth: .infinity, alignment: .leading)
-      SmallCandles(candles: candles)
-        .opacity(card.status is PriceStatusLive ? 1 : Layout.notLiveChartOpacity)
+      SmallCandles(candles: candles, isFaded: !(card.status is PriceStatusLive))
     }
     .padding(Layout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)

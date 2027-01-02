@@ -96,6 +96,63 @@ class HomeChartTest {
         }
 
     @Test
+    fun `C-4 the saved candles show after the data opens on a second try without network`() {
+        chartTest(savesInLedger = true) { app, _ ->
+            app.enterForeground()
+            pass()
+        }
+        source.onGet = { _, _ -> CandleReply.Failed }
+        chartTest(savesInLedger = true) { app, _ ->
+            phone.opensDatabase = false
+            app.enterForeground()
+            pass()
+            assertEquals(HomeCandles.Nothing, app.homeCandles.value)
+
+            phone.opensDatabase = true
+            app.tryAgain()
+            pass()
+
+            assertEquals(HomeCandles.Shown(candles.takeLast(20)), app.homeCandles.value)
+        }
+    }
+
+    @Test
+    fun `C-3 candles are saved after the data opens on a second try`() {
+        chartTest(savesInLedger = true) { app, _ ->
+            phone.opensDatabase = false
+            app.enterForeground()
+            pass()
+
+            phone.opensDatabase = true
+            app.tryAgain()
+            pass()
+        }
+        source.onGet = { _, _ -> CandleReply.Failed }
+        chartTest(savesInLedger = true) { app, _ ->
+            app.enterForeground()
+            pass()
+
+            assertEquals(HomeCandles.Shown(candles.takeLast(20)), app.homeCandles.value)
+        }
+    }
+
+    @Test
+    fun `N-23 a closed app fetches nothing more`() =
+        chartTest { app, _ ->
+            source.onGet = { _, _ -> CandleReply.Failed }
+            app.enterForeground()
+            pass()
+            app.close()
+            runCurrent()
+            val fetches = source.addresses.size
+
+            advanceTimeBy(1.hours)
+            runCurrent()
+
+            assertEquals(fetches, source.addresses.size)
+        }
+
+    @Test
     fun `C-1 leaving while the data opens fetches nothing and coming back does`() =
         chartTest { app, _ ->
             app.enterForeground()

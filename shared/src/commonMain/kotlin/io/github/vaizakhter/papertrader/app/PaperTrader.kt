@@ -144,6 +144,10 @@ class PaperTrader internal constructor(
             portfolio = next(portfolio, PortfolioEvent.Reopening)
             update()
             opened(open())
+            if (database != DatabaseState.Ready) return@launch
+            // The chart started without its saved candles (C-4).
+            chart.hide()
+            showChart()
         }
     }
 

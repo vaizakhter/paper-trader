@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SmallCandles: View {
   let candles: HomeCandles
+  let isFaded: Bool
   @Environment(\.displayScale) private var displayScale
 
   var body: some View {
@@ -15,7 +16,9 @@ struct SmallCandles: View {
       if let places = ChartPlacesKt.placeSmallCandles(
         newest: shown.newest, pixel: 1 / displayScale)
       {
-        CandlePicture(places: places, hasVolume: false).smallCandlesSize()
+        CandlePicture(places: places, hasVolume: false)
+          .opacity(isFaded ? Layout.notLiveChartOpacity : 1)
+          .smallCandlesSize()
       }
     }
   }
