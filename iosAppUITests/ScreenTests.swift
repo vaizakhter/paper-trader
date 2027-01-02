@@ -230,6 +230,53 @@ final class ScreenTests: XCTestCase {
         "Fees, No fees", "USD after, $9,500.00", "BTC after, about 0.00978951 BTC",
         "Price set when you confirmed.",
       ]
+    case .filledBuy:
+      [
+        "BTC USD", "51,075 dollars, live", "Buy order filled", "+0.00978951 BTC",
+        "at $51,075.05", "Total, -$500.00", "Fees, No fees", "Time, 31 Dec 2026, 14:32:08",
+        "New balances", "US dollars, $9,500.00", "Bitcoin, 0.00978951 BTC",
+      ]
+    case .filledSell:
+      [
+        "BTC USD", "51,075 dollars, live", "Sell order filled", "-0.00500000 BTC",
+        "at $51,075.05", "Total, +$255.37", "Fees, No fees", "Time, 31 Dec 2026, 14:32:08",
+        "New balances", "US dollars, $9,755.37", "Bitcoin, 0.00478951 BTC",
+      ]
+    case .rejectedMoved:
+      [
+        "BTC USD", "51,090 dollars, live", "Price just moved",
+        "You’re $0.10 short. Nothing was traded.", "Balances unchanged",
+        "US dollars, $510.80", "Bitcoin, 0.00000000 BTC",
+      ]
+    case .rejectedMinimum:
+      [
+        "BTC USD", "51,075 dollars, live", "Price just moved",
+        "The order fell under $5. Nothing was traded.", "Balances unchanged",
+        "US dollars, $10,000.00", "Bitcoin, 0.00000000 BTC",
+      ]
+    case .rejectedSmall:
+      [
+        "BTC USD", "51,075 dollars, live", "Price just moved",
+        "The amount is now too small. Nothing was traded.", "Balances unchanged",
+        "US dollars, $10,000.00", "Bitcoin, 0.00000004 BTC",
+      ]
+    case .rejectedNotLive:
+      [
+        "BTC USD", "51,075 dollars, reconnecting", "Connection dropped",
+        "Nothing was traded. Try again soon.", "Balances unchanged",
+        "US dollars, $10,000.00", "Bitcoin, 0.00000000 BTC",
+      ]
+    case .rejectedSave:
+      [
+        "BTC USD", "51,075 dollars, live", "Order didn’t go through",
+        "Nothing was traded. Please try again.", "Balances unchanged",
+        "US dollars, $10,000.00", "Bitcoin, 0.00000000 BTC",
+      ]
+    case .unknown:
+      [
+        "BTC USD", "51,075 dollars, live", "Let’s check this order",
+        "We’re not sure it was saved.",
+      ]
     }
   }
 
@@ -331,6 +378,22 @@ final class ScreenTests: XCTestCase {
         "≈ +0.00978951 BTC", "Total", "-$500.00", "Fees", "No fees", "USD after", "$9,500.00",
         "BTC after", "≈ 0.00978951 BTC",
       ]
+    case .filledBuy:
+      [
+        "$51,075.05 ▲", "Live", "Total", "-$500.00", "Fees", "No fees", "Time",
+        "31 Dec 2026, 14:32:08",
+      ]
+    case .filledSell:
+      [
+        "$51,075.05 ▲", "Live", "Total", "+$255.37", "Fees", "No fees", "Time",
+        "31 Dec 2026, 14:32:08",
+      ]
+    case .rejectedMoved:
+      ["$51,090.00 ▲", "Live"]
+    case .rejectedMinimum, .rejectedSmall, .rejectedSave, .unknown:
+      ["$51,075.05 ▲", "Live"]
+    case .rejectedNotLive:
+      ["$51,075.05", "Reconnecting"]
     }
   }
 
@@ -351,6 +414,10 @@ final class ScreenTests: XCTestCase {
       case .confirmSell: ["Confirm sell", "Cancel"]
       case .confirmPlacing: ["Confirm buy"]
       case .confirmPlacingHide: ["Placing order", "Hide"]
+      case .filledBuy, .filledSell: ["Done"]
+      case .rejectedMoved, .rejectedMinimum, .rejectedSmall: ["Change amount", "Close"]
+      case .rejectedNotLive, .rejectedSave: ["Try again", "Close"]
+      case .unknown: ["Check now", "Close"]
       default: ["Confirm buy", "Cancel"]
       }
     }

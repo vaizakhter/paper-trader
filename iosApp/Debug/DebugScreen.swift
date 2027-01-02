@@ -37,6 +37,14 @@
     case confirmNotLive = "Confirm, price not live"
     case confirmPlacing = "Confirm, placing"
     case confirmPlacingHide = "Confirm, placing with Hide"
+    case filledBuy = "Order filled, buy"
+    case filledSell = "Order filled, sell"
+    case rejectedMoved = "Order rejected, price moved"
+    case rejectedMinimum = "Order rejected, under $5"
+    case rejectedSmall = "Order rejected, too small"
+    case rejectedNotLive = "Order rejected, connection dropped"
+    case rejectedSave = "Order rejected, save failed"
+    case unknown = "Order, result unknown"
 
     static let launchArgument = "debugScreen"
 
@@ -52,7 +60,8 @@
 
     static let orderCases: [Self] = [
       .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
-      .confirmPlacing, .confirmPlacingHide,
+      .confirmPlacing, .confirmPlacingHide, .filledBuy, .filledSell, .rejectedMoved,
+      .rejectedMinimum, .rejectedSmall, .rejectedNotLive, .rejectedSave, .unknown,
     ]
 
     var isOrder: Bool { Self.orderCases.contains(self) }

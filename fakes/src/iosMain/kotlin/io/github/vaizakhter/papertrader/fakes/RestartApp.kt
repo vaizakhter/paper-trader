@@ -3,6 +3,7 @@ package io.github.vaizakhter.papertrader.fakes
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import co.touchlab.sqliter.DatabaseConfiguration
 import io.github.vaizakhter.papertrader.app.PaperTrader
+import io.github.vaizakhter.papertrader.app.SaveBehavior
 import io.github.vaizakhter.papertrader.app.createPaperTrader
 import io.github.vaizakhter.papertrader.storage.PaperTraderDatabase
 import kotlinx.cinterop.BetaInteropApi
@@ -24,15 +25,30 @@ private val folder = NSHomeDirectory() + "/Library/Application Support/scenarios
 
 enum class DatabaseChoice { OPENS, DOES_NOT_OPEN, DOES_NOT_MATCH }
 
+enum class SavingChoice { REAL, TAKES_FOUR_SECONDS, FAILS, UNKNOWN }
+
 suspend fun restartApp(
     old: PaperTrader,
     scenario: DatabaseChoice?,
+): PaperTrader = restartAppWithSaving(old, scenario, null)
+
+suspend fun restartAppWithSaving(
+    old: PaperTrader,
+    scenario: DatabaseChoice?,
+    saving: SavingChoice?,
 ): PaperTrader {
     old.close().join()
-    if (scenario == null) return createPaperTrader()
-    withContext(Dispatchers.IO) { prepareDatabase(scenario) }
+    if (scenario == null && saving == null) return createPaperTrader()
+    if (scenario != null) withContext(Dispatchers.IO) { prepareDatabase(scenario) }
     val price = SteadyPrice(Dispatchers.Default)
-    return createPaperTrader(folder, DATABASE, price.socket, FakeNetwork(), price)
+    val behavior =
+        when (saving) {
+            null, SavingChoice.REAL -> SaveBehavior.Real
+            SavingChoice.TAKES_FOUR_SECONDS -> SaveBehavior.Takes4Seconds
+            SavingChoice.FAILS -> SaveBehavior.Fails
+            SavingChoice.UNKNOWN -> SaveBehavior.Unknown
+        }
+    return createPaperTrader(folder, DATABASE, price.socket, FakeNetwork(), price, behavior)
 }
 
 @OptIn(ExperimentalForeignApi::class)

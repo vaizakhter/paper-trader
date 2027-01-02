@@ -28,5 +28,12 @@ fun createPaperTrader(
     socket: Socket,
     network: Network,
     connections: AutoCloseable,
+    saveBehavior: SaveBehavior = SaveBehavior.Real,
 ): PaperTrader =
-    joinParts(IosDatabaseFiles(databaseName, databaseFolder), socket, network, connections)
+    joinParts(
+        IosDatabaseFiles(databaseName, databaseFolder),
+        socket,
+        network,
+        connections,
+        saveBehavior,
+    )

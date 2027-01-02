@@ -5,8 +5,7 @@ struct RunningApp: View {
   let paperTrader: PaperTrader
   @State private var home: HomeState
   @State private var ticket: TicketState?
-  @State private var confirm: ConfirmView?
-  @State private var end: OrderEnd?
+  @State private var order: OrderStep?
   @State private var isQuestionOpen = false
   @State private var isBitcoinOpen = false
   @Environment(\.scenePhase) private var scenePhase
@@ -20,8 +19,8 @@ struct RunningApp: View {
     Screens(
       state: home, isQuestionOpen: $isQuestionOpen, isBitcoinOpen: $isBitcoinOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
-      chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, confirm: confirm, end: end,
-      placingFixed: nil, trader: paperTrader
+      chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, order: order,
+      trader: paperTrader
     )
     .task {
       for await newState in paperTrader.home {
@@ -34,13 +33,8 @@ struct RunningApp: View {
       }
     }
     .task {
-      for await step in paperTrader.confirmStep {
-        confirm = step
-      }
-    }
-    .task {
-      for await step in paperTrader.endStep {
-        end = step
+      for await step in paperTrader.order {
+        order = step
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in

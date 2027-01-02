@@ -25,6 +25,8 @@ final class ConfirmTests: XCTestCase {
     XCTAssertTrue(app.buttons["Confirm buy"].waitForExistence(timeout: 5))
     app.buttons["Confirm buy"].tap()
     XCTAssertTrue(app.staticTexts["Buy order filled"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Total, -$500.00"].exists)
+    XCTAssertTrue(app.staticTexts["New balances"].exists)
     app.buttons["Done"].tap()
     XCTAssertTrue(app.buttons["Sell"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.staticTexts["Buy order filled"].exists)
