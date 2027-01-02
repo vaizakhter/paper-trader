@@ -394,11 +394,11 @@ private struct OrderButton: View {
   }
 }
 
-private struct Spinner: View {
+struct Spinner: View {
   let colour: Color
   let spins: Bool
+  var size = Layout.sheetCorner - Layout.tightGap
   @State private var angle = 0.0
-  private var size: CGFloat { Layout.sheetCorner - Layout.tightGap }
   var body: some View {
     Circle().trim(from: 0, to: 0.75).stroke(colour, lineWidth: Layout.underline)
       .frame(width: size, height: size)

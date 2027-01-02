@@ -25,6 +25,10 @@ enum Layout {
   static let tightGap: CGFloat = 4
   static let swipeDistance: CGFloat = 60
   static let stroke: CGFloat = 1
+  static let filterGap: CGFloat = 24
+  static let orderIcon: CGFloat = 36
+  static let orderCorner: CGFloat = 16
+  static let historyRetryPad: CGFloat = 28
   static let bannerIcon: CGFloat = 24
   /// The tallest status bar, so that the banner slides in from outside the screen.
   static let statusBar: CGFloat = 62
