@@ -41,9 +41,9 @@ struct CandlePicture: View {
         let candles = places.candles.filter { $0.rises == rises }
         let colour = GraphicsContext.Shading.color(rises ? .buy : .sell)
         context.stroke(
-          Path { path in candles.forEach { addWick(of: $0, to: &path) } }, with: colour,
+          Path { path in for candle in candles { addWick(of: candle, to: &path) } }, with: colour,
           lineWidth: 1)
-        let bodies = Path { path in candles.forEach { path.addRect(body(of: $0)) } }
+        let bodies = Path { path in for candle in candles { path.addRect(body(of: candle)) } }
         if rises && needsShapes {
           context.stroke(bodies, with: colour, lineWidth: 1)
         } else {
@@ -51,7 +51,7 @@ struct CandlePicture: View {
         }
         if hasVolume {
           context.fill(
-            Path { path in candles.forEach { path.addRect(volume(of: $0)) } },
+            Path { path in for candle in candles { path.addRect(volume(of: candle)) } },
             with: .color((rises ? Color.buy : .sell).opacity(Layout.volumeOpacity)))
         }
       }
