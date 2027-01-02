@@ -20,15 +20,28 @@ extension View {
   }
 }
 
+extension EnvironmentValues {
+  /// Tells the sheet whether its parts are scrolled down.
+  @Entry var isScrolledDown: Binding<Bool> = .constant(false)
+}
+
+/// Scrolls only when the content does not fit. With ViewThatFits here, Xcode's audit of Dynamic Type
+/// fails.
 struct FittedScroll<Content: View>: View {
   @ViewBuilder let content: Content
   @State private var height = CGFloat.infinity
+  @Environment(\.isScrolledDown) private var isScrolledDown
   var body: some View {
     ScrollView {
       content.onGeometryChange(for: CGFloat.self) {
         $0.size.height
       } action: {
         height = $0
+      }
+      .onGeometryChange(for: Bool.self) {
+        $0.frame(in: .scrollView).minY < -1
+      } action: {
+        isScrolledDown.wrappedValue = $0
       }
     }
     .scrollBounceBehavior(.basedOnSize).frame(maxHeight: height)

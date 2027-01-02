@@ -66,9 +66,10 @@ struct ConfirmSheet: View {
         }
       }
     }
-    .animation(reduceMotion ? nil : Motion.warning, value: problem?.line)
-    .onChange(of: problem?.line) { _, line in
-      if let problem, line != nil {
+    .animation(reduceMotion ? nil : Motion.warning, value: problemKind)
+    // The kind, because the missing amount in the words follows the price (F-55).
+    .onChange(of: problemKind) {
+      if let problem {
         AccessibilityNotification.Announcement(SpokenWords.item(problem.title, problem.line)).post()
       }
     }
@@ -98,7 +99,9 @@ struct ConfirmSheet: View {
   }
   private var details: some View {
     VStack(spacing: Layout.sheetGap) {
-      OrderRow(name: OrderWords.marketPrice, value: marketValue.0, colour: marketValue.1)
+      OrderRow(
+        name: OrderWords.marketPrice, value: marketValue.0, colour: marketValue.1,
+        spoken: step.market.price)
       OrderRow(name: TicketWords.quantity, value: step.quantity.shown)
       OrderRow(name: TicketWords.total, value: step.total.shown)
       OrderRow(name: OrderWords.fees, value: OrderWords.noFees)
@@ -138,6 +141,9 @@ struct ConfirmSheet: View {
       case .saveFailed, .notSure: (title: "", line: "")
       }
     return words.title.isEmpty ? nil : words
+  }
+  private var problemKind: ObjectIdentifier? {
+    problem == nil ? nil : step.problem.map { ObjectIdentifier(type(of: $0)) }
   }
   private func problemCard(_ problem: (title: String, line: String)) -> some View {
     VStack(alignment: .leading, spacing: Layout.tightGap) {
@@ -192,7 +198,6 @@ struct FilledSheet: View {
       OrderButton(word: OrderWords.done, action: done)
     }
     .frame(maxHeight: Layout.resultHeight)
-    .sensoryFeedback(.success, trigger: animate) { _, _ in orderNumber == nil }
     .task(id: spoken) {
       if orderNumber == nil { AccessibilityNotification.Announcement(spoken).post() }
     }
@@ -281,7 +286,6 @@ struct FailedSheet: View {
       }
     }
     .frame(maxHeight: Layout.resultHeight)
-    .sensoryFeedback(.error, trigger: animate && !words.checks)
     .task(id: spoken) { AccessibilityNotification.Announcement(spoken).post() }
     .onAppear { animate = true }
   }
@@ -334,9 +338,9 @@ private struct BalancesCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Layout.tightGap) {
       Text(title).textSize(.small).foregroundStyle(Color.quietText)
-      HStack(spacing: Layout.sheetGap) {
+      OneOrTwoLines {
         Text(usd).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.usd, usd))
-        Spacer(minLength: 0)
+          .frame(maxWidth: .infinity, alignment: .leading)
         Text(btc).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.btc, btc))
       }.textSize(.row).fontWeight(.semibold).foregroundStyle(Color.mainText)
     }
@@ -361,10 +365,11 @@ struct OrderRow: View {
   let value: String
   var height = Layout.orderRow
   var colour: Color?
+  var spoken: String?
   var body: some View {
-    HStack(spacing: 0) {
+    OneOrTwoLines {
       Text(name).textSize(.small).foregroundStyle(Color.quietText).accessibilityHidden(true)
-      Spacer(minLength: Layout.sheetGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
       if value.hasSuffix(OrderWords.noValue) {
         HStack(spacing: Layout.stroke) {
           if value.hasPrefix(TicketWords.about) { Text(TicketWords.about) }
@@ -385,7 +390,9 @@ struct OrderRow: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       SpokenWords.item(
-        name, value.replacingOccurrences(of: TicketWords.about, with: TicketWords.spokenAbout))
+        name,
+        (spoken ?? value).replacingOccurrences(
+          of: TicketWords.about, with: TicketWords.spokenAbout))
     )
     .accessibilityAddTraits(.isStaticText)
   }

@@ -6,7 +6,6 @@ struct TicketSheet: View {
   let trader: PaperTrader?
   @State private var text: String
   @State private var edits = 0
-  @State private var partsHeight = CGFloat.infinity
   @FocusState private var isTyping: Bool
   @Namespace private var highlight
   @Environment(\.dynamicTypeSize) private var textSize
@@ -20,22 +19,12 @@ struct TicketSheet: View {
 
   var body: some View {
     VStack(spacing: Layout.sheetGap) {
-      // The parts scroll when they do not fit, and the button stays below them (F-54). With
-      // ViewThatFits here, Xcode's audit of Dynamic Type fails.
-      ScrollView {
-        parts.onGeometryChange(for: CGFloat.self) {
-          $0.size.height
-        } action: {
-          partsHeight = $0
-        }
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: partsHeight)
+      // The parts scroll when they do not fit, and the button stays below them (F-54).
+      FittedScroll { parts }
       orderButton
     }
-    .sheetChrome()
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
-    .sensoryFeedback(.impact(weight: .light), trigger: state.share)
+    .sensoryFeedback(.impact(weight: .light), trigger: state.share) { _, new in new != nil }
     .onChange(of: Self.digits(of: state.field)) { _, new in
       if trader == nil { text = new } else { send { _ in } }
     }
@@ -53,7 +42,7 @@ struct TicketSheet: View {
       shares
       // The message takes this row's place, but "≈ --" stays when the price is not live (F-51).
       if state.problem == nil || state.problem == .priceNotLive {
-        row(state.unit == .usd ? TicketWords.quantity : TicketWords.total, result)
+        row(state.unit == .usd ? TicketWords.quantity : TicketWords.total, state.result.shown)
       }
       if let message {
         warning(message)
@@ -269,14 +258,6 @@ struct TicketSheet: View {
   }
 
   private var sideColour: Color { state.side == .buy ? .buy : .sell }
-
-  private var result: String {
-    switch onEnum(of: state.result) {
-    case .exact(let exact): exact.text
-    case .about(let about): "\(TicketWords.about) \(about.text)"
-    case .noNumber: TicketWords.noNumber
-    }
-  }
 
   private var message: String? {
     guard let problem = state.problem else { return nil }

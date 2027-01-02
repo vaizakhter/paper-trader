@@ -11,6 +11,8 @@ struct BitcoinScreen: View {
   let placingFixed: Bool?
   let trader: PaperTrader?
   @State private var bottomInset: CGFloat = 0
+  @State private var isScrolledDown = false
+  @State private var drag: (start: CGPoint, closes: Bool)?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -22,14 +24,8 @@ struct BitcoinScreen: View {
         sheet
           .layoutPriority(1)
           .transition(.move(edge: .bottom))
-          .simultaneousGesture(
-            DragGesture().onEnded { value in
-              if value.translation.height > Layout.swipeDistance,
-                value.translation.height > abs(value.translation.width)
-              {
-                swipeDown()
-              }
-            })
+          .environment(\.isScrolledDown, $isScrolledDown)
+          .simultaneousGesture(closingDrag)
       } else {
         priceRow
           .contentWidth()
@@ -67,24 +63,40 @@ struct BitcoinScreen: View {
     }
   }
 
+  /// A drag that scrolls the parts back up must not also close the sheet (F-53).
+  private var closingDrag: some Gesture {
+    DragGesture()
+      .onChanged { value in
+        if drag?.start != value.startLocation { drag = (value.startLocation, !isScrolledDown) }
+      }
+      .onEnded { value in
+        if drag?.closes == true, value.translation.height > Layout.swipeDistance,
+          value.translation.height > abs(value.translation.width)
+        {
+          swipeDown()
+        }
+      }
+  }
+
   private var hasSheet: Bool { ticket != nil || order != nil }
 
   private var stepKind: Int {
     guard let order else { return ticket == nil ? 0 : 1 }
     return switch onEnum(of: order) {
-    case .confirm: 1
-    case .filled: 2
-    case .failed: 3
+    case .confirm: 2
+    case .filled: 3
+    case .failed: 4
     }
   }
 
   private var stepMotion: Animation {
-    [2: Motion.receipt, 3: Motion.failure][stepKind] ?? Motion.step
+    [3: Motion.receipt, 4: Motion.failure][stepKind] ?? Motion.step
   }
 
-  @ViewBuilder private var sheet: some View {
-    if let order {
-      Group {
+  private var sheet: some View {
+    // One view around every step, so that only its content changes from the ticket to Confirm order.
+    ZStack(alignment: .top) {
+      if let order {
         switch onEnum(of: order) {
         case .confirm(let step):
           ConfirmSheet(step: step, trader: trader, placingFixed: placingFixed)
@@ -92,10 +104,11 @@ struct BitcoinScreen: View {
         case .filled(let step): FilledSheet(step: step) { trader?.closeOrder() }
         case .failed(let step): FailedSheet(step: step, trader: trader)
         }
-      }.sheetChrome()
-    } else if let ticket {
-      TicketSheet(state: ticket, trader: trader)
+      } else if let ticket {
+        TicketSheet(state: ticket, trader: trader)
+      }
     }
+    .sheetChrome()
   }
 
   private func swipeDown() {

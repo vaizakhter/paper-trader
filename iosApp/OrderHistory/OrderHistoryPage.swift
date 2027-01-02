@@ -7,6 +7,7 @@ struct OrderHistoryPage: View {
   let openRunning: (Side) -> Void
   @State private var opened: OpenedOrder?
   @State private var top: Int64?
+  @State private var height: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(
@@ -20,6 +21,8 @@ struct OrderHistoryPage: View {
   }
 
   var body: some View {
+    let rows = rows
+    let firstRow = rows.first?.id
     VStack(spacing: 0) {
       if hasFilters {
         HistoryFilters(chosen: history.filter) { trader?.chooseFilter(filter: $0) }
@@ -28,16 +31,22 @@ struct OrderHistoryPage: View {
         LazyVStack(alignment: .leading, spacing: Layout.largeTabGap) {
           ForEach(rows) { row($0) }
           underRows
+          message
         }
         .scrollTargetLayout()
         .contentWidth()
         .padding(.bottom, Layout.cardPadding)
       }
       .scrollPosition(id: $top, anchor: .top)
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        height = $0
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.chartBackground)
-    .overlay { message }
+    .onChange(of: history.filter) { top = nil }
     .onChange(of: firstRow) { old, new in
       if top == nil || top == old { top = new }
     }
@@ -78,8 +87,6 @@ struct OrderHistoryPage: View {
     guard let running = history.running else { return saved }
     return [HistoryRow(id: (cards.first?.number ?? 0) + 1, content: .running(running))] + saved
   }
-
-  private var firstRow: Int64? { rows.first?.id }
 
   private func row(_ row: HistoryRow) -> some View {
     VStack(alignment: .leading, spacing: Layout.largeTabGap) {
@@ -159,20 +166,31 @@ struct OrderHistoryPage: View {
     }
   }
 
+  /// In the middle of an empty page, and under a running order.
+  private func inTheMiddle(_ message: some View) -> some View {
+    message
+      .padding(.top, history.running == nil ? 0 : Layout.cardPadding)
+      .frame(
+        maxWidth: .infinity,
+        minHeight: history.running == nil ? max(0, height - Layout.cardPadding) : nil)
+  }
+
   @ViewBuilder private var message: some View {
     switch onEnum(of: history.list) {
     case .loading, .orders:
       EmptyView()
     case .empty(let empty):
       if empty.hasAnyOrder {
-        Text(noMatch).textSize(.row).foregroundStyle(Color.quietText)
+        inTheMiddle(Text(noMatch).textSize(.row).foregroundStyle(Color.quietText))
       } else if history.running == nil {
-        HistoryMessage(title: HistoryWords.noOrders, line: HistoryWords.noOrdersLine)
+        inTheMiddle(
+          HistoryMessage(title: HistoryWords.noOrders, line: HistoryWords.noOrdersLine))
       }
     case .failed:
-      HistoryMessage(
-        title: HistoryWords.couldNotLoad, line: HistoryWords.stillSaved,
-        retry: { trader?.retryHistory() })
+      inTheMiddle(
+        HistoryMessage(
+          title: HistoryWords.couldNotLoad, line: HistoryWords.stillSaved,
+          retry: { trader?.retryHistory() }))
     }
   }
 
@@ -216,7 +234,7 @@ private struct HistoryMessage: View {
 
   var body: some View {
     VStack(spacing: Layout.largeTabGap) {
-      Image(systemName: "receipt")
+      Image(systemName: "doc.text")
         .textSize(.total)
         .foregroundStyle(Color.quietText)
         .padding(.bottom, Layout.largeTabGap)
@@ -237,7 +255,6 @@ private struct HistoryMessage: View {
       }
     }
     .multilineTextAlignment(.center)
-    .contentWidth()
   }
 }
 
@@ -253,9 +270,10 @@ private struct HistoryFilters: View {
           button(filter)
         }
       }
-      .padding(.horizontal, -Layout.filterGap / 2)
-      .contentWidth()
+      .padding(.horizontal, Layout.sideMargin - Layout.filterGap / 2)
     }
+    .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin)
+    .frame(maxWidth: .infinity)
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     .background(alignment: .bottom) { Color.line.frame(height: Layout.stroke) }

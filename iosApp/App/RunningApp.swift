@@ -37,19 +37,13 @@ struct RunningApp: View {
       }
     }
     .task {
-      for await newTicket in paperTrader.ticket {
-        ticket = newTicket
-      }
+      for await _ in paperTrader.ticket { readSteps() }
     }
     .task {
-      for await step in paperTrader.order {
-        order = step
-      }
+      for await _ in paperTrader.order { readSteps() }
     }
     .task {
-      for await step in paperTrader.banner {
-        banner = step
-      }
+      for await _ in paperTrader.banner { readSteps() }
     }
     .task {
       for await newHistory in paperTrader.history {
@@ -73,6 +67,14 @@ struct RunningApp: View {
       paperTrader.readRegion()
     }
     .onReceive(changes(of: .NSSystemTimeZoneDidChange)) { _ in paperTrader.readRegion() }
+  }
+
+  /// The three together, so that the sheet does not close for a moment between the ticket and the
+  /// order.
+  private func readSteps() {
+    ticket = paperTrader.ticket.value
+    order = paperTrader.order.value
+    banner = paperTrader.banner.value
   }
 
   private func changes(of name: Notification.Name) -> NotificationCenter.Publisher {

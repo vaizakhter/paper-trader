@@ -52,7 +52,8 @@ struct Screens: View {
     .overlay(alignment: .top) { floatingBanner }
     .modifier(
       BannerTime(
-        banner: bannerShown, isLive: trader != nil, dismiss: { trader?.bannerSeen() }))
+        banner: bannerShown, result: (banner ?? order).flatMap(BannerText.init),
+        isLive: trader != nil, dismiss: { trader?.bannerSeen() }))
   }
 
   /// The order sheet is on the Bitcoin screen.

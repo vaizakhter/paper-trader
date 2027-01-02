@@ -52,6 +52,8 @@ struct BannerView: View {
           .foregroundStyle(banner.isFilled ? Color.onBuy : .waiting)
       }
       .frame(width: Layout.bannerIcon, height: Layout.bannerIcon)
+      // The circle does not grow, so its sign does not either.
+      .dynamicTypeSize(.large)
       .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: Layout.tightGap) {
         Text(banner.title)
@@ -90,6 +92,8 @@ struct BannerView: View {
 
 struct BannerTime: ViewModifier {
   let banner: BannerText?
+  /// Also the result that the sheet shows, so that one result is felt once.
+  let result: BannerText?
   let isLive: Bool
   let dismiss: () -> Void
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -103,14 +107,14 @@ struct BannerTime: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .sensoryFeedback(trigger: banner) { _, new in isLive ? haptic(of: new) : nil }
+      .sensoryFeedback(trigger: result) { _, new in isLive ? haptic(of: new) : nil }
       .task(
         id: Showing(banner: banner, voiceOver: voiceOver, isInFront: scenePhase != .background)
       ) { await leaveWhenDue() }
   }
 
-  private func haptic(of banner: BannerText?) -> SensoryFeedback? {
-    switch banner?.kind {
+  private func haptic(of result: BannerText?) -> SensoryFeedback? {
+    switch result?.kind {
     case .filledBuy, .filledSell: .success
     case .notFilled: .error
     case .unknown, nil: nil
