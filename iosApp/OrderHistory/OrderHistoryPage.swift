@@ -94,7 +94,8 @@ struct OrderHistoryPage: View {
           HistoryHeading(word: word(of: heading))
         }
         Button {
-          opened = card
+          // The buttons of an example do nothing (F-89).
+          if trader != nil { opened = card }
         } label: {
           OrderCardView(card: card)
         }
@@ -161,12 +162,10 @@ struct OrderHistoryPage: View {
     case .loading, .orders:
       EmptyView()
     case .empty(let empty):
-      if history.running == nil {
-        if empty.hasAnyOrder {
-          Text(noMatch).textSize(.row).foregroundStyle(Color.quietText)
-        } else {
-          HistoryMessage(title: HistoryWords.noOrders, line: HistoryWords.noOrdersLine)
-        }
+      if empty.hasAnyOrder {
+        Text(noMatch).textSize(.row).foregroundStyle(Color.quietText)
+      } else if history.running == nil {
+        HistoryMessage(title: HistoryWords.noOrders, line: HistoryWords.noOrdersLine)
       }
     case .failed:
       HistoryMessage(
