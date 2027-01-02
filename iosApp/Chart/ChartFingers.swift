@@ -66,6 +66,7 @@ private struct ChartFingers: ViewModifier {
         if startedOnChart == nil {
           let isOnChart = chart.contains(finger.startLocation)
           startedOnChart = isOnChart
+          wasLifted = false
           send(TouchEventTouched(onChart: isOnChart))
         }
         fingerX = finger.location.x - chart.minX

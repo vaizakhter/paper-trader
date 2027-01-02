@@ -104,6 +104,7 @@ class ChartTouchTest {
         assertFalse(swiped.showsLatestButton)
         assertTrue(swiped.after(up).showsLatestButton)
         assertTrue(swiped.after(TouchEvent.Cancelled).showsLatestButton)
+        assertTrue(swiped.after(TouchEvent.Stopped).showsLatestButton)
     }
 
     @Test
