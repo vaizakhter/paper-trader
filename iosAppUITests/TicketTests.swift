@@ -188,21 +188,6 @@ final class TicketTests: XCTestCase {
     XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
   }
 
-  /// The pad exists at once but slides up a moment later, with the sheet. A tap before that lands
-  /// where a button was.
-  private func settle(_ app: XCUIApplication) {
-    let pad = app.keyboards.firstMatch
-    let close = app.buttons["Close"]
-    var top = close.frame.minY
-    for _ in 0..<40 {
-      _ = app.staticTexts["nothing here"].waitForExistence(timeout: 0.3)
-      let isUp = !pad.exists || pad.frame.minY < app.frame.height
-      if isUp && close.frame.minY == top { return }
-      top = close.frame.minY
-    }
-    XCTFail("The sheet keeps moving")
-  }
-
   private func openedTicket(_ side: String) -> XCUIApplication {
     let app = openedApp()
     openDebugPage(in: app)

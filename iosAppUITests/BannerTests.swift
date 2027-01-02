@@ -154,19 +154,6 @@ final class BannerTests: XCTestCase {
     field.typeText(text)
     settle(app)
   }
-
-  private func settle(_ app: XCUIApplication) {
-    let pad = app.keyboards.firstMatch
-    let close = app.buttons["Close"]
-    var top = close.frame.minY
-    for _ in 0..<40 {
-      _ = app.staticTexts["nothing here"].waitForExistence(timeout: 0.3)
-      let isUp = !pad.exists || pad.frame.minY < app.frame.height
-      if isUp && close.frame.minY == top { return }
-      top = close.frame.minY
-    }
-    XCTFail("The sheet keeps moving")
-  }
 }
 
 @MainActor
