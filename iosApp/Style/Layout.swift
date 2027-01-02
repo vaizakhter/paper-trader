@@ -8,6 +8,9 @@ enum Layout {
   static let cardPadding: CGFloat = 16
   static let corner: CGFloat = 14
   static let balancesTop: CGFloat = 12
+  static let chartLineOpacity = 0.6
+  static let volumeOpacity = 0.4
+  static let notLiveChartOpacity = 0.45
 }
 
 extension View {
