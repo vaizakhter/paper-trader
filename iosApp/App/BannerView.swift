@@ -1,43 +1,30 @@
 import Shared
 import SwiftUI
 
-extension OrderBanner {
-  var kind: BannerKind {
-    if isFilled { return side == .buy ? .filledBuy : .filledSell }
-    guard let problem else { return .notFilled }
-    switch problem {
-    case .notSure: return .unknown
-    case .short, .underMinimum, .tooSmall, .priceNotLive, .saveFailed: return .notFilled
+struct BannerText: Equatable {
+  let kind: BannerKind
+  let title: String
+  let line: String
+
+  init?(_ step: OrderStep) {
+    switch onEnum(of: step) {
+    case .confirm: return nil
+    case .filled(let filled):
+      kind = filled.side == .buy ? .filledBuy : .filledSell
+      title = filled.side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled
+      line = OrderWords.bannerLine(quantity: filled.quantity, price: filled.price)
+    case .failed(let failed):
+      if case .notSure = onEnum(of: failed.problem) { kind = .unknown } else { kind = .notFilled }
+      title = failed.problem.title
+      line = failed.problem.line
     }
   }
 
-  var title: String {
-    if isFilled { return side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled }
-    guard let problem else { return "" }
-    switch problem {
-    case .short, .underMinimum, .tooSmall: return OrderWords.priceJustMoved
-    case .priceNotLive: return OrderWords.connectionDropped
-    case .saveFailed: return OrderWords.orderFailed
-    case .notSure: return OrderWords.checkOrder
-    }
-  }
-
-  var line: String {
-    if isFilled { return OrderWords.bannerLine(quantity: quantity, price: price) }
-    guard let problem else { return "" }
-    switch problem {
-    case .short: return OrderWords.shortFail(missing)
-    case .underMinimum: return OrderWords.underMinimumRejected
-    case .tooSmall: return OrderWords.tooSmallRejected
-    case .priceNotLive: return OrderWords.connectionLine
-    case .saveFailed: return OrderWords.saveFailedLine
-    case .notSure: return OrderWords.unknownLine
-    }
-  }
+  var isFilled: Bool { kind == .filledBuy || kind == .filledSell }
 }
 
 struct BannerView: View {
-  let banner: OrderBanner
+  let banner: BannerText
   let isLive: Bool
   let open: () -> Void
   let dismiss: () -> Void
@@ -57,7 +44,7 @@ struct BannerView: View {
         appearances += 1
         announce()
       }
-      .onChange(of: banner.title + banner.line) { announce() }
+      .onChange(of: banner) { announce() }
   }
 
   private var hapticKey: String {

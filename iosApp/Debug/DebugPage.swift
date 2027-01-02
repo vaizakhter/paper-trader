@@ -58,9 +58,9 @@
     private func text(of choice: SavingChoice) -> String {
       switch choice {
       case .real: "Real"
-      case .takes4Seconds: "Takes 4 s"
+      case .takesFourSeconds: "Takes 4 s"
       case .fails: "Fails"
-      case .resultUnknown: "Result unknown"
+      case .unknown: "Result unknown"
       }
     }
   }

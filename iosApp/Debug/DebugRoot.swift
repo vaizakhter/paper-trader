@@ -45,9 +45,9 @@
       nonisolated(unsafe) let old = paperTrader
       Task {
         do {
-          paperTrader = try await RestartAppKt.restartApp(
+          paperTrader = try await RestartAppKt.restartAppWithSaving(
             old: old, scenario: scenarios.areOn ? scenarios.database : nil,
-            saving: scenarios.saving)
+            saving: scenarios.areOn ? scenarios.saving : nil)
         } catch {
           fatalError("The app did not restart: \(error)")
         }

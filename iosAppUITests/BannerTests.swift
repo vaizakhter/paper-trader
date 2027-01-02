@@ -142,9 +142,9 @@ final class BannerRulesTests: XCTestCase {
     XCTAssertEqual(OrderWords.orderFailed, "Order didn’t go through")
     XCTAssertEqual(OrderWords.unknownLine, "We’re not sure it was saved.")
     XCTAssertEqual(
-      OrderWords.shortFail("$0.10"), "You’re $0.10 short. Nothing was traded.")
+      OrderWords.shortRejected("$0.10"), "You’re $0.10 short. Nothing was traded.")
     XCTAssertEqual(
-      OrderWords.shortFail("0.00000576 BTC"),
+      OrderWords.shortRejected("0.00000576 BTC"),
       "You’re 0.00000576 BTC short. Nothing was traded.")
     XCTAssertEqual(
       OrderWords.underMinimumRejected, "The order fell under $5. Nothing was traded.")

@@ -26,7 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class FaultyLedgerTest {
+class ScenarioLedgerTest {
     private val order =
         OrderRequest("id", Side.Buy, Amount.Usd(Cents(50_000)), wholeBalance = false)
 
@@ -34,7 +34,7 @@ class FaultyLedgerTest {
     fun `F-60 F-91 a four second save waits before the real save and then saves`() =
         runTest {
             val real = RecordingLedger()
-            val ledger = FaultyLedger(real, 4_000, SaveFault.None)
+            val ledger = ScenarioLedger(real, SaveBehavior.Takes4Seconds)
             val saving = async { ledger.save(order, Price(5_107_505)) }
 
             advanceTimeBy(3_999)
@@ -53,7 +53,7 @@ class FaultyLedgerTest {
         runTest {
             val real = RecordingLedger()
 
-            val result = FaultyLedger(real, 0, SaveFault.None).save(order, Price(5_107_505))
+            val result = ScenarioLedger(real, SaveBehavior.Real).save(order, Price(5_107_505))
 
             assertEquals(SaveResult.NotFilled(Reason.PriceLost), result)
             assertEquals(1, real.saves)
@@ -64,7 +64,7 @@ class FaultyLedgerTest {
         runTest {
             val real = RecordingLedger()
 
-            val result = FaultyLedger(real, 0, SaveFault.Fail).save(order, Price(5_107_505))
+            val result = ScenarioLedger(real, SaveBehavior.Fails).save(order, Price(5_107_505))
 
             assertEquals(SaveResult.NotFilled(Reason.SaveFailed), result)
             assertEquals(0, real.saves)
@@ -75,7 +75,7 @@ class FaultyLedgerTest {
         runTest {
             val real = RecordingLedger()
 
-            val result = FaultyLedger(real, 0, SaveFault.Unknown).save(order, Price(5_107_505))
+            val result = ScenarioLedger(real, SaveBehavior.Unknown).save(order, Price(5_107_505))
 
             assertEquals(SaveResult.Unknown, result)
             assertEquals(0, real.saves)

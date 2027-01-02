@@ -4,6 +4,7 @@ import SwiftUI
 struct PriceCardView: View {
   let card: PriceCard
   var open: () -> Void = {}
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     Button(action: open) { content }
@@ -24,6 +25,7 @@ struct PriceCardView: View {
       card.shownPrice
         .textSize(.row)
         .oneLineNumber()
+        .animation(reduceMotion ? nil : Motion.priceArrow, value: card.direction)
     }
     .padding(Layout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)

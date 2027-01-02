@@ -17,19 +17,19 @@ internal fun joinParts(
     socket: Socket,
     network: Network,
     connections: AutoCloseable,
-    slowSaveMillis: Long = 0,
-    saveFault: SaveFault = SaveFault.None,
+    saveBehavior: SaveBehavior = SaveBehavior.Real,
 ): PaperTrader {
     val time = TimeSource.Monotonic
-    val sql = SqlLedger(files, Clock.System, Dispatchers.IO)
-    val ledger =
-        if (slowSaveMillis == 0L && saveFault == SaveFault.None) {
-            sql
-        } else {
-            FaultyLedger(sql, slowSaveMillis, saveFault)
-        }
+    val ledger = SqlLedger(files, Clock.System, Dispatchers.IO)
     return PaperTrader(
-        ledger = ledger,
+        ledger =
+            if (saveBehavior ==
+                SaveBehavior.Real
+            ) {
+                ledger
+            } else {
+                ScenarioLedger(ledger, saveBehavior)
+            },
         livePrice = LivePrice(socket, network, time, Dispatchers.Default, Random, BTC_USD),
         clock = Clock.System,
         region = phoneRegion(),

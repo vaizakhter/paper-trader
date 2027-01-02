@@ -26,6 +26,11 @@ enum Layout {
   static let swipeDistance: CGFloat = 60
   static let stroke: CGFloat = 1
   static let bannerIcon: CGFloat = 24
+  static let resultRow: CGFloat = 26
+  static let resultHeight: CGFloat = 573
+  static let iconSize: CGFloat = 96
+  static let tickLine: CGFloat = 5
+  static let failureTop: CGFloat = 45
 }
 
 extension View {

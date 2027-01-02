@@ -9,10 +9,9 @@ struct Screens: View {
   var startFresh: () -> Void = {}
   var chooseTab: (TimeTab) -> Void = { _ in }
   var ticket: TicketState?
-  var confirm: ConfirmView?
-  var end: OrderEnd? = nil
-  var banner: OrderBanner?
-  var placingFixed: Bool?
+  var order: OrderStep?
+  var banner: OrderStep?
+  var placingFixed: Bool? = nil
   var trader: PaperTrader?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,8 +29,8 @@ struct Screens: View {
         withBanner(
           BitcoinScreen(
             card: state.card, chart: state.chart, chooseTab: chooseTab,
-            canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, confirm: confirm,
-            end: end, placingFixed: placingFixed, trader: trader)
+            canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, order: order,
+            placingFixed: placingFixed, trader: trader)
         )
       }
     }
@@ -39,9 +38,9 @@ struct Screens: View {
 
   private func withBanner<Content: View>(_ content: Content) -> some View {
     content.safeAreaInset(edge: .top, spacing: 0) {
-      if let banner {
+      if let bannerShown {
         BannerView(
-          banner: banner, isLive: trader != nil,
+          banner: bannerShown, isLive: trader != nil,
           open: {
             if trader != nil {
               isBitcoinOpen = true
@@ -53,11 +52,8 @@ struct Screens: View {
         .transition(reduceMotion ? .identity : .move(edge: .top))
       }
     }
-    .animation(reduceMotion ? nil : Motion.banner, value: bannerKey)
+    .animation(reduceMotion ? nil : Motion.banner, value: bannerShown)
   }
 
-  private var bannerKey: String {
-    guard let banner else { return "" }
-    return "\(banner.title)|\(banner.line)"
-  }
+  private var bannerShown: BannerText? { banner.flatMap(BannerText.init) }
 }

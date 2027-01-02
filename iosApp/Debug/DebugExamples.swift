@@ -21,7 +21,7 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket, confirm: confirmStep, banner: banner,
+        ticket: ticket, order: orderStep, banner: banner,
         placingFixed: screen == .confirmPlacing
           ? false
           : screen == .confirmPlacingHide ? true : nil
@@ -35,13 +35,14 @@
       switch screen {
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
         .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
-        .confirmPlacing, .confirmPlacingHide, .confirmMinimum, .bannerBuy, .bannerSell,
+        .confirmPlacing, .confirmPlacingHide, .confirmMinimum, .filledBuy, .filledSell,
+        .rejectedMinimum, .rejectedSmall, .rejectedSave, .unknown, .bannerBuy, .bannerSell,
         .bannerFailed, .bannerUnknown:
         example(portfolio: fresh, card: live)
-      case .confirmMoved:
+      case .confirmMoved, .rejectedMoved:
         example(portfolio: fresh, card: moved)
-      case .ticketNotLive, .ticketNotLiveShare, .confirmNotLive:
-        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
+      case .ticketNotLive, .ticketNotLiveShare, .confirmNotLive, .rejectedNotLive:
+        example(portfolio: saved, card: old)
       case .bitcoinNoData:
         example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
       case .bitcoinFalling:
@@ -123,7 +124,9 @@
       }
     }
 
-    private var confirmStep: ConfirmView? {
+    private var orderStep: OrderStep? { orderStep(of: screen) }
+
+    private func orderStep(of screen: DebugScreen) -> OrderStep? {
       switch screen {
       case .confirmBuy:
         confirm(
@@ -136,44 +139,62 @@
       case .confirmMoved:
         confirm(
           .buy, exact("+0.01000000 BTC"), about("-$510.90"), market: moved, on: false,
-          problem: ConfirmProblem(kind: .short, missing: "$0.10"))
+          problem: OrderProblemShort(missing: "$0.10"))
       case .confirmMinimum:
         confirm(
           .buy, about("+0.00009789 BTC"), exact("-$5.00"), market: live, on: false,
-          problem: ConfirmProblem(kind: .underMinimum, missing: ""))
+          problem: OrderProblemUnderMinimum.shared)
       case .confirmNotLive:
         confirm(
           .buy, TicketNumberNoNumber.shared, exact("-$500.00"), market: old, on: false,
-          problem: ConfirmProblem(kind: .priceNotLive, missing: ""))
+          problem: OrderProblemPriceNotLive.shared)
       case .confirmPlacing, .confirmPlacingHide:
         confirm(
           .buy, about("+0.00978951 BTC"), exact("-$500.00"),
-          usd: exact("$9,500.00"), btc: about("0.00978951 BTC"),
-          market: card(PriceStatusLive.shared), on: false, placing: true)
+          market: card(PriceStatusLive.shared), usd: exact("$9,500.00"),
+          btc: about("0.00978951 BTC"), on: false, placing: true)
+      case .filledBuy:
+        OrderStepFilled(
+          side: .buy, quantity: "+0.00978951 BTC", price: "$51,075.05",
+          total: "-$500.00", time: "31 Dec 2026, 14:32:08", usd: "$9,500.00",
+          btc: "0.00978951 BTC")
+      case .filledSell:
+        OrderStepFilled(
+          side: .sell, quantity: "-0.00500000 BTC", price: "$51,075.05",
+          total: "+$255.37", time: "31 Dec 2026, 14:32:08", usd: "$9,755.37",
+          btc: "0.00478951 BTC")
+      case .rejectedMoved:
+        OrderStepFailed(
+          problem: OrderProblemShort(missing: "$0.10"),
+          balances: BalanceTexts(usd: "$510.80", btc: "0.00000000 BTC"))
+      case .rejectedMinimum:
+        OrderStepFailed(problem: OrderProblemUnderMinimum.shared, balances: sats)
+      case .rejectedSmall:
+        OrderStepFailed(problem: OrderProblemTooSmall.shared, balances: small)
+      case .rejectedNotLive:
+        OrderStepFailed(problem: OrderProblemPriceNotLive.shared, balances: sats)
+      case .rejectedSave:
+        OrderStepFailed(problem: OrderProblemSaveFailed.shared, balances: sats)
+      case .unknown:
+        OrderStepFailed(problem: OrderProblemNotSure.shared, balances: nil)
       default: nil
       }
     }
     /// The rows of "Banner words and times" and the states table for F-56.
-    private var banner: OrderBanner? {
+    private var banner: OrderStep? {
       switch screen {
-      case .bannerBuy:
-        OrderBanner(
-          isFilled: true, side: .buy, quantity: "+0.00978951 BTC", price: "$51,075.05",
-          problem: nil, missing: "")
-      case .bannerSell:
-        OrderBanner(
-          isFilled: true, side: .sell, quantity: "-0.00500000 BTC", price: "$51,075.05",
-          problem: nil, missing: "")
-      case .bannerFailed:
-        OrderBanner(
-          isFilled: false, side: nil, quantity: "", price: "", problem: .short, missing: "$0.10")
-      case .bannerUnknown:
-        OrderBanner(
-          isFilled: false, side: nil, quantity: "", price: "", problem: .notSure, missing: "")
+      case .bannerBuy: orderStep(of: .filledBuy)
+      case .bannerSell: orderStep(of: .filledSell)
+      case .bannerFailed: orderStep(of: .rejectedMoved)
+      case .bannerUnknown: orderStep(of: .unknown)
       default: nil
       }
     }
 
+    private var sats: BalanceTexts { BalanceTexts(usd: "$10,000.00", btc: "0.00000000 BTC") }
+    private var small: BalanceTexts {
+      BalanceTexts(usd: "$10,000.00", btc: "0.00000004 BTC")
+    }
     private func exact(_ text: String) -> TicketNumber { TicketNumberExact(text: text) }
     private func about(_ text: String) -> TicketNumber { TicketNumberAbout(text: text) }
     private var moved: PriceCard {
@@ -181,11 +202,11 @@
     }
     private var old: PriceCard { card(PriceStatusReconnecting.shared) }
     private func confirm(
-      _ side: Side, _ quantity: TicketNumber, _ total: TicketNumber,
-      usd: TicketNumber? = nil, btc: TicketNumber? = nil, market: PriceCard? = nil, on: Bool = true,
-      placing: Bool = false, problem: ConfirmProblem? = nil
-    ) -> ConfirmView {
-      ConfirmView(
+      _ side: Side, _ quantity: TicketNumber, _ total: TicketNumber, market: PriceCard? = nil,
+      usd: TicketNumber? = nil, btc: TicketNumber? = nil, on: Bool = true, placing: Bool = false,
+      problem: OrderProblem? = nil
+    ) -> OrderStepConfirm {
+      OrderStepConfirm(
         side: side, market: market ?? live, quantity: quantity, total: total,
         usdAfter: usd, btcAfter: btc, isConfirmOn: on, isPlacing: placing, problem: problem)
     }

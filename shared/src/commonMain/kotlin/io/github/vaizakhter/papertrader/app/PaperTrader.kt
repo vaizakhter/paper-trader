@@ -89,15 +89,9 @@ class PaperTrader internal constructor(
     private val mutableTicket = MutableStateFlow<TicketState?>(null)
     val ticket: StateFlow<TicketState?> = mutableTicket.asStateFlow()
     private val mutableOrder = MutableStateFlow<OrderStep?>(null)
-    internal val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
-    private val mutableConfirm = MutableStateFlow<ConfirmView?>(null)
-    val confirmStep: StateFlow<ConfirmView?> = mutableConfirm.asStateFlow()
-    private val mutableEnd = MutableStateFlow<OrderEnd?>(null)
-    val endStep: StateFlow<OrderEnd?> = mutableEnd.asStateFlow()
+    val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
-    internal val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
-    private val mutableOrderBanner = MutableStateFlow<OrderBanner?>(null)
-    val bannerStep: StateFlow<OrderBanner?> = mutableOrderBanner.asStateFlow()
+    val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
     private var sheetOpen = false
     private var lastOrderState: OrderState = OrderState.Empty
 
@@ -405,9 +399,7 @@ class PaperTrader internal constructor(
 
             OrderState.Empty, is OrderState.Invalid, is OrderState.Blocked, is OrderState.Ready -> {
                 mutableOrder.value = null
-                setBanner(null)
-                mutableConfirm.value = null
-                mutableEnd.value = null
+                mutableBanner.value = null
             }
         }
     }
@@ -426,7 +418,7 @@ class PaperTrader internal constructor(
                 card
             }
         val stepBalances = if (isPlacing) engine.balancesAtConfirm else balances()
-        setBanner(null)
+        mutableBanner.value = null
         mutableOrder.value =
             if (isPlacing && !sheetOpen) {
                 null
@@ -442,22 +434,13 @@ class PaperTrader internal constructor(
                     region,
                 )
             }
-        mutableConfirm.value = (mutableOrder.value as? OrderStep.Confirm)?.let(::confirmView)
-        mutableEnd.value = null
     }
 
     private fun showResult(state: OrderState) {
         val result =
             resultStep(state, balances(), engine.priceAtConfirm, market(), region) ?: return
         mutableOrder.value = if (sheetOpen) result else null
-        setBanner(if (sheetOpen) null else result)
-        mutableConfirm.value = null
-        mutableEnd.value = if (sheetOpen) orderEnd(result) else null
-    }
-
-    private fun setBanner(step: OrderStep?) {
-        mutableBanner.value = step
-        mutableOrderBanner.value = orderBanner(step)
+        mutableBanner.value = if (sheetOpen) null else result
     }
 
     private fun livePriceNow(): Price? = shown.lastPrice.takeIf { shown.status == PriceStatus.Live }

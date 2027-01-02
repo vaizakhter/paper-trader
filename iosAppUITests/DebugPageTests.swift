@@ -129,7 +129,10 @@ final class DebugPageTests: XCTestCase {
   }
 
   private func tapOwnButtons(in app: XCUIApplication) {
-    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] {
+    for name in [
+      "Try again", "Start fresh", "Buy", "Sell", "1 hour", "Change amount", "Check now", "Done",
+      "Close",
+    ] {
       guard let button = inFront(NSPredicate(format: "label == %@", name), in: app) else {
         continue
       }
@@ -183,6 +186,15 @@ final class DebugPageTests: XCTestCase {
     case .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
       .confirmPlacing, .confirmPlacingHide:
       ["Confirm order", "Market"]
+    case .filledBuy: ["Buy order filled", "New balances"]
+    case .filledSell: ["Sell order filled", "New balances"]
+    case .rejectedMoved: ["Price just moved", "You’re $0.10 short. Nothing was traded."]
+    case .rejectedMinimum: ["Price just moved", "The order fell under $5. Nothing was traded."]
+    case .rejectedSmall:
+      ["Price just moved", "The amount is now too small. Nothing was traded."]
+    case .rejectedNotLive: ["Connection dropped", "Nothing was traded. Try again soon."]
+    case .rejectedSave: ["Order didn’t go through", "Nothing was traded. Please try again."]
+    case .unknown: ["Let’s check this order", "We’re not sure it was saved."]
     case .bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown:
       ["BTC USD", title(of: screen), line(of: screen)]
     }

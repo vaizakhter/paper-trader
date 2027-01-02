@@ -26,17 +26,27 @@ enum OrderWords {
   static let unknownLine = "We’re not sure it was saved."
   static let changeAmount = "Change amount"
   static let checkNow = "Check now"
-  static let noValue = "--"
   static let done = "Done"
   static let buyFilled = "Buy order filled"
   static let sellFilled = "Sell order filled"
   static let tick = "✓"
   static let bang = "!"
+  static let time = "Time"
+  static let newBalances = "New balances"
+  static let unchanged = "Balances unchanged"
+  static let noValue = "--"
 
-  static func shortAsk(_ m: String) -> String { "You’re \(m) short. Lower the amount or wait." }
-  static func shortFail(_ m: String) -> String { "You’re \(m) short. Nothing was traded." }
+  static func shortConfirm(_ gap: String) -> String {
+    "You’re \(gap) short. Lower the amount or wait."
+  }
+
+  static func shortRejected(_ gap: String) -> String {
+    "You’re \(gap) short. Nothing was traded."
+  }
+
+  static func atPrice(_ price: String) -> String { "at \(price)" }
 
   static func bannerLine(quantity: String, price: String) -> String {
-    "\(quantity) at \(price)"
+    "\(quantity) \(atPrice(price))"
   }
 }
