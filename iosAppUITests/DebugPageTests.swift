@@ -84,16 +84,16 @@ final class DebugPageTests: XCTestCase {
     waitFor("$51,075.05", in: app)
 
     openDebugPage(in: app)
-    chooseDatabase("Does not match the history", in: app)
-    waitFor("Let’s check your data", in: app)
-
-    openDebugPage(in: app)
     chooseDatabase("Opens", in: app)
     waitFor("$0.00 since start", in: app)
 
     openDebugPage(in: app)
+    chooseDatabase("Does not match the history", in: app)
+    waitFor("Let’s check your data", in: app)
+
+    openDebugPage(in: app)
     switchScenarios(in: app)
-    // The scenario is still on the screen until the real data is open again.
+    // The last scenario shows no balances, so these can only come from the real data.
     for balance in real { waitFor(balance, in: app) }
     XCTAssertFalse(showsDebugLabel(app))
   }
