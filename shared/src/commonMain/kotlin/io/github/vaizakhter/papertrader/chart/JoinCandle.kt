@@ -8,7 +8,7 @@ import kotlin.time.Instant
 
 internal const val DAY_INTERVAL = "1d"
 
-private val LENGTHS =
+internal val LENGTHS =
     mapOf(
         "1m" to 1.minutes,
         "15m" to 15.minutes,

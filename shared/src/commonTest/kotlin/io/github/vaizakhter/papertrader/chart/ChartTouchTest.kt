@@ -22,6 +22,7 @@ class ChartTouchTest {
     // 50 candles on 100 points: a candle is 2 points wide, and a pixel is a quarter of a candle.
     private val size = ChartSize(width = 100.0, height = 400.0, pixel = 0.5)
     private val newest = newestView(candlesOf(0..299))
+    private val newestStart = newest.candles.last().start
     private val scrolledBack = newest.copy(window = ChartWindow(first = 100.0, zoom = 50.0))
 
     private fun ChartView.after(vararg events: TouchEvent): ChartView =
@@ -266,7 +267,10 @@ class ChartTouchTest {
 
         assertEquals(ChartTouch.Idle, gliding.after(dragged(0.0)).touch)
         assertEquals(ChartTouch.Idle, gliding.after(TouchEvent.Stopped).touch)
-        assertEquals(ChartTouch.Crosshair(5.0), gliding.after(TouchEvent.Held(5.0)).touch)
+        assertEquals(
+            ChartTouch.Crosshair(newestStart, 5.0),
+            gliding.after(TouchEvent.Held(5.0)).touch,
+        )
         assertIs<ChartTouch.Pinching>(gliding.after(TouchEvent.Pinched(1.0, 0.5)).touch)
         assertEquals(gliding.window, gliding.after(dragged(0.0)).window)
     }
@@ -331,12 +335,30 @@ class ChartTouchTest {
     @Test
     fun `C-27 the crosshair follows the finger and disappears on release`() {
         val held = newest.after(TouchEvent.Held(50.0))
-        assertEquals(ChartTouch.Crosshair(50.0), held.touch)
+        assertEquals(ChartTouch.Crosshair(newestStart, 50.0), held.touch)
 
         val moved = held.after(dragged(right = 20.0, down = 40.0))
-        assertEquals(newest.copy(touch = ChartTouch.Crosshair(70.0)), moved)
+        assertEquals(newest.copy(touch = ChartTouch.Crosshair(newestStart, 70.0)), moved)
 
         assertEquals(newest, moved.after(TouchEvent.Lifted(900.0)))
+    }
+
+    @Test
+    fun `C-27 C-29 the candles stay still during the crosshair and follow on release`() {
+        val held = newest.after(TouchEvent.Held(50.0), grownTo(0..301))
+        assertEquals(250.0, held.window.first)
+        assertEquals(ChartTouch.Crosshair(newestStart, 50.0), held.touch)
+
+        assertEquals(252.0, held.after(TouchEvent.Lifted(0.0)).window.first)
+        assertEquals(252.0, held.after(TouchEvent.Stopped).window.first)
+    }
+
+    @Test
+    fun `C-27 C-29 the crosshair stays on its candle when older ones are added`() {
+        val held = scrolledBack.after(TouchEvent.Held(50.0), grownTo(-300..300))
+
+        assertEquals(400.0, held.window.first)
+        assertEquals(400.0, held.after(TouchEvent.Lifted(0.0)).window.first)
     }
 
     @Test

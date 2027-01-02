@@ -16,13 +16,14 @@ sealed interface ChartTouch {
 
     data object Ignored : ChartTouch
 
-    data class Crosshair(
-        val x: Double,
-    ) : ChartTouch
-
     sealed interface Movement : ChartTouch {
         val newestAtStart: Instant
     }
+
+    data class Crosshair(
+        override val newestAtStart: Instant,
+        val x: Double,
+    ) : Movement
 
     data class Scrolling(
         override val newestAtStart: Instant,
@@ -135,7 +136,7 @@ private fun ChartView.dragged(
         }
 
         is ChartTouch.Crosshair -> {
-            copy(touch = ChartTouch.Crosshair(drag.x))
+            copy(touch = touch.copy(x = drag.x))
         }
 
         ChartTouch.Ignored,
@@ -159,7 +160,13 @@ private fun ChartView.held(hold: TouchEvent.Held): ChartView =
         ChartTouch.Idle,
         is ChartTouch.Gliding,
         -> {
-            if (candles.isEmpty()) this else stopped().copy(touch = ChartTouch.Crosshair(hold.x))
+            if (candles.isEmpty()) {
+                this
+            } else {
+                stopped().copy(
+                    touch = ChartTouch.Crosshair(candles.last().start, hold.x),
+                )
+            }
         }
 
         ChartTouch.Ignored,
@@ -251,7 +258,9 @@ private fun ChartView.withCandles(after: List<CandleUpdate>): ChartView {
         window = next,
         touch =
             when (touch) {
-                is ChartTouch.Scrolling -> {
+                is ChartTouch.Crosshair,
+                is ChartTouch.Scrolling,
+                -> {
                     touch
                 }
 

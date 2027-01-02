@@ -46,13 +46,18 @@ private fun crosshairTime(
     candle: CandleUpdate,
     region: Region,
 ): String =
-    if (candle.interval == DAY_INTERVAL) {
-        dateText(candle.start, region.copy(offsetAt = { Duration.ZERO }))
-    } else {
-        timeText(candle.start, region)
+    when (candle.interval) {
+        DAY_INTERVAL -> dateText(candle.start, region.copy(offsetAt = { Duration.ZERO }))
+        "1h", "4h" -> "${dateText(candle.start, region)}, ${timeText(candle.start, region)}"
+        else -> timeText(candle.start, region)
     }
 
 private fun wholeDollars(
     price: Price,
     region: Region,
-): String = DOLLAR_SIGN + spokenUsd(priceText(price, region)).dollars
+): String = DOLLAR_SIGN + withoutCents(price, region)
+
+internal fun withoutCents(
+    price: Price,
+    region: Region,
+): String = spokenUsd(priceText(price, region)).dollars
