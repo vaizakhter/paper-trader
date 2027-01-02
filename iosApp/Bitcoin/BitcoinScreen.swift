@@ -7,8 +7,7 @@ struct BitcoinScreen: View {
   let chooseTab: (TimeTab) -> Void
   let canTrade: Bool
   let ticket: TicketState?
-  let confirm: ConfirmView?
-  let end: OrderEnd?
+  let order: OrderStep?
   let placingFixed: Bool?
   let trader: PaperTrader?
   @State private var bottomInset: CGFloat = 0
@@ -52,7 +51,7 @@ struct BitcoinScreen: View {
     .animation(
       reduceMotion ? nil : hasSheet ? Motion.ticketOpen : Motion.ticketClose, value: hasSheet
     )
-    .animation(reduceMotion ? nil : Motion.step, value: stepKind)
+    .animation(reduceMotion ? nil : stepMotion, value: stepKind)
     .toolbar(hasSheet ? .hidden : .automatic, for: .navigationBar)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -68,28 +67,46 @@ struct BitcoinScreen: View {
     }
   }
 
-  private var hasSheet: Bool { ticket != nil || confirm != nil || end != nil }
-  private var stepKind: Int { confirm != nil ? 1 : end == nil ? 0 : 2 }
+  private var hasSheet: Bool { ticket != nil || order != nil }
+
+  private var stepKind: Int {
+    guard let order else { return ticket == nil ? 0 : 1 }
+    return switch onEnum(of: order) {
+    case .confirm: 1
+    case .filled: 2
+    case .failed: 3
+    }
+  }
+
+  private var stepMotion: Animation {
+    [2: Motion.receipt, 3: Motion.failure][stepKind] ?? Motion.step
+  }
 
   @ViewBuilder private var sheet: some View {
-    if let confirm {
-      ConfirmSheet(step: confirm, trader: trader, placingFixed: placingFixed)
-        .transition(reduceMotion ? .identity : Motion.asymmetricConfirm)
-        .sheetChrome()
-    } else if let end {
-      ResultFallback(end: end, trader: trader).sheetChrome()
+    if let order {
+      Group {
+        switch onEnum(of: order) {
+        case .confirm(let step):
+          ConfirmSheet(step: step, trader: trader, placingFixed: placingFixed)
+            .transition(reduceMotion ? .identity : Motion.asymmetricConfirm)
+        case .filled(let step): FilledSheet(step: step, trader: trader)
+        case .failed(let step): FailedSheet(step: step, trader: trader)
+        }
+      }.sheetChrome()
     } else if let ticket {
       TicketSheet(state: ticket, trader: trader)
     }
   }
 
   private func swipeDown() {
-    if let confirm {
-      if confirm.isPlacing { trader?.hide() }
-    } else if let end {
-      if end.isFilled { trader?.closeOrder() }
-    } else {
+    guard let order else {
       trader?.closeTicket()
+      return
+    }
+    switch onEnum(of: order) {
+    case .confirm(let step): if step.isPlacing { trader?.hide() }
+    case .filled: trader?.closeOrder()
+    case .failed: break
     }
   }
 
@@ -106,6 +123,8 @@ struct BitcoinScreen: View {
         market.shownPrice
           .textSize(.row)
           .oneLineNumber()
+          .contentTransition(.interpolate)
+          .animation(reduceMotion ? nil : Motion.step, value: market.direction)
           .frame(maxWidth: .infinity, alignment: .leading)
         PriceStatusLabel(status: market.statusText)
       }
@@ -129,6 +148,8 @@ struct BitcoinScreen: View {
         .textSize(.total)
         .fontWeight(.bold)
         .oneLineNumber()
+        .contentTransition(.interpolate)
+        .animation(reduceMotion ? nil : Motion.step, value: card.direction)
         .frame(maxWidth: .infinity, alignment: .leading)
       PriceStatusLabel(status: card.statusText)
     }

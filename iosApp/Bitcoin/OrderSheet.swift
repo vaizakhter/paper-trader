@@ -1,5 +1,6 @@
 import Shared
 import SwiftUI
+
 extension TicketNumber {
   var shown: String {
     switch onEnum(of: self) {
@@ -9,8 +10,9 @@ extension TicketNumber {
     }
   }
 }
+
 struct ConfirmSheet: View {
-  let step: ConfirmView
+  let step: OrderStepConfirm
   let trader: PaperTrader?
   var placingFixed: Bool?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -104,8 +106,9 @@ struct ConfirmSheet: View {
   private var problem: (title: String, line: String)? {
     guard let problem = step.problem else { return nil }
     let words: (title: String, line: String) =
-      switch problem.kind {
-      case .short: (title: OrderWords.priceMoved, line: OrderWords.shortAsk(problem.missing))
+      switch onEnum(of: problem) {
+      case .short(let short):
+        (title: OrderWords.priceMoved, line: OrderWords.shortConfirm(short.missing))
       case .underMinimum: (title: OrderWords.priceMoved, line: OrderWords.underMinimumConfirm)
       case .tooSmall: (title: OrderWords.priceMoved, line: OrderWords.tooSmallRejected)
       case .priceNotLive:
@@ -153,47 +156,187 @@ struct ConfirmSheet: View {
   private var sideColour: Color { step.side == .buy ? .buy : .sell }
   private var sideInk: Color { step.side == .buy ? .onBuy : .onSell }
 }
-struct ResultFallback: View {
-  let end: OrderEnd
+
+struct FilledSheet: View {
+  let step: OrderStepFilled
   let trader: PaperTrader?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var animate = false
   var body: some View {
-    VStack(spacing: Layout.cardPadding) {
-      if end.isFilled {
-        Text(end.side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled)
-          .textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
-        OrderButton(word: OrderWords.done) { trader?.closeOrder() }
-      } else if let words = failedWords {
-        Text(words.title).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
-        Text(words.line).textSize(.row).foregroundStyle(Color.quietText)
-          .multilineTextAlignment(.center)
+    VStack(spacing: 0) {
+      FittedScroll { parts }
+      Spacer(minLength: Layout.cardPadding)
+      OrderButton(word: OrderWords.done) { trader?.closeOrder() }
+    }
+    .frame(maxHeight: Layout.resultHeight)
+    .sensoryFeedback(.success, trigger: animate)
+    .task(id: spoken) { AccessibilityNotification.Announcement(spoken).post() }
+    .onAppear { animate = true }
+  }
+  private var parts: some View {
+    VStack(spacing: 0) {
+      filledIcon.padding(.top, Layout.sheetCorner + Layout.tightGap)
+        .animation(animation(Motion.receiptCircle), value: animate)
+      titleBlock.padding(.top, Layout.cardPadding + Layout.tightGap)
+        .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
+        .animation(animation(Motion.receiptRise(0)), value: animate)
+      detailsCard.padding(.top, Layout.cardPadding + Layout.sheetGap)
+        .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
+        .animation(animation(Motion.receiptRise(1)), value: animate)
+      BalancesCard(title: OrderWords.newBalances, usd: step.usd, btc: step.btc)
+        .padding(.top, Layout.sheetGap)
+        .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
+        .animation(animation(Motion.receiptRise(2)), value: animate)
+    }
+  }
+  private var filledIcon: some View {
+    ZStack {
+      Circle().fill(Color.buy).scaleEffect(animate ? 1 : 0)
+        .animation(animation(Motion.receiptCircle), value: animate)
+      Circle().stroke(Color.buy, lineWidth: Layout.underline)
+        .scaleEffect(animate ? 1.55 : 0.9).opacity(animate ? 0 : 1)
+        .animation(animation(Motion.receiptRing), value: animate)
+      TickShape().trim(from: 0, to: animate ? 1 : 0)
+        .stroke(
+          Color.onBuy,
+          style: StrokeStyle(lineWidth: Layout.tickLine, lineCap: .round, lineJoin: .round)
+        )
+        .frame(width: Layout.iconSize * 0.42, height: Layout.iconSize * 0.42)
+        .animation(animation(Motion.receiptTick), value: animate)
+    }
+    .frame(width: Layout.iconSize, height: Layout.iconSize).accessibilityHidden(true)
+  }
+  private var title: String { step.side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled }
+  private var titleBlock: some View {
+    VStack(spacing: 0) {
+      Text(title).textSize(.row).fontWeight(.semibold).foregroundStyle(Color.quietText)
+      Text(step.quantity).textSize(.filledQuantity).fontWeight(.bold)
+        .foregroundStyle(Color.mainText).padding(.top, Layout.tightGap)
+      Text(OrderWords.atPrice(step.price)).textSize(.row).foregroundStyle(Color.quietText)
+        .padding(.top, Layout.tightGap)
+    }
+  }
+  private var detailsCard: some View {
+    VStack(spacing: Layout.tradeButtonGap) {
+      OrderRow(name: TicketWords.total, value: step.total, height: Layout.resultRow)
+      OrderRow(name: OrderWords.fees, value: OrderWords.noFees, height: Layout.resultRow)
+      OrderRow(name: OrderWords.time, value: step.time, height: Layout.resultRow)
+    }
+    .padding(.horizontal, Layout.cardPadding).padding(.vertical, Layout.sheetGap)
+    .background(Color.field, in: .rect(cornerRadius: Layout.corner))
+  }
+  private var spoken: String {
+    SpokenWords.item(title, step.quantity, OrderWords.atPrice(step.price))
+  }
+  private func animation(_ motion: Animation) -> Animation? { reduceMotion ? nil : motion }
+}
+
+struct FailedSheet: View {
+  let step: OrderStepFailed
+  let trader: PaperTrader?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var animate = false
+  var body: some View {
+    VStack(spacing: 0) {
+      FittedScroll { parts }
+      Spacer(minLength: Layout.cardPadding)
+      VStack(spacing: Layout.tightGap) {
         OrderButton(word: words.primary) {
           if words.checks { trader?.checkNow() } else { trader?.backToTicket() }
         }
         OrderButton(word: TicketWords.close, isPrimary: false) { trader?.closeOrder() }
       }
     }
+    .frame(maxHeight: Layout.resultHeight)
+    .sensoryFeedback(.error, trigger: animate && !words.checks)
+    .task(id: spoken) { AccessibilityNotification.Announcement(spoken).post() }
+    .onAppear { animate = true }
   }
-  private var failedWords: (title: String, line: String, primary: String, checks: Bool)? {
-    guard let problem = end.problem else { return nil }
-    return switch problem.kind {
-    case .short:
+  private var parts: some View {
+    VStack(spacing: 0) {
+      failureIcon.padding(.top, Layout.failureTop)
+      Text(words.title).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
+        .padding(.top, Layout.cardPadding + Layout.largeTabGap)
+      Text(words.line).textSize(.row).foregroundStyle(Color.quietText)
+        .multilineTextAlignment(.center).padding(.top, Layout.largeTabGap)
+      if let balances = step.balances {
+        BalancesCard(title: OrderWords.unchanged, usd: balances.usd, btc: balances.btc)
+          .padding(.top, Layout.cardPadding + Layout.sheetGap)
+      }
+    }
+  }
+  private var failureIcon: some View {
+    ZStack {
+      Circle().stroke(Color.waiting, lineWidth: Layout.tightGap)
+      RoundedRectangle(cornerRadius: Layout.underline).fill(Color.waiting)
+        .frame(width: Layout.tightGap + 1, height: Layout.iconSize * 0.3)
+        .offset(y: -Layout.tightGap)
+      Circle().fill(Color.waiting).frame(width: Layout.tightGap + 1, height: Layout.tightGap + 1)
+        .offset(y: Layout.iconSize * 0.22)
+    }
+    .frame(width: Layout.iconSize, height: Layout.iconSize)
+    .scaleEffect(animate ? 1 : 0.01)
+    .animation(reduceMotion ? nil : Motion.failure, value: animate)
+    .accessibilityHidden(true)
+  }
+  private var words: (title: String, line: String, primary: String, checks: Bool) {
+    switch onEnum(of: step.problem) {
+    case .short(let short):
       (
-        OrderWords.priceJustMoved, OrderWords.shortFail(problem.missing),
+        OrderWords.priceJustMoved, OrderWords.shortRejected(short.missing),
         OrderWords.changeAmount, false
       )
     case .underMinimum:
-      (OrderWords.priceJustMoved, OrderWords.underMinimumRejected, OrderWords.changeAmount, false)
+      (
+        OrderWords.priceJustMoved, OrderWords.underMinimumRejected, OrderWords.changeAmount,
+        false
+      )
     case .tooSmall:
-      (OrderWords.priceJustMoved, OrderWords.tooSmallRejected, OrderWords.changeAmount, false)
+      (
+        OrderWords.priceJustMoved, OrderWords.tooSmallRejected, OrderWords.changeAmount, false
+      )
     case .priceNotLive:
-      (OrderWords.connectionDropped, OrderWords.connectionLine, DataProblemWords.tryAgain, false)
+      (
+        OrderWords.connectionDropped, OrderWords.connectionLine, DataProblemWords.tryAgain, false
+      )
     case .saveFailed:
       (OrderWords.orderFailed, OrderWords.saveFailedLine, DataProblemWords.tryAgain, false)
     case .notSure:
       (OrderWords.checkOrder, OrderWords.unknownLine, OrderWords.checkNow, true)
     }
   }
+  private var spoken: String { SpokenWords.item(words.title, words.line) }
 }
+
+private struct BalancesCard: View {
+  let title: String
+  let usd: String
+  let btc: String
+  var body: some View {
+    VStack(alignment: .leading, spacing: Layout.tightGap) {
+      Text(title).textSize(.small).foregroundStyle(Color.quietText)
+      HStack(spacing: Layout.sheetGap) {
+        Text(usd).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.usd, usd))
+        Spacer(minLength: 0)
+        Text(btc).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.btc, btc))
+      }.textSize(.row).fontWeight(.semibold).foregroundStyle(Color.mainText)
+    }
+    .padding(.horizontal, Layout.cardPadding).padding(.vertical, Layout.cardPadding)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.field, in: .rect(cornerRadius: Layout.corner))
+  }
+}
+
+private struct TickShape: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    path.move(to: CGPoint(x: rect.minX + rect.width * 0.1, y: rect.midY))
+    path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.4, y: rect.maxY - rect.height * 0.15))
+    path.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.08, y: rect.minY + rect.height * 0.15))
+    return path
+  }
+}
+
 private struct OrderRow: View {
   let name: String
   let value: String
@@ -211,9 +354,12 @@ private struct OrderRow: View {
               .frame(width: Layout.sheetGap - Layout.tightGap, height: Layout.stroke * 2)
           }
         }.textSize(.small).fontWeight(.semibold).foregroundStyle(colour ?? Color.mainText)
+      } else if let colour {
+        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(colour)
+          .oneLineNumber()
       } else {
-        Text(value).textSize(.small).fontWeight(.semibold)
-          .foregroundStyle(colour ?? Color.mainText).oneLineNumber()
+        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(Color.mainText)
+          .oneLineNumber()
       }
     }
     .frame(minHeight: height)
@@ -225,26 +371,30 @@ private struct OrderRow: View {
     .accessibilityAddTraits(.isStaticText)
   }
 }
+
 private struct OrderButton: View {
   let word: String
   var isPrimary = true
   let action: () -> Void
   var body: some View {
-    let height = isPrimary ? Layout.mainButtonHeight : Layout.controlHeight
-    return Button(action: action) {
+    Button(action: action) {
       Text(word).textSize(.row).fontWeight(isPrimary ? .semibold : .regular)
         .foregroundStyle(isPrimary ? Color.chartBackground : Color.quietText)
-        .frame(maxWidth: .infinity, minHeight: height)
+        .frame(
+          maxWidth: .infinity,
+          minHeight: isPrimary ? Layout.mainButtonHeight : Layout.controlHeight
+        )
         .background(isPrimary ? Color.mainText : .clear, in: .rect(cornerRadius: Layout.corner))
         .contentShape(.rect)
     }
   }
 }
+
 private struct Spinner: View {
   let colour: Color
   let spins: Bool
   @State private var angle = 0.0
-  private var size: CGFloat { Layout.orderRow - Layout.tradeButtonGap }
+  private var size: CGFloat { Layout.sheetCorner - Layout.tightGap }
   var body: some View {
     Circle().trim(from: 0, to: 0.75).stroke(colour, lineWidth: Layout.underline)
       .frame(width: size, height: size)

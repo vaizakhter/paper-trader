@@ -5,6 +5,7 @@
   struct ScenarioChoices: Equatable {
     var areOn = false
     var database = DatabaseChoice.opens
+    var saving = SavingChoice.real
   }
 
   struct DebugRoot: View {
@@ -44,8 +45,9 @@
       nonisolated(unsafe) let old = paperTrader
       Task {
         do {
-          paperTrader = try await RestartAppKt.restartApp(
-            old: old, scenario: scenarios.areOn ? scenarios.database : nil)
+          paperTrader = try await RestartAppKt.restartAppWithSaving(
+            old: old, scenario: scenarios.areOn ? scenarios.database : nil,
+            saving: scenarios.areOn ? scenarios.saving : nil)
         } catch {
           fatalError("The app did not restart: \(error)")
         }

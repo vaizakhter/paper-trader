@@ -24,7 +24,7 @@ import io.github.vaizakhter.papertrader.storage.SavedOrder
 
 private const val DATE_TIME_SEPARATOR = ", "
 
-internal sealed interface OrderStep {
+sealed interface OrderStep {
     data class Confirm(
         val side: Side,
         val market: PriceCard,
@@ -53,7 +53,7 @@ internal sealed interface OrderStep {
     ) : OrderStep
 }
 
-internal sealed interface OrderProblem {
+sealed interface OrderProblem {
     data class Short(
         val missing: String,
     ) : OrderProblem
@@ -69,7 +69,7 @@ internal sealed interface OrderProblem {
     data object NotSure : OrderProblem
 }
 
-internal data class BalanceTexts(
+data class BalanceTexts(
     val usd: String,
     val btc: String,
 )
@@ -256,58 +256,3 @@ private fun balanceTexts(
     balances: Balances?,
     region: Region,
 ): BalanceTexts? = balances?.let { BalanceTexts(usdText(it.usd, region), btcText(it.btc, region)) }
-
-data class ConfirmView(
-    val side: Side,
-    val market: PriceCard,
-    val quantity: TicketNumber,
-    val total: TicketNumber,
-    val usdAfter: TicketNumber?,
-    val btcAfter: TicketNumber?,
-    val isConfirmOn: Boolean,
-    val isPlacing: Boolean,
-    val problem: ConfirmProblem?,
-)
-
-data class ConfirmProblem(
-    val kind: ConfirmProblemKind,
-    val missing: String,
-)
-
-enum class ConfirmProblemKind { Short, UnderMinimum, TooSmall, PriceNotLive, SaveFailed, NotSure }
-
-data class OrderEnd(
-    val isFilled: Boolean,
-    val side: Side?,
-    val problem: ConfirmProblem?,
-)
-
-internal fun confirmView(step: OrderStep.Confirm): ConfirmView =
-    ConfirmView(
-        step.side,
-        step.market,
-        step.quantity,
-        step.total,
-        step.usdAfter,
-        step.btcAfter,
-        step.isConfirmOn,
-        step.isPlacing,
-        step.problem?.let(::problemForView),
-    )
-
-private fun problemForView(problem: OrderProblem): ConfirmProblem =
-    when (problem) {
-        is OrderProblem.Short -> ConfirmProblem(ConfirmProblemKind.Short, problem.missing)
-        OrderProblem.UnderMinimum -> ConfirmProblem(ConfirmProblemKind.UnderMinimum, "")
-        OrderProblem.TooSmall -> ConfirmProblem(ConfirmProblemKind.TooSmall, "")
-        OrderProblem.PriceNotLive -> ConfirmProblem(ConfirmProblemKind.PriceNotLive, "")
-        OrderProblem.SaveFailed -> ConfirmProblem(ConfirmProblemKind.SaveFailed, "")
-        OrderProblem.NotSure -> ConfirmProblem(ConfirmProblemKind.NotSure, "")
-    }
-
-internal fun orderEnd(step: OrderStep): OrderEnd? =
-    when (step) {
-        is OrderStep.Filled -> OrderEnd(isFilled = true, side = step.side, problem = null)
-        is OrderStep.Failed -> OrderEnd(isFilled = false, side = null, problemForView(step.problem))
-        is OrderStep.Confirm -> null
-    }
