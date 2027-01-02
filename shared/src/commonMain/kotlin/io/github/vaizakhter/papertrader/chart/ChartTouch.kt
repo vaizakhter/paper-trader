@@ -240,12 +240,9 @@ private fun ChartView.lifted(
                 .glided(Duration.ZERO, size)
         }
 
-        is ChartTouch.Gliding -> {
-            this
-        }
-
         ChartTouch.Idle,
         ChartTouch.Ignored,
+        is ChartTouch.Gliding,
         is ChartTouch.Crosshair,
         is ChartTouch.Pinching,
         -> {

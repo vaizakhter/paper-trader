@@ -21,7 +21,7 @@ private struct ChartFingers: ViewModifier {
   let chart: CGRect
   let send: (TouchEvent) -> Void
   @GestureState private var isDown = false
-  @State private var startedOnChart = false
+  @State private var startedOnChart: Bool?
   @State private var fingerX: CGFloat = 0
   @State private var wasLifted = false
   @State private var glideStart = Date.now
@@ -34,7 +34,7 @@ private struct ChartFingers: ViewModifier {
         guard isDown else { return }
         do { try await Task.sleep(for: holdTime) } catch { return }
         // The finger can leave at the very moment that the wait ends.
-        if isDown, !wasLifted, startedOnChart { send(TouchEventHeld(x: fingerX)) }
+        if isDown, !wasLifted, startedOnChart == true { send(TouchEventHeld(x: fingerX)) }
       }
       // The system can take a touch away without an end.
       .onChange(of: isDown) {
@@ -44,6 +44,7 @@ private struct ChartFingers: ViewModifier {
           send(TouchEventCancelled.shared)
         }
         wasLifted = false
+        if !isDown { startedOnChart = nil }
       }
       .background {
         if touch is ChartTouchGliding {
@@ -66,9 +67,9 @@ private struct ChartFingers: ViewModifier {
       .updating($isDown) { _, isDown, _ in isDown = true }
       .onChanged { finger in
         // The page can move the chart under the finger, so only the first place counts.
-        if finger.translation == .zero { startedOnChart = chart.contains(finger.startLocation) }
+        if startedOnChart == nil { startedOnChart = chart.contains(finger.startLocation) }
         fingerX = finger.location.x - chart.minX
-        guard startedOnChart, finger.translation != .zero else { return }
+        guard startedOnChart == true, finger.translation != .zero else { return }
         send(
           TouchEventDragged(
             startFromScreenEdge: finger.startLocation.x, x: fingerX,
@@ -76,7 +77,7 @@ private struct ChartFingers: ViewModifier {
       }
       .onEnded { finger in
         wasLifted = true
-        guard startedOnChart else { return }
+        guard startedOnChart == true else { return }
         glideStart = .now
         send(TouchEventLifted(pointsPerSecond: finger.velocity.width))
       }

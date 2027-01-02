@@ -386,6 +386,21 @@ class ChartTouchTest {
     }
 
     @Test
+    fun `C-55 a tap too short to be seen as a touch also stops a glide`() {
+        val gliding =
+            scrolledBack.after(
+                dragged(10.0),
+                TouchEvent.Lifted(300.0),
+                TouchEvent.Glided(100.0),
+            )
+        assertIs<ChartTouch.Gliding>(gliding.touch)
+
+        val tapped = gliding.after(TouchEvent.Lifted(0.0), TouchEvent.Glided(0.0))
+
+        assertEquals(gliding.copy(touch = ChartTouch.Idle), tapped)
+    }
+
+    @Test
     fun `C-29 a hold during a glide goes back to a new candle first`() {
         val gliding = newest.after(dragged(10.0), TouchEvent.Lifted(300.0), grownTo(0..300))
         assertIs<ChartTouch.Gliding>(gliding.touch)
