@@ -23,7 +23,10 @@ class ChartTouchTest {
     private val size = ChartSize(width = 100.0, height = 400.0, pixel = 0.5)
     private val newest = newestView(candlesOf(0..299))
     private val newestStart = newest.candles.last().start
-    private val scrolledBack = newest.copy(window = ChartWindow(first = 100.0, zoom = 50.0))
+    private val scrolledBack =
+        newest.copy(window = ChartWindow(first = 100.0, zoom = 50.0), showsLatestButton = true)
+    private val down = TouchEvent.Touched(onChart = true)
+    private val up = TouchEvent.Lifted(pointsPerSecond = 0.0)
 
     private fun ChartView.after(vararg events: TouchEvent): ChartView =
         events.fold(this) { view, event -> nextView(view, event, size) }
@@ -92,6 +95,69 @@ class ChartTouchTest {
 
         assertEquals(ChartView(newest.candles, ChartWindow(220.0, 80.0), ChartTouch.Idle), view)
         assertFalse(newestView(emptyList()).showsLatestButton)
+    }
+
+    @Test
+    fun `C-28 Latest appears only after the finger that moved the newest candle away lifts`() {
+        val swiped = newest.after(down, dragged(10.0), dragged(50.0))
+
+        assertFalse(swiped.showsLatestButton)
+        assertTrue(swiped.after(up).showsLatestButton)
+        assertTrue(swiped.after(TouchEvent.Cancelled).showsLatestButton)
+    }
+
+    @Test
+    fun `C-28 Latest does not appear for a new candle while a finger is on the chart`() {
+        val actions =
+            listOf(
+                dragged(10.0),
+                dragged(0.0, down = 10.0),
+                TouchEvent.Held(50.0),
+                TouchEvent.Pinched(by = 1.0, startAt = 0.5),
+            )
+        for (action in actions) {
+            val view = newest.after(down, action, grownTo(0..300))
+            assertFalse(view.showsLatestButton, "$action")
+            assertFalse(view.after(up).showsLatestButton, "$action")
+        }
+    }
+
+    @Test
+    fun `C-28 Latest does not appear during a glide`() {
+        val gliding = newest.after(down, dragged(10.0), TouchEvent.Lifted(1_000.0))
+        assertFalse(gliding.after(grownTo(0..300)).showsLatestButton)
+
+        val away = gliding.after(TouchEvent.Glided(500.0))
+        assertIs<ChartTouch.Gliding>(away.touch)
+        assertFalse(away.showsLatestButton)
+        assertTrue(away.after(TouchEvent.Glided(60_000.0)).showsLatestButton)
+    }
+
+    @Test
+    fun `C-28 C-55 Latest waits for the finger that stops a glide unless it is beside the chart`() {
+        val away =
+            newest.after(
+                down,
+                dragged(10.0),
+                TouchEvent.Lifted(1_000.0),
+                TouchEvent.Glided(500.0),
+            )
+
+        val caught = away.after(down)
+        assertEquals(ChartTouch.Idle, caught.touch)
+        assertFalse(caught.showsLatestButton)
+        assertTrue(caught.after(up).showsLatestButton)
+        assertTrue(away.after(TouchEvent.Touched(onChart = false)).showsLatestButton)
+    }
+
+    @Test
+    fun `C-28 Latest that shows stays during a touch until the newest candle is on screen`() {
+        val touched = scrolledBack.after(down, dragged(-10.0), grownTo(0..300))
+        assertTrue(touched.showsLatestButton)
+
+        val atNewest = touched.after(dragged(-900.0))
+        assertFalse(atNewest.showsLatestButton)
+        assertFalse(atNewest.after(dragged(-800.0)).showsLatestButton)
     }
 
     @Test
@@ -166,7 +232,8 @@ class ChartTouchTest {
             val pinch = TouchEvent.Pinched(by = 50 / (zoom + 1 / 3.0), startAt = 1.0)
             val view = newest.after(pinch, grownTo(-300..300))
 
-            assertTrue(view.showsLatestButton, "zoom $zoom")
+            val end = view.after(TouchEvent.PinchEnded).window
+            assertEquals(601 - end.zoom, end.first, CLOSE, "zoom $zoom")
         }
     }
 

@@ -40,6 +40,8 @@ class ChartTouchFuzzTest {
         private var view = newestView(candlesOf(oldest..newest))
         private var left = newest + 1 - 50.0
         private var zoom = 50.0
+        private var isBusy = false
+        private var showsLatest = false
         private val end get() = newest + 1 - zoom
 
         fun run() {
@@ -60,13 +62,19 @@ class ChartTouchFuzzTest {
             view = nextView(view, event, size)
         }
 
+        private fun touch() {
+            isBusy = true
+            send(TouchEvent.Touched(onChart = true))
+        }
+
         private fun check(step: String) {
             val at = "$label $step"
             assertEquals(left, oldest + view.window.first, CLOSE, at)
             assertEquals(zoom, view.window.zoom, CLOSE, at)
             assertTrue(view.window.first >= 0, at)
             assertTrue(view.window.first + zoom <= view.candles.size + CLOSE, at)
-            assertEquals(left + zoom - newest <= CLOSE, view.showsLatestButton, at)
+            showsLatest = left + zoom - newest <= CLOSE && (showsLatest || !isBusy)
+            assertEquals(showsLatest, view.showsLatestButton, at)
         }
 
         private fun addCandles(isMoving: Boolean) {
@@ -96,6 +104,7 @@ class ChartTouchFuzzTest {
 
         private fun pinch() {
             val newestAtStart = newest
+            touch()
             pinchFrom(newestAtStart)
         }
 
@@ -117,12 +126,14 @@ class ChartTouchFuzzTest {
             stopped(newestAtStart)
             send(TouchEvent.PinchEnded)
             check("pinch ended")
+            isBusy = false
             send(TouchEvent.Lifted(random.nextDouble(-900.0, 900.0)))
             check("lifted")
         }
 
         private fun swipe() {
             val newestAtStart = newest
+            touch()
             var right = if (random.nextBoolean()) 12.0 else -12.0
             send(dragged(right, down = 11.0))
             repeat(random.nextInt(1, 6)) {
@@ -148,13 +159,17 @@ class ChartTouchFuzzTest {
             var time = 0.0
             var moves = abs(whole) >= pixel
             if (!moves) stopped(newestAtStart)
+            isBusy = moves
             check("let go")
             repeat(8) {
                 if (!moves) return@repeat
                 if (random.nextInt(10) == 0) {
                     stopped(newestAtStart)
-                    send(dragged(0.0))
+                    touch()
                     check("caught")
+                    isBusy = false
+                    send(TouchEvent.Lifted(0.0))
+                    check("caught and let go")
                     moves = false
                     return@repeat
                 }
@@ -166,6 +181,7 @@ class ChartTouchFuzzTest {
                 if (isAtEnd || abs(whole) * 0.998.pow(time) < pixel) {
                     stopped(newestAtStart)
                     moves = false
+                    isBusy = false
                 }
                 send(TouchEvent.Glided(time))
                 check("glide")
@@ -173,6 +189,7 @@ class ChartTouchFuzzTest {
             }
             if (moves) {
                 stopped(newestAtStart)
+                isBusy = false
                 send(TouchEvent.Stopped)
                 check("stopped")
             }

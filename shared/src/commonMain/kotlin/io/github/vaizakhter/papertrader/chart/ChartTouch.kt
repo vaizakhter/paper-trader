@@ -46,6 +46,10 @@ sealed interface ChartTouch {
 }
 
 sealed interface TouchEvent {
+    data class Touched(
+        val onChart: Boolean,
+    ) : TouchEvent
+
     data class Dragged(
         val startFromScreenEdge: Double,
         val x: Double,
@@ -89,8 +93,10 @@ data class ChartView(
     val candles: List<CandleUpdate>,
     val window: ChartWindow,
     val touch: ChartTouch,
+    val isTouched: Boolean = false,
+    val showsLatestButton: Boolean = false,
 ) {
-    val showsLatestButton: Boolean
+    internal val isNewestOffScreen: Boolean
         get() = candles.isNotEmpty() && !window.showsNewest(candles.size)
 
     val oldestOnScreen: Instant?
@@ -104,19 +110,38 @@ fun nextView(
     view: ChartView,
     event: TouchEvent,
     size: ChartSize,
+): ChartView {
+    val next = view.after(event, size)
+    val isTouched =
+        when {
+            event is TouchEvent.Touched -> event.onChart
+            event is TouchEvent.Lifted || event == TouchEvent.Cancelled -> false
+            else -> view.isTouched
+        }
+    val isBusy = isTouched || next.touch is ChartTouch.Movement
+    return next.copy(
+        isTouched = isTouched,
+        showsLatestButton = next.isNewestOffScreen && (view.showsLatestButton || !isBusy),
+    )
+}
+
+private fun ChartView.after(
+    event: TouchEvent,
+    size: ChartSize,
 ): ChartView =
     when (event) {
-        is TouchEvent.Dragged -> view.dragged(event, size)
-        is TouchEvent.Held -> view.held(event)
-        is TouchEvent.Pinched -> view.pinched(event)
-        TouchEvent.PinchEnded -> view.pinchEnded()
-        is TouchEvent.Lifted -> view.lifted(event, size)
-        is TouchEvent.Glided -> view.glided(event.milliseconds.milliseconds, size)
-        TouchEvent.Stopped -> view.stopped()
-        TouchEvent.Cancelled -> if (view.touch is ChartTouch.Pinching) view else view.stopped()
-        TouchEvent.Latest -> view.latest()
-        TouchEvent.IntervalChanged -> view.withNewInterval(view.candles)
-        is TouchEvent.CandlesChanged -> view.withCandles(event.candles)
+        is TouchEvent.Touched -> stopped()
+        is TouchEvent.Dragged -> dragged(event, size)
+        is TouchEvent.Held -> held(event)
+        is TouchEvent.Pinched -> pinched(event)
+        TouchEvent.PinchEnded -> pinchEnded()
+        is TouchEvent.Lifted -> lifted(event, size)
+        is TouchEvent.Glided -> glided(event.milliseconds.milliseconds, size)
+        TouchEvent.Stopped -> stopped()
+        TouchEvent.Cancelled -> if (touch is ChartTouch.Pinching) this else stopped()
+        TouchEvent.Latest -> latest()
+        TouchEvent.IntervalChanged -> withNewInterval(candles)
+        is TouchEvent.CandlesChanged -> withCandles(event.candles)
     }
 
 private fun ChartView.dragged(
@@ -266,7 +291,7 @@ private fun ChartView.glided(
 private fun ChartView.stopped(): ChartView {
     val follows =
         touch is ChartTouch.Movement &&
-            showsLatestButton &&
+            isNewestOffScreen &&
             window.shows(indexOf(touch.newestAtStart), candles.size)
     return if (follows) latest() else copy(touch = ChartTouch.Idle)
 }

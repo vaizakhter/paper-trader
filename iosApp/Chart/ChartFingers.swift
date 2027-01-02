@@ -38,11 +38,7 @@ private struct ChartFingers: ViewModifier {
       }
       // The system can take a touch away without an end.
       .onChange(of: isDown) {
-        if isDown {
-          send(TouchEventStopped.shared)
-        } else if !wasLifted {
-          send(TouchEventCancelled.shared)
-        }
+        if !isDown, !wasLifted { send(TouchEventCancelled.shared) }
         wasLifted = false
         if !isDown { startedOnChart = nil }
       }
@@ -67,7 +63,11 @@ private struct ChartFingers: ViewModifier {
       .updating($isDown) { _, isDown, _ in isDown = true }
       .onChanged { finger in
         // The page can move the chart under the finger, so only the first place counts.
-        if startedOnChart == nil { startedOnChart = chart.contains(finger.startLocation) }
+        if startedOnChart == nil {
+          let isOnChart = chart.contains(finger.startLocation)
+          startedOnChart = isOnChart
+          send(TouchEventTouched(onChart: isOnChart))
+        }
         fingerX = finger.location.x - chart.minX
         guard startedOnChart == true, finger.translation != .zero else { return }
         send(
