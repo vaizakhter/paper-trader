@@ -37,7 +37,8 @@ final class ScreenTests: XCTestCase {
     {
       XCUIDevice.shared.orientation = orientation
       // The system's alert makes everything behind it darker, and the ticket covers the bottom.
-      let background = screen == .question || screen?.isTicket == true ? nil : expected
+      let background =
+        screen == .question || screen?.isTicket == true || screen?.isOrder == true ? nil : expected
       try waitUntilSettled(
         app, landscape: orientation == .landscapeLeft, background: background,
         isMoving: screen == nil)
@@ -62,8 +63,10 @@ final class ScreenTests: XCTestCase {
 
   /// The other states have the same layout, only with other values.
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
-    [nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive, .ticketReady]
-      .contains(screen)
+    [
+      nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive,
+      .ticketReady,
+    ].contains(screen)
   }
 
   private func goToNextScreen(in app: XCUIApplication) {
@@ -180,6 +183,48 @@ final class ScreenTests: XCTestCase {
         "51,075 dollars, live", "0.00000010 BTC", nil, "Amount is too small", dollar: false)
     case .ticketNothing:
       ticket("51,075 dollars, live", "0.00000000 BTC", nil, "No BTC to sell yet")
+    case .confirmBuy:
+      [
+        "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
+        "Market price, $51,075.05 ▲", "Quantity, about +0.00978951 BTC", "Total, -$500.00",
+        "Fees, No fees", "USD after, $9,500.00", "BTC after, about 0.00978951 BTC",
+        "Final price is set when you confirm.",
+      ]
+    case .confirmSell:
+      [
+        "BTC USD", "51,075 dollars, live", "Confirm order", "Sell", "Market",
+        "Market price, $51,075.05 ▲", "Quantity, -0.00500000 BTC", "Total, about +$255.37",
+        "Fees, No fees", "USD after, about $9,755.37", "BTC after, 0.00478951 BTC",
+        "Final price is set when you confirm.",
+      ]
+    case .confirmMoved:
+      [
+        "BTC USD", "51,090 dollars, live", "Confirm order", "Buy", "Market",
+        "Market price, $51,090.00 ▲", "Quantity, +0.01000000 BTC", "Total, about -$510.90",
+        "Fees, No fees", "USD after, --", "BTC after, --", "Price moved",
+        "You’re $0.10 short. Lower the amount or wait.",
+      ]
+    case .confirmMinimum:
+      [
+        "BTC USD", "51,075 dollars, reconnecting", "Confirm order", "Buy", "Market",
+        "Market price, $51,075.05", "Quantity, about +0.00009789 BTC", "Total, -$5.00",
+        "Fees, No fees", "USD after, --", "BTC after, --", "Price moved",
+        "This order is now under $5. Raise the amount.",
+      ]
+    case .confirmNotLive:
+      [
+        "BTC USD", "51,075 dollars, reconnecting", "Confirm order", "Buy", "Market",
+        "Market price, $51,075.05", "Quantity, about --", "Total, -$500.00", "Fees, No fees",
+        "USD after, --", "BTC after, --", "Getting the live price…",
+        "You can confirm when it’s back.",
+      ]
+    case .confirmPlacing:
+      [
+        "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
+        "Market price, $51,075.05", "Quantity, about +0.00978951 BTC", "Total, -$500.00",
+        "Fees, No fees", "USD after, $9,500.00", "BTC after, about 0.00978951 BTC",
+        "Price set when you confirmed.",
+      ]
     }
   }
 
@@ -248,6 +293,39 @@ final class ScreenTests: XCTestCase {
       [
         "$51,075.05", "Reconnecting", "Available", "$10,000.00", "Total", "$5,000.00",
       ]
+    case .confirmBuy:
+      [
+        "$51,075.05 ▲", "Live", "Market price", "$51,075.05 ▲", "Quantity",
+        "≈ +0.00978951 BTC", "Total", "-$500.00", "Fees", "No fees", "USD after", "$9,500.00",
+        "BTC after", "≈ 0.00978951 BTC",
+      ]
+    case .confirmSell:
+      [
+        "$51,075.05 ▲", "Live", "Market price", "$51,075.05 ▲", "Quantity", "-0.00500000 BTC",
+        "Total", "≈ +$255.37", "Fees", "No fees", "USD after", "≈ $9,755.37", "BTC after",
+        "0.00478951 BTC",
+      ]
+    case .confirmMoved:
+      [
+        "$51,090.00 ▲", "Live", "Market price", "$51,090.00 ▲", "Quantity",
+        "+0.01000000 BTC", "Total", "≈ -$510.90", "Fees", "No fees", "USD after", "BTC after",
+      ]
+    case .confirmMinimum:
+      [
+        "$51,075.05", "Reconnecting", "Market price", "$51,075.05", "Quantity",
+        "≈ +0.00009789 BTC", "Total", "-$5.00", "Fees", "No fees", "USD after", "BTC after",
+      ]
+    case .confirmNotLive:
+      [
+        "$51,075.05", "Reconnecting", "Market price", "$51,075.05", "Quantity", "≈",
+        "Total", "-$500.00", "Fees", "No fees", "USD after", "BTC after",
+      ]
+    case .confirmPlacing:
+      [
+        "$51,075.05 ▲", "Live", "Market price", "$51,075.05", "Quantity",
+        "≈ +0.00978951 BTC", "Total", "-$500.00", "Fees", "No fees", "USD after", "$9,500.00",
+        "BTC after", "≈ 0.00978951 BTC",
+      ]
     }
   }
 
@@ -263,6 +341,15 @@ final class ScreenTests: XCTestCase {
   }
 
   private func buttonLabels(of screen: DebugScreen) -> [String] {
+    if screen.isOrder {
+      let word: String =
+        switch screen {
+        case .confirmSell: "Confirm sell"
+        case .confirmPlacing: "Placing order"
+        default: "Confirm buy"
+        }
+      return [word, screen == .confirmPlacing ? "Hide" : "Cancel"]
+    }
     if screen.isTicket {
       // XCTest lists the button outside the scroll view before the buttons inside it.
       return [
@@ -331,7 +418,7 @@ final class ScreenTests: XCTestCase {
   }
 
   private func folder(of screen: DebugScreen) -> String {
-    screen.isTicket ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
+    screen.isTicket || screen.isOrder ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
   }
 
   /// Saved at 2 pixels per point (R-18).

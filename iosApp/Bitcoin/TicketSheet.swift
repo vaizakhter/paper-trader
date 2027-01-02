@@ -6,9 +6,10 @@ struct TicketSheet: View {
   let trader: PaperTrader?
   @State private var text: String
   @State private var edits = 0
-  @State private var partsHeight = CGFloat.infinity
   @FocusState private var isTyping: Bool
+  @Namespace private var highlight
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(state: TicketState, trader: PaperTrader?) {
     self.state = state
@@ -20,15 +21,7 @@ struct TicketSheet: View {
     VStack(spacing: Layout.sheetGap) {
       // The parts scroll when they do not fit, and the button stays below them (F-54). With
       // ViewThatFits here, Xcode's audit of Dynamic Type fails.
-      ScrollView {
-        parts.onGeometryChange(for: CGFloat.self) {
-          $0.size.height
-        } action: {
-          partsHeight = $0
-        }
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: partsHeight)
+      FittedScroll { parts }
       orderButton
     }
     .padding(.vertical, Layout.cardPadding)
@@ -63,8 +56,12 @@ struct TicketSheet: View {
       if state.problem == nil || state.problem == .priceNotLive {
         row(state.unit == .usd ? TicketWords.quantity : TicketWords.total, result)
       }
-      if let message { warning(message) }
+      if let message {
+        warning(message)
+          .transition(.opacity.combined(with: .offset(y: Motion.warningRise)))
+      }
     }
+    .animation(reduceMotion ? nil : Motion.warning, value: message)
   }
 
   private var topRow: some View {
@@ -75,6 +72,7 @@ struct TicketSheet: View {
       }
       .padding(Layout.segmentInset)
       .background(Color.field, in: .rect(cornerRadius: Layout.corner))
+      .animation(reduceMotion ? nil : Motion.highlight, value: state.side)
       Button {
         trader?.closeTicket()
       } label: {
@@ -90,14 +88,15 @@ struct TicketSheet: View {
   }
 
   private func sideButton(_ word: String, _ side: Side, fill: Color, ink: Color) -> some View {
-    segment(word, isChosen: state.side == side, fill: fill, ink: ink) {
+    segment(word, isChosen: state.side == side, fill: fill, ink: ink, slide: true) {
       send { $0.switchSide(side: side) }
     }
     .frame(maxWidth: .infinity)
   }
 
   private func segment(
-    _ word: String, isChosen: Bool, fill: Color, ink: Color, tap: @escaping () -> Void
+    _ word: String, isChosen: Bool, fill: Color, ink: Color, slide: Bool = false,
+    tap: @escaping () -> Void
   ) -> some View {
     Button(action: tap) {
       Text(word)
@@ -107,7 +106,12 @@ struct TicketSheet: View {
         .foregroundStyle(isChosen ? ink : .quietText)
         .frame(minWidth: Layout.controlHeight, maxWidth: .infinity)
         .frame(minHeight: Layout.controlHeight)
-        .background(isChosen ? fill : .clear, in: .rect(cornerRadius: Layout.corner))
+        .background {
+          if isChosen {
+            let shape = RoundedRectangle(cornerRadius: Layout.corner).fill(fill)
+            if slide { shape.matchedGeometryEffect(id: "side", in: highlight) } else { shape }
+          }
+        }
         .contentShape(.rect)
     }
     .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -222,6 +226,7 @@ struct TicketSheet: View {
   private var orderButton: some View {
     // A tap does nothing until the order can be confirmed.
     Button {
+      trader?.review()
     } label: {
       Text(orderWords)
         .textSize(.row)

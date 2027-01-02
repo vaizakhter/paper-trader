@@ -256,3 +256,81 @@ private fun balanceTexts(
     balances: Balances?,
     region: Region,
 ): BalanceTexts? = balances?.let { BalanceTexts(usdText(it.usd, region), btcText(it.btc, region)) }
+
+data class ConfirmView(
+    val side: Side,
+    val market: PriceCard,
+    val quantity: TicketNumber,
+    val total: TicketNumber,
+    val usdAfter: TicketNumber?,
+    val btcAfter: TicketNumber?,
+    val isConfirmOn: Boolean,
+    val isPlacing: Boolean,
+    val problem: ConfirmProblem?,
+)
+
+data class ConfirmProblem(
+    val kind: ConfirmProblemKind,
+    val missing: String,
+)
+
+enum class ConfirmProblemKind {
+    Short,
+    UnderMinimum,
+    TooSmall,
+    PriceNotLive,
+    SaveFailed,
+    NotSure,
+}
+
+data class OrderEnd(
+    val isFilled: Boolean,
+    val side: Side?,
+)
+
+internal fun confirmView(step: OrderStep.Confirm): ConfirmView =
+    ConfirmView(
+        side = step.side,
+        market = step.market,
+        quantity = step.quantity,
+        total = step.total,
+        usdAfter = step.usdAfter,
+        btcAfter = step.btcAfter,
+        isConfirmOn = step.isConfirmOn,
+        isPlacing = step.isPlacing,
+        problem =
+            step.problem?.let {
+                when (it) {
+                    is OrderProblem.Short -> {
+                        ConfirmProblem(ConfirmProblemKind.Short, it.missing)
+                    }
+
+                    OrderProblem.UnderMinimum -> {
+                        ConfirmProblem(ConfirmProblemKind.UnderMinimum, "")
+                    }
+
+                    OrderProblem.TooSmall -> {
+                        ConfirmProblem(ConfirmProblemKind.TooSmall, "")
+                    }
+
+                    OrderProblem.PriceNotLive -> {
+                        ConfirmProblem(ConfirmProblemKind.PriceNotLive, "")
+                    }
+
+                    OrderProblem.SaveFailed -> {
+                        ConfirmProblem(ConfirmProblemKind.SaveFailed, "")
+                    }
+
+                    OrderProblem.NotSure -> {
+                        ConfirmProblem(ConfirmProblemKind.NotSure, "")
+                    }
+                }
+            },
+    )
+
+internal fun orderEnd(step: OrderStep): OrderEnd? =
+    when (step) {
+        is OrderStep.Filled -> OrderEnd(isFilled = true, side = step.side)
+        is OrderStep.Failed -> OrderEnd(isFilled = false, side = null)
+        is OrderStep.Confirm -> null
+    }
