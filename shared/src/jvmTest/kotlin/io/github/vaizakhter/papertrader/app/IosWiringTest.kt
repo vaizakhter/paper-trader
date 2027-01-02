@@ -20,6 +20,7 @@ class IosWiringTest {
         assertContains(codeOf("$iosMain/JoinParts.kt"), " keepAwakeFor = ::keepPhoneAwakeFor,")
         val code = codeOf("$iosMain/KeepPhoneAwake.kt")
         assertContains(code, " NSProcessInfo.processInfo.performExpiringActivityWithReason(")
+        assertContains(code, " LONGEST_SECONDS = 5L ")
         assertContains(code, " if (!isOver) { ")
         assertContains(code, " job.invokeOnCompletion { dispatch_semaphore_signal(done) } ")
         assertContains(code, " dispatch_semaphore_wait(done, end) ")
