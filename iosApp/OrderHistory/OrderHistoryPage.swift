@@ -5,7 +5,7 @@ struct OrderHistoryPage: View {
   let history: HistoryScreen
   let trader: PaperTrader?
   let openRunning: (Side) -> Void
-  @State private var opened: OrderCard?
+  @State private var opened: OpenedOrder?
   @State private var top: Int64?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -16,7 +16,7 @@ struct OrderHistoryPage: View {
     self.history = history
     self.trader = trader
     self.openRunning = openRunning
-    _opened = State(initialValue: opened)
+    _opened = State(initialValue: opened.map(OpenedOrder.init))
   }
 
   var body: some View {
@@ -53,7 +53,7 @@ struct OrderHistoryPage: View {
           .accessibilityAddTraits(.isHeader)
       }
     }
-    .sheet(item: $opened) { OrderDetails(card: $0) }
+    .sheet(item: $opened) { OrderDetails(card: $0.card) }
   }
 
   private var hasFilters: Bool {
@@ -95,7 +95,7 @@ struct OrderHistoryPage: View {
         }
         Button {
           // The buttons of an example do nothing (F-89).
-          if trader != nil { opened = card }
+          if trader != nil { opened = OpenedOrder(card: card) }
         } label: {
           OrderCardView(card: card)
         }

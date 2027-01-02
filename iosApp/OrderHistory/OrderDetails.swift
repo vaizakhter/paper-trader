@@ -1,8 +1,9 @@
 import Shared
 import SwiftUI
 
-extension OrderCard: @retroactive Identifiable {
-  public var id: Int64 { number }
+struct OpenedOrder: Identifiable {
+  let card: OrderCard
+  var id: Int64 { card.number }
 }
 
 struct OrderDetails: View {
