@@ -42,6 +42,7 @@ struct OrderHistoryPage: View {
       if top == nil || top == old { top = new }
     }
     .animation(reduceMotion ? nil : Motion.historyCard, value: firstRow)
+    .animation(reduceMotion ? nil : Motion.historyCard, value: history.running == nil)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .principal) {
@@ -69,6 +70,7 @@ struct OrderHistoryPage: View {
   }
 
   // The running order has the number that it gets when it is saved, so the same row becomes its card.
+  // Under a filter the number can be higher, and then the card is a new row.
   private var rows: [HistoryRow] {
     let saved = cards.enumerated().map { index, card in
       HistoryRow(id: card.number, content: .saved(card, below: cards.count - index - 1))

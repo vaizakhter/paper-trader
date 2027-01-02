@@ -23,6 +23,11 @@ struct RunningApp: View {
       state: home, isQuestionOpen: $isQuestionOpen, isBitcoinOpen: $isBitcoinOpen,
       isHistoryOpen: $isHistoryOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
+      openHistory: {
+        paperTrader.openHistory()
+        // The loop below gets the new state too late for the first picture of the page.
+        history = paperTrader.history.value
+      },
       chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, order: order, banner: banner,
       history: history, trader: paperTrader
     )

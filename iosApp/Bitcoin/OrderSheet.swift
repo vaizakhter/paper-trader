@@ -181,7 +181,6 @@ struct ConfirmSheet: View {
 
 struct FilledSheet: View {
   let step: OrderStepFilled
-  /// Only the details of a past order have it. Those open still, without a haptic.
   var orderNumber: String?
   let done: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion

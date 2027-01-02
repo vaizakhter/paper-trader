@@ -8,6 +8,7 @@ struct Screens: View {
   @Binding var isHistoryOpen: Bool
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
+  var openHistory: () -> Void = {}
   var chooseTab: (TimeTab) -> Void = { _ in }
   var ticket: TicketState?
   var order: OrderStep?
@@ -24,7 +25,7 @@ struct Screens: View {
         state: state, isQuestionOpen: $isQuestionOpen,
         tryAgain: tryAgain, startFresh: startFresh, openBitcoin: { isBitcoinOpen = true },
         openHistory: {
-          trader?.openHistory()
+          openHistory()
           isHistoryOpen = true
         }
       )
