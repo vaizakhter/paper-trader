@@ -13,7 +13,11 @@ final class ScreenTests: XCTestCase {
   // One test for all of them, because opening the app takes most of the time.
   func testB10F90N14N15EveryScreenInEverySizeAndDirection() throws {
     for size in [normalSize, largestSize] {
-      try check(nil, in: openedApp(textSize: size), size: size)
+      try deleteSavedData()
+      let home = openedApp(textSize: size)
+      // B-3 and F-73: what a new user sees. A data problem has no such line.
+      XCTAssertTrue(home.staticTexts["$0.00 since start"].waitForExistence(timeout: 20))
+      try check(nil, in: home, size: size)
       let app = openedApp(showing: DebugScreen.allCases[0], textSize: size)
       for screen in DebugScreen.allCases {
         if screen != DebugScreen.allCases[0] { goToNextScreen(in: app) }
@@ -22,6 +26,16 @@ final class ScreenTests: XCTestCase {
         }
         if screen == .question { app.alerts.buttons["Cancel"].tap() }
       }
+    }
+  }
+
+  /// The test before this one can leave data that the app cannot open.
+  private func deleteSavedData() throws {
+    XCUIApplication().terminate()
+    let database = try appFolder().appending(path: "paper-trader.db").path(percentEncoded: false)
+    for file in [database, "\(database)-wal", "\(database)-shm"]
+    where FileManager.default.fileExists(atPath: file) {
+      try FileManager.default.removeItem(atPath: file)
     }
   }
 
@@ -62,7 +76,8 @@ final class ScreenTests: XCTestCase {
 
   /// The other states have the same layout, only with other values.
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
-    [nil, .inProfit, .notLive, .opening, .cannotOpen].contains(screen)
+    [nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive]
+      .contains(screen)
   }
 
   private func goToNextScreen(in app: XCUIApplication) {
@@ -82,7 +97,8 @@ final class ScreenTests: XCTestCase {
   private func checkCardDoesNotJump(
     _ screen: DebugScreen, size: String, in app: XCUIApplication
   ) {
-    let card = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'BTC USD'"))
+    guard !screen.isBitcoin else { return }
+    let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'BTC USD'"))
     let top = card.firstMatch.frame.minY
     if screen == .notLive { cardTops[size] = top }
     if screen == .inProfit && size == normalSize { cardTops["profit"] = top }
@@ -94,7 +110,12 @@ final class ScreenTests: XCTestCase {
   /// The tree also has the texts inside an item, after the items, and VoiceOver skips those.
   private func checkSpokenTexts(of screen: DebugScreen, in app: XCUIApplication) {
     let question = ["Start again with $10,000?", "Your old data is kept on this phone."]
-    let all = app.staticTexts.allElementsBoundByIndex.map { (label: $0.label, frame: $0.frame) }
+    // The card is the one button among the items of Home (F-83), with its texts inside it.
+    let read = NSPredicate(
+      format: "elementType == %d OR (elementType == %d AND label BEGINSWITH 'BTC USD')",
+      XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.button.rawValue)
+    let all = app.descendants(matching: .any).matching(read).allElementsBoundByIndex
+      .map { (label: $0.label, frame: $0.frame) }
       .filter { !question.contains($0.label) }
     var items: [(label: String, frame: CGRect)] = []
     var inside: [String] = []
@@ -142,8 +163,15 @@ final class ScreenTests: XCTestCase {
     case .waiting: saved + ["\(price), waiting"]
     case .offline: saved + ["\(price), offline"]
     case .busy: saved + ["\(price), retry 14:35"]
+    case .bitcoinLive, .bitcoinFalling: bitcoin("51,075 dollars, live")
+    case .bitcoinNotLive: bitcoin("51,075 dollars, reconnecting")
+    case .bitcoinNoPrice: bitcoin("connecting")
+    case .bitcoinBusy: bitcoin("51,075 dollars, retry 14:35")
     }
   }
+
+  /// F-80: the title, then the price and status. The tabs and Buy and Sell are buttons.
+  private func bitcoin(_ price: String) -> [String] { ["BTC USD", price] }
 
   /// "Home layout", with the values of "What Home shows in each state" and 2.3.
   private func textsInsideItems(of screen: DebugScreen) -> [String] {
@@ -170,6 +198,11 @@ final class ScreenTests: XCTestCase {
     case .waiting: saved + ["BTC/USD", "Waiting", "$51,075.05"]
     case .offline: saved + ["BTC/USD", "Offline", "$51,075.05"]
     case .busy: saved + ["BTC/USD", "Retry 14:35", "$51,075.05"]
+    case .bitcoinLive: ["$51,075.05 ▲", "Live"]
+    case .bitcoinFalling: ["$51,075.05 ▼", "Live"]
+    case .bitcoinNotLive: ["$51,075.05", "Reconnecting"]
+    case .bitcoinNoPrice: [" ", "Connecting"]
+    case .bitcoinBusy: ["$51,075.05", "Retry 14:35"]
     }
   }
 
@@ -177,17 +210,29 @@ final class ScreenTests: XCTestCase {
   private func checkButtons(of screen: DebugScreen, in app: XCUIApplication) {
     guard screen != .question else { return }
     let buttons = app.buttons.allElementsBoundByIndex
-    let isProblem = [.cannotOpen, .doesNotMatch].contains(screen)
-    XCTAssertEqual(buttons.map(\.label), isProblem ? ["Try again", "Start fresh"] : [])
+    XCTAssertEqual(buttons.map(\.label), buttonLabels(of: screen), screen.rawValue)
     for button in buttons {
       XCTAssertGreaterThanOrEqual(button.frame.height, 44, button.label)
       XCTAssertGreaterThanOrEqual(button.frame.width, 44, button.label)
     }
   }
 
-  /// F-78. The card is last, and on this screen it is below the edge.
+  private func buttonLabels(of screen: DebugScreen) -> [String] {
+    if screen.isBitcoin {
+      return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]
+    }
+    // The card is the one other button of Home (F-83).
+    let card = spokenTexts(of: screen).suffix(1)
+    let isProblem = [.cannotOpen, .doesNotMatch].contains(screen)
+    return (isProblem ? ["Try again", "Start fresh"] : []) + card
+  }
+
+  /// F-78. The card is last, and only a 13-inch iPad, 1366 pt high or more, has room for it.
   private func checkItScrolls(_ app: XCUIApplication) {
-    let card = app.staticTexts["BTC USD, 51,075 dollars, live"]
+    let card = app.buttons["BTC USD, 51,075 dollars, live"]
+    guard app.frame.height < 1366 else {
+      return XCTAssertLessThanOrEqual(card.frame.maxY, app.frame.maxY)
+    }
     XCTAssertGreaterThan(card.frame.maxY, app.frame.maxY)
     app.swipeUp()
     XCTAssertLessThanOrEqual(card.frame.maxY, app.frame.maxY)
@@ -218,7 +263,8 @@ final class ScreenTests: XCTestCase {
     // The approved pictures of this part are from the iPhone 17e only (R-18).
     guard app.frame.size == CGSize(width: 390, height: 844) else { return }
     let file = URL(filePath: #filePath).deletingLastPathComponent()
-      .appending(path: "../screenshots/home/\(fileName)")
+      .appending(
+        path: "../screenshots/\(screen.isBitcoin ? "bitcoin-screen" : "home")/\(fileName)")
     guard let approved = UIImage(contentsOfFile: file.path(percentEncoded: false)) else {
       return XCTFail("There is no approved picture \(fileName)")
     }

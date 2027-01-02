@@ -14,6 +14,12 @@ enum Layout {
   static let volumeOpacity = 0.4
   static let notLiveChartOpacity = 0.45
   static let smallestInformationLine = 0.4
+  static let chartHeight: CGFloat = 300
+  static let underline: CGFloat = 2
+  static let tabsBottom: CGFloat = 36
+  static let largeTabGap: CGFloat = 8
+  static let tradeButtonGap: CGFloat = 10
+  static let barPadding: CGFloat = 12
 }
 
 extension View {

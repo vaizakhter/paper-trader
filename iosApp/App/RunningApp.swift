@@ -6,6 +6,7 @@ struct RunningApp: View {
   @State private var home: HomeState
   @State private var candles: HomeCandles
   @State private var isQuestionOpen = false
+  @State private var isBitcoinOpen = false
   @Environment(\.scenePhase) private var scenePhase
 
   init(paperTrader: PaperTrader) {
@@ -15,9 +16,11 @@ struct RunningApp: View {
   }
 
   var body: some View {
-    HomeScreen(
+    Screens(
       state: home, candles: candles, isQuestionOpen: $isQuestionOpen,
-      tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() }
+      isBitcoinOpen: $isBitcoinOpen,
+      tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
+      chooseTab: { paperTrader.chooseTab(tab: $0) }
     )
     .task {
       for await newState in paperTrader.home {
