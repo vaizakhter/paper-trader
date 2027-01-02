@@ -188,8 +188,32 @@ final class TicketTests: XCTestCase {
     XCTAssertTrue(app.buttons["Buy BTC"].isEnabled)
   }
 
-  private func openedTicket(_ side: String) -> XCUIApplication {
-    let app = openedApp()
+  // F-53, F-54: at the largest text the ticket scrolls, and only a swipe from its top closes it.
+  func testF53F54ScrollingBackUpKeepsTheTicketAndThenASwipeClosesIt() {
+    let app = openedTicket("Buy", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+    let close = app.buttons["Close"]
+    let top = close.frame.minY
+
+    drag(from: 0.7, to: 0.45, in: app)
+    XCTAssertLessThan(close.frame.minY, top, "the ticket scrolls")
+    drag(from: 0.4, to: 0.75, in: app)
+    XCTAssertFalse(close.waitForNonExistence(timeout: 2), "scrolling up does not close it")
+    XCTAssertEqual(close.frame.minY, top, accuracy: 1)
+
+    drag(from: 0.4, to: 0.75, in: app)
+    XCTAssertTrue(close.waitForNonExistence(timeout: 5), "a swipe from the top closes it")
+  }
+
+  private func drag(from start: CGFloat, to end: CGFloat, in app: XCUIApplication) {
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start)).press(
+      forDuration: 0.05,
+      thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
+  }
+
+  private func openedTicket(
+    _ side: String, textSize: String = "UICTContentSizeCategoryL"
+  ) -> XCUIApplication {
+    let app = openedApp(textSize: textSize)
     openDebugPage(in: app)
     switchScenarios(in: app)
     openBitcoin(in: app)

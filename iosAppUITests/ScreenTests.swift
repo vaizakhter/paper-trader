@@ -236,6 +236,7 @@ final class ScreenTests: XCTestCase {
         "51,075 dollars, live", "0.00000010 BTC", nil, "Amount is too small", dollar: false)
     case .ticketNothing:
       ticket("51,075 dollars, live", "0.00000000 BTC", nil, "No BTC to sell yet")
+    // The market price is read without its arrow, as on the card (F-80).
     case .confirmBuy:
       [
         "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
