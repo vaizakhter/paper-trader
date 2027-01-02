@@ -21,18 +21,21 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LivePriceTest {
     private class Setup(
         val test: TestScope,
+        time: TimeSource.WithComparableMarks,
     ) {
         val socket = FakeSocket()
         val livePrice =
             LivePrice(
                 socket,
                 FakeNetwork(),
-                test.testScheduler.timeSource,
+                time,
                 StandardTestDispatcher(test.testScheduler),
                 Random(1),
                 "btcusdt",
@@ -51,9 +54,12 @@ class LivePriceTest {
     }
 
     // `runTest` would never end if a bug left the app retrying in background.
-    private fun liveTest(body: suspend Setup.() -> Unit) {
+    private fun liveTest(
+        time: TimeSource.WithComparableMarks? = null,
+        body: suspend Setup.() -> Unit,
+    ) {
         val test = TestScope()
-        val result = test.async { Setup(test).body() }
+        val result = test.async { Setup(test, time ?: test.testScheduler.timeSource).body() }
         do {
             val before = test.currentTime
             test.runCurrent()
@@ -96,6 +102,21 @@ class LivePriceTest {
             test.advanceTimeBy(1.milliseconds)
             assertNull(livePrice.takePrice())
         }
+
+    // While a phone sleeps, no timer of the app runs, so only the time source moves here.
+    @Test
+    fun `L-2 L-10 the time that the phone sleeps counts in the age of the price`() {
+        val time = TestTimeSource()
+        liveTest(time) {
+            open().deliver(trade(5_107_505, id = 1))
+
+            time += 9_999.milliseconds
+            assertEquals(Price(5_107_505), livePrice.takePrice())
+
+            time += 1.milliseconds
+            assertNull(livePrice.takePrice())
+        }
+    }
 
     @Test
     fun `L-4 candles alone do not keep the price live`() =

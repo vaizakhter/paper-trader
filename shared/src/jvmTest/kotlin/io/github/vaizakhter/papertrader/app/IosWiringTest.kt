@@ -24,6 +24,16 @@ class IosWiringTest {
         )
     }
 
+    // In iOS, the source behind `TimeSource.Monotonic` also runs during sleep: P1 in
+    // proof/add-home.md compared it with both clocks of the system.
+    @Test
+    fun `L-2 L-10 the live price on iOS gets the time source that runs during sleep`() {
+        val code = codeOf("$iosMain/JoinParts.kt")
+
+        assertContains(code, " val time = TimeSource.Monotonic ")
+        assertContains(code, " livePrice = LivePrice(socket, network, time, ")
+    }
+
     @Test
     fun `F-97 the region is read again each time the app returns to the screen`() {
         assertContains(
