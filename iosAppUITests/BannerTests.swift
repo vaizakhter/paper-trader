@@ -61,6 +61,7 @@ final class BannerTests: XCTestCase {
     let price = app.staticTexts["51,075 dollars, live"]
     XCTAssertTrue(price.waitForExistence(timeout: 2))
     let before = price.frame
+    XCTAssertFalse(app.buttons[banner].exists)
 
     XCTAssertTrue(app.buttons[banner].waitForExistence(timeout: 10))
     Thread.sleep(forTimeInterval: 1)
@@ -73,8 +74,7 @@ final class BannerTests: XCTestCase {
     let app = openedBuyHiddenWhileSaving()
     let banner = app.buttons[self.banner]
     XCTAssertTrue(banner.waitForExistence(timeout: 10))
-    let shownAt = Date()
-    Thread.sleep(forTimeInterval: 3)
+    Thread.sleep(forTimeInterval: 1.5)
     XCTAssertTrue(banner.exists)
 
     // The banner lies over the Back button, so this goes back from the left edge.
@@ -82,10 +82,13 @@ final class BannerTests: XCTestCase {
     edge.press(
       forDuration: 0.05,
       thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+    XCTAssertTrue(app.buttons["Buy"].waitForNonExistence(timeout: 2), "Home is open")
+    XCTAssertTrue(banner.exists, "the banner is still there on Home")
+    let homeAt = Date()
 
     XCTAssertTrue(banner.waitForNonExistence(timeout: 6))
-    // A restart on Home would end 4 s after the tap, so at 7 s or later.
-    XCTAssertLessThan(Date().timeIntervalSince(shownAt), 6.5)
+    // A restart on Home would keep it for 4 s from there.
+    XCTAssertLessThan(Date().timeIntervalSince(homeAt), 3.5)
   }
 
   // F-19 F-62: a tap on the filled banner opens the Order filled screen, never both.

@@ -26,6 +26,8 @@ enum Layout {
   static let swipeDistance: CGFloat = 60
   static let stroke: CGFloat = 1
   static let bannerIcon: CGFloat = 24
+  /// The tallest status bar, so that the banner slides in from outside the screen.
+  static let statusBar: CGFloat = 62
   static let resultRow: CGFloat = 26
   static let resultHeight: CGFloat = 573
   static let iconSize: CGFloat = 96

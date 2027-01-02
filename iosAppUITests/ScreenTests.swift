@@ -283,10 +283,8 @@ final class ScreenTests: XCTestCase {
     case .bannerSell:
       ["Sell order filled, -0.00500000 BTC at $51,075.05", "51,075 dollars, live"]
     case .bannerFailed:
-      [
-        "Price just moved, You’re $0.10 short. Nothing was traded.",
-        "51,075 dollars, live",
-      ]
+      // Its line wraps, so it lies over the price too.
+      ["Price just moved, You’re $0.10 short. Nothing was traded."]
     case .bannerUnknown:
       ["Let’s check this order, We’re not sure it was saved.", "51,075 dollars, live"]
     }
@@ -416,7 +414,8 @@ final class ScreenTests: XCTestCase {
       ]
     case .bannerFailed:
       [
-        "BTC USD", "Price just moved", "!", "You’re $0.10 short. Nothing was traded.",
+        "BTC USD", "51,075 dollars, live", "Price just moved", "!",
+        "You’re $0.10 short. Nothing was traded.",
         "$51,075.05 ▲", "Live",
       ]
     case .bannerUnknown:

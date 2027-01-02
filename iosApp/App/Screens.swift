@@ -49,7 +49,10 @@ struct Screens: View {
           },
           dismiss: { trader?.bannerSeen() }
         )
-        .transition(reduceMotion ? .identity : .move(edge: .top))
+        .transition(
+          reduceMotion
+            ? .identity
+            : .move(edge: .top).combined(with: .offset(y: -Layout.statusBar)))
       }
     }
     .animation(reduceMotion ? nil : Motion.banner, value: bannerShown)
