@@ -13,7 +13,11 @@ final class ScreenTests: XCTestCase {
   // One test for all of them, because opening the app takes most of the time.
   func testB10F90N14N15EveryScreenInEverySizeAndDirection() throws {
     for size in [normalSize, largestSize] {
-      try check(nil, in: openedApp(textSize: size), size: size)
+      try deleteSavedData()
+      let home = openedApp(textSize: size)
+      // B-3 and F-73: what a new user sees. A data problem has no such line.
+      XCTAssertTrue(home.staticTexts["$0.00 since start"].waitForExistence(timeout: 20))
+      try check(nil, in: home, size: size)
       let app = openedApp(showing: DebugScreen.allCases[0], textSize: size)
       for screen in DebugScreen.allCases {
         if screen != DebugScreen.allCases[0] { goToNextScreen(in: app) }
@@ -22,6 +26,16 @@ final class ScreenTests: XCTestCase {
         }
         if screen == .question { app.alerts.buttons["Cancel"].tap() }
       }
+    }
+  }
+
+  /// The test before this one can leave data that the app cannot open.
+  private func deleteSavedData() throws {
+    XCUIApplication().terminate()
+    let database = try appFolder().appending(path: "paper-trader.db").path(percentEncoded: false)
+    for file in [database, "\(database)-wal", "\(database)-shm"]
+    where FileManager.default.fileExists(atPath: file) {
+      try FileManager.default.removeItem(atPath: file)
     }
   }
 
