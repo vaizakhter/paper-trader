@@ -38,6 +38,8 @@ struct OrderHistoryPage: View {
         .padding(.bottom, Layout.cardPadding)
       }
       .scrollPosition(id: $top, anchor: .top)
+      // Another filter starts at its newest order, and not as far down as the last one (F-71).
+      .id(history.filter)
       .onGeometryChange(for: CGFloat.self) {
         $0.size.height
       } action: {

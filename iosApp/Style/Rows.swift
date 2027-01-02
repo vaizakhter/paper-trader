@@ -29,21 +29,33 @@ extension EnvironmentValues {
 /// fails.
 struct FittedScroll<Content: View>: View {
   @ViewBuilder let content: Content
-  @State private var height = CGFloat.infinity
   @Environment(\.isScrolledDown) private var isScrolledDown
   var body: some View {
-    ScrollView {
-      content.onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: {
-        height = $0
+    ContentHeight {
+      ScrollView {
+        content.onGeometryChange(for: Bool.self) {
+          $0.frame(in: .scrollView).minY < -1
+        } action: {
+          isScrolledDown.wrappedValue = $0
+        }
       }
-      .onGeometryChange(for: Bool.self) {
-        $0.frame(in: .scrollView).minY < -1
-      } action: {
-        isScrolledDown.wrappedValue = $0
-      }
+      .scrollBounceBehavior(.basedOnSize)
     }
-    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: height)
+  }
+}
+
+/// As high as the content of its scroll view, at most the space that there is. A height that is
+/// measured and then set is a moment too late, and the sheet jumps.
+private struct ContentHeight: SwiftUI.Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize
+  {
+    let whole = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+    return CGSize(width: whole.width, height: min(whole.height, proposal.height ?? .infinity))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()
+  ) {
+    subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
   }
 }

@@ -296,6 +296,7 @@ struct FailedSheet: View {
         .animation(reduceMotion ? nil : Motion.failure, value: animate)
         .padding(.top, Layout.failureTop)
       Text(words.title).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
+        .multilineTextAlignment(.center)
         .padding(.top, Layout.cardPadding + Layout.largeTabGap)
       Text(words.line).textSize(.row).foregroundStyle(Color.quietText)
         .multilineTextAlignment(.center).padding(.top, Layout.largeTabGap)

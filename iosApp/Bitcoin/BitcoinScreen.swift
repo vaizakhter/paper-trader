@@ -75,6 +75,7 @@ struct BitcoinScreen: View {
         {
           swipeDown()
         }
+        drag = nil
       }
   }
 
