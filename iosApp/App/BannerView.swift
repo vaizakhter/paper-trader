@@ -20,35 +20,22 @@ struct BannerText: Equatable {
     }
   }
 
+  var spoken: String { SpokenWords.item(title, line) }
   var isFilled: Bool { kind == .filledBuy || kind == .filledSell }
 }
 
 struct BannerView: View {
   let banner: BannerText
-  let isLive: Bool
   let open: () -> Void
   let dismiss: () -> Void
-  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-  @Environment(\.scenePhase) private var scenePhase
-  @State private var appearances = 0
 
   var body: some View {
     Button(action: open) { content }
       .buttonStyle(.plain)
-      .accessibilityLabel(SpokenWords.item(banner.title, banner.line))
+      .accessibilityLabel(banner.spoken)
       .accessibilityIdentifier("orderBanner")
-      .simultaneousGesture(swipeUp)
-      .sensoryFeedback(trigger: hapticKey) { _, _ in haptic }
-      .task(id: timerKey) { await leaveWhenDue() }
-      .onAppear {
-        appearances += 1
-        announce()
-      }
-      .onChange(of: banner) { announce() }
-  }
-
-  private var hapticKey: String {
-    "\(appearances)|\(banner.title)|\(banner.line)"
+      .accessibilityAction(.escape) { leave() }
+      .highPriorityGesture(swipeUp)
   }
 
   private var content: some View {
@@ -92,35 +79,50 @@ struct BannerView: View {
       let isUp =
         value.translation.height < -Layout.swipeDistance
         && abs(value.translation.height) > abs(value.translation.width)
-      if isUp, BannerRules.swipeLeaves(banner.kind) { dismiss() }
+      if isUp { leave() }
     }
   }
 
-  private var haptic: SensoryFeedback? {
-    guard isLive else { return nil }
-    switch banner.kind {
-    case .filledBuy, .filledSell: return .success
-    case .notFilled: return .error
-    case .unknown: return nil
+  private func leave() {
+    if BannerRules.swipeLeaves(banner.kind) { dismiss() }
+  }
+}
+
+/// Above both screens, because Home and the Bitcoin screen each draw the same banner.
+struct BannerTime: ViewModifier {
+  let banner: BannerText?
+  let isLive: Bool
+  let dismiss: () -> Void
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.scenePhase) private var scenePhase
+
+  private struct Showing: Equatable {
+    let banner: BannerText?
+    let voiceOver: Bool
+    let isInFront: Bool
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .sensoryFeedback(trigger: banner) { _, new in isLive ? haptic(of: new) : nil }
+      .task(
+        id: Showing(banner: banner, voiceOver: voiceOver, isInFront: scenePhase != .background)
+      ) { await leaveWhenDue() }
+  }
+
+  private func haptic(of banner: BannerText?) -> SensoryFeedback? {
+    switch banner?.kind {
+    case .filledBuy, .filledSell: .success
+    case .notFilled: .error
+    case .unknown, nil: nil
     }
   }
 
-  private var timerKey: String {
-    let isActive = scenePhase == .active
-    return "\(banner.kind)|\(banner.title)|\(banner.line)|\(isLive)|\(voiceOver)|\(isActive)"
-  }
-
-  // The screen counts the 4 s because only it knows VoiceOver (design 7, F-62).
   private func leaveWhenDue() async {
-    guard scenePhase == .active,
-      BannerRules.autoLeaves(banner.kind, isLive: isLive, voiceOver: voiceOver)
-    else { return }
+    guard let banner, isLive, scenePhase != .background else { return }
+    if voiceOver { AccessibilityNotification.Announcement(banner.spoken).post() }
+    guard BannerRules.autoLeaves(banner.kind, isLive: isLive, voiceOver: voiceOver) else { return }
     do { try await Task.sleep(for: Motion.bannerStay) } catch { return }
     dismiss()
-  }
-
-  private func announce() {
-    guard voiceOver else { return }
-    AccessibilityNotification.Announcement(SpokenWords.item(banner.title, banner.line)).post()
   }
 }

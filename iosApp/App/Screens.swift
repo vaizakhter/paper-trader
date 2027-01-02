@@ -34,13 +34,16 @@ struct Screens: View {
         )
       }
     }
+    .modifier(
+      BannerTime(
+        banner: bannerShown, isLive: trader != nil, dismiss: { trader?.bannerSeen() }))
   }
 
   private func withBanner<Content: View>(_ content: Content) -> some View {
     content.safeAreaInset(edge: .top, spacing: 0) {
       if let bannerShown {
         BannerView(
-          banner: bannerShown, isLive: trader != nil,
+          banner: bannerShown,
           open: {
             if trader != nil {
               isBitcoinOpen = true

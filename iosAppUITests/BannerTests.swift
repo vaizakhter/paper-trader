@@ -39,6 +39,38 @@ final class BannerTests: XCTestCase {
     XCTAssertTrue(app.buttons["Enter an amount"].exists)
   }
 
+  // F-62: on Home a swipe up only dismisses; it is not also a tap, which would open Bitcoin.
+  func testF62SwipeUpOnHomeStaysOnHome() {
+    let app = openedBuyHiddenWhileSaving()
+    app.navigationBars.buttons.firstMatch.tap()
+    let banner = app.buttons[self.banner]
+    XCTAssertTrue(banner.waitForExistence(timeout: 10))
+
+    let start = banner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+    start.press(forDuration: 0.05, thenDragTo: end)
+
+    XCTAssertTrue(banner.waitForNonExistence(timeout: 2), "swiping up leaves before 4 s")
+    XCTAssertFalse(app.buttons["Buy"].waitForExistence(timeout: 2), "Home stays open")
+    XCTAssertFalse(app.buttons["Done"].exists, "the result does not open")
+  }
+
+  // F-62: the 4 s belong to the result, so going back to Home does not start them again.
+  func testF62GoingHomeDoesNotRestartTheFourSeconds() {
+    let app = openedBuyHiddenWhileSaving()
+    let banner = app.buttons[self.banner]
+    XCTAssertTrue(banner.waitForExistence(timeout: 10))
+    let shownAt = Date()
+    Thread.sleep(forTimeInterval: 1.5)
+    XCTAssertTrue(banner.exists)
+
+    app.navigationBars.buttons.firstMatch.tap()
+
+    XCTAssertTrue(banner.waitForNonExistence(timeout: 6))
+    // A restart on Home would end 4 s after the tap, so at 5.5 s or later.
+    XCTAssertLessThan(Date().timeIntervalSince(shownAt), 5.3)
+  }
+
   // F-19 F-62: a tap on the filled banner opens the Order filled screen, never both.
   func testF62FilledBannerTapOpensTheResultScreen() {
     let app = openedBuyHiddenWhileSaving()

@@ -104,6 +104,24 @@ class OrderStepBannerTest {
         }
 
     @Test
+    fun `F-62 a banner that ends after its result was opened does not close the result`() =
+        orderTest {
+            val gate = CompletableDeferred<Unit>()
+            ledger.beforeSave = { gate.await() }
+            openConfirm(Side.Buy, "500")
+            confirm()
+            act { hide() }
+            gate.complete(Unit)
+            test.runCurrent()
+            act { openResult() }
+            val opened = isFilled()
+
+            act { bannerSeen() }
+
+            assertEquals(opened, order)
+        }
+
+    @Test
     fun `F-61 openTicket reopens a running order instead of a new ticket`() =
         orderTest {
             val gate = CompletableDeferred<Unit>()
