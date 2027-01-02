@@ -213,9 +213,12 @@ final class ScreenTests: XCTestCase {
     return (isProblem ? ["Try again", "Start fresh"] : []) + card
   }
 
-  /// F-78. The card is last, and on this screen it is below the edge.
+  /// F-78. The card is last, and only a 13-inch iPad, 1366 pt high or more, has room for it.
   private func checkItScrolls(_ app: XCUIApplication) {
     let card = app.buttons["BTC USD, 51,075 dollars, live"]
+    guard app.frame.height < 1366 else {
+      return XCTAssertLessThanOrEqual(card.frame.maxY, app.frame.maxY)
+    }
     XCTAssertGreaterThan(card.frame.maxY, app.frame.maxY)
     app.swipeUp()
     XCTAssertLessThanOrEqual(card.frame.maxY, app.frame.maxY)
