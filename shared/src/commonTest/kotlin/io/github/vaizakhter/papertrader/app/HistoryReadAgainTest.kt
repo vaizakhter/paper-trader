@@ -1,14 +1,21 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.money.Price
+import io.github.vaizakhter.papertrader.money.Side
 import io.github.vaizakhter.papertrader.orders.DayHeading
+import io.github.vaizakhter.papertrader.orders.OrderState
+import io.github.vaizakhter.papertrader.orders.usd
 import io.github.vaizakhter.papertrader.storage.OpenResult
 import io.github.vaizakhter.papertrader.storage.OrderFilter
+import io.github.vaizakhter.papertrader.storage.OrderRequest
 import io.github.vaizakhter.papertrader.storage.Reason
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 class HistoryReadAgainTest {
     @Test
@@ -67,6 +74,28 @@ class HistoryReadAgainTest {
             waitUntil("2027-01-01T05:00:01Z")
             assertEquals(DayHeading.Yesterday, cards.single().heading)
         }
+
+    @Test
+    fun `F-72 an open page follows a new time zone where midnight comes earlier`() =
+        historyTest(seed = { given(at = "2026-12-31T14:00:00Z") }) {
+            act { openHistory() }
+
+            act { changeRegion(STEP_REGION.copy(offsetAt = { 5.hours })) }
+
+            waitUntil("2026-12-31T19:00:01Z")
+            assertEquals(DayHeading.Yesterday, cards.single().heading)
+        }
+
+    @Test
+    fun `SM-7 an order without a price shows no running card`() {
+        val order = OrderRequest("lost", Side.Buy, usd(500), false)
+        val at = Instant.parse(HISTORY_NOW)
+
+        assertNotNull(
+            runningOrder(OrderState.Submitting(order, Price(STEP_PRICE)), at, STEP_REGION),
+        )
+        assertNull(runningOrder(OrderState.Submitting(order, null), at, STEP_REGION))
+    }
 
     @Test
     fun `F-64 a page that opens again never starts with the old rows`() =
