@@ -5,6 +5,7 @@ enum Motion {
   static let ticketClose = Animation.easeOut(duration: 0.28)
   static let highlight = Animation.easeOut(duration: 0.28)
   static let step = Animation.easeOut(duration: 0.32)
+  static let priceArrow = Animation.easeOut(duration: 0.3)
   static let warning = Animation.easeOut(duration: 0.22)
   static let warningRise: CGFloat = 12
   static let failure = Animation.easeOut(duration: 0.35)

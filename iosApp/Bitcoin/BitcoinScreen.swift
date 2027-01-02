@@ -123,8 +123,7 @@ struct BitcoinScreen: View {
         market.shownPrice
           .textSize(.row)
           .oneLineNumber()
-          .contentTransition(.interpolate)
-          .animation(reduceMotion ? nil : Motion.step, value: market.direction)
+          .animation(reduceMotion ? nil : Motion.priceArrow, value: market.direction)
           .frame(maxWidth: .infinity, alignment: .leading)
         PriceStatusLabel(status: market.statusText)
       }
@@ -148,8 +147,7 @@ struct BitcoinScreen: View {
         .textSize(.total)
         .fontWeight(.bold)
         .oneLineNumber()
-        .contentTransition(.interpolate)
-        .animation(reduceMotion ? nil : Motion.step, value: card.direction)
+        .animation(reduceMotion ? nil : Motion.priceArrow, value: card.direction)
         .frame(maxWidth: .infinity, alignment: .leading)
       PriceStatusLabel(status: card.statusText)
     }
