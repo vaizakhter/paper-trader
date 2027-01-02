@@ -239,7 +239,7 @@ struct FilledSheet: View {
   private var titleBlock: some View {
     VStack(spacing: 0) {
       Text(title).textSize(.row).fontWeight(.semibold).foregroundStyle(Color.quietText)
-      Text(step.quantity).textSize(.filledQuantity).fontWeight(.bold)
+      Text(step.quantity).textSize(.filledQuantity).fontWeight(.bold).oneLineNumber()
         .foregroundStyle(Color.mainText).padding(.top, Layout.tightGap)
       Text(OrderWords.atPrice(step.price)).textSize(.row).foregroundStyle(Color.quietText)
         .padding(.top, Layout.tightGap)
