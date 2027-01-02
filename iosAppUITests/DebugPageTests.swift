@@ -72,7 +72,8 @@ final class DebugPageTests: XCTestCase {
   func testF91F92F93AScenarioShowsItsProblemAndLeavesTheRealDataAlone() {
     let app = openedApp()
     waitFor("US dollars", in: app)
-    let real = app.staticTexts["total"].label
+    let real = savedBalances(in: app)
+    XCTAssertEqual(real.count, 2)
 
     openDebugPage(in: app)
     chooseDatabase("Does not open", in: app)
@@ -83,18 +84,18 @@ final class DebugPageTests: XCTestCase {
     waitFor("$51,075.05", in: app)
 
     openDebugPage(in: app)
-    chooseDatabase("Does not match the history", in: app)
-    waitFor("Let’s check your data", in: app)
-
-    openDebugPage(in: app)
     chooseDatabase("Opens", in: app)
     waitFor("$0.00 since start", in: app)
 
     openDebugPage(in: app)
+    chooseDatabase("Does not match the history", in: app)
+    waitFor("Let’s check your data", in: app)
+
+    openDebugPage(in: app)
     switchScenarios(in: app)
-    waitFor("US dollars", in: app)
+    // The last scenario shows no balances, so these can only come from the real data.
+    for balance in real { waitFor(balance, in: app) }
     XCTAssertFalse(showsDebugLabel(app))
-    XCTAssertEqual(app.staticTexts["total"].label, real)
   }
 
   func testF93LabelShowsWhileScenariosAreOnAndARestartTurnsThemOff() {
@@ -120,6 +121,15 @@ final class DebugPageTests: XCTestCase {
     openDebugPage(in: again)
     scroll(to: again.switches["Use scenarios"], in: again)
     XCTAssertEqual(again.switches["Use scenarios"].value as? String, "0")
+  }
+
+  /// The total follows the price when there is bitcoin, and these two do not.
+  private func savedBalances(in app: XCUIApplication) -> [String] {
+    app.staticTexts
+      .matching(
+        NSPredicate(format: "label BEGINSWITH 'US dollars, ' OR label BEGINSWITH 'Bitcoin, '")
+      )
+      .allElementsBoundByIndex.map(\.label)
   }
 
   private func showsDebugLabel(_ app: XCUIApplication) -> Bool {

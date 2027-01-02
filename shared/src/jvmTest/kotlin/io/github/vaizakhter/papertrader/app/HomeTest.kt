@@ -238,6 +238,22 @@ class HomeTest {
             assertEquals(false, ready.isTotalQuiet)
         }
 
+    // C-39 and 2.5: without a first price, and 10 s after the last one, the price is not live.
+    @Test
+    fun `C-39 the chart fades exactly while the price is not live`() =
+        homeTest {
+            val app = app(phone())
+            app.open()
+            val faded = mutableListOf(app.home.chart.isFaded)
+
+            app.price(PRICE)
+            faded += app.home.chart.isFaded
+            app.pass(11.seconds)
+            faded += app.home.chart.isFaded
+
+            assertEquals(listOf(true, false, true), faded)
+        }
+
     @Test
     fun `F-94 a database that does not open gives the problem and no amounts`() =
         homeTest {
