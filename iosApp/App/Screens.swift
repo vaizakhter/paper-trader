@@ -5,6 +5,7 @@ struct Screens: View {
   let state: HomeState
   @Binding var isQuestionOpen: Bool
   @Binding var isBitcoinOpen: Bool
+  @Binding var isHistoryOpen: Bool
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
   var chooseTab: (TimeTab) -> Void = { _ in }
@@ -12,6 +13,8 @@ struct Screens: View {
   var order: OrderStep?
   var banner: OrderStep?
   var placingFixed: Bool? = nil
+  var history: HistoryScreen?
+  var openedOrder: OrderCard?
   var trader: PaperTrader?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,7 +22,11 @@ struct Screens: View {
     NavigationStack {
       HomeScreen(
         state: state, isQuestionOpen: $isQuestionOpen,
-        tryAgain: tryAgain, startFresh: startFresh, openBitcoin: { isBitcoinOpen = true }
+        tryAgain: tryAgain, startFresh: startFresh, openBitcoin: { isBitcoinOpen = true },
+        openHistory: {
+          trader?.openHistory()
+          isHistoryOpen = true
+        }
       )
       .toolbar(.hidden, for: .navigationBar)
       // A flag, and not a path, so that a second tap cannot push a second screen (F-83).
@@ -29,11 +36,28 @@ struct Screens: View {
           canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, order: order,
           placingFixed: placingFixed, trader: trader)
       }
+      .navigationDestination(isPresented: $isHistoryOpen) {
+        if let history {
+          OrderHistoryPage(history: history, trader: trader, opened: openedOrder) { side in
+            openBitcoin()
+            trader?.openTicket(side: side)
+          }
+        }
+      }
+    }
+    .onChange(of: isHistoryOpen) { _, isOpen in
+      if !isOpen { trader?.closeHistory() }
     }
     .overlay(alignment: .top) { floatingBanner }
     .modifier(
       BannerTime(
         banner: bannerShown, isLive: trader != nil, dismiss: { trader?.bannerSeen() }))
+  }
+
+  /// The order sheet is on the Bitcoin screen.
+  private func openBitcoin() {
+    isHistoryOpen = false
+    isBitcoinOpen = true
   }
 
   private var floatingBanner: some View {
@@ -43,7 +67,7 @@ struct Screens: View {
           banner: bannerShown,
           open: {
             if trader != nil {
-              isBitcoinOpen = true
+              openBitcoin()
               trader?.openResult()
             }
           },

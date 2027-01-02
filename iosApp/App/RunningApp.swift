@@ -9,6 +9,8 @@ struct RunningApp: View {
   @State private var banner: OrderStep?
   @State private var isQuestionOpen = false
   @State private var isBitcoinOpen = false
+  @State private var history: HistoryScreen?
+  @State private var isHistoryOpen = false
   @Environment(\.scenePhase) private var scenePhase
 
   init(paperTrader: PaperTrader) {
@@ -19,9 +21,10 @@ struct RunningApp: View {
   var body: some View {
     Screens(
       state: home, isQuestionOpen: $isQuestionOpen, isBitcoinOpen: $isBitcoinOpen,
+      isHistoryOpen: $isHistoryOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
       chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, order: order, banner: banner,
-      trader: paperTrader
+      history: history, trader: paperTrader
     )
     .task {
       for await newState in paperTrader.home {
@@ -41,6 +44,11 @@ struct RunningApp: View {
     .task {
       for await step in paperTrader.banner {
         banner = step
+      }
+    }
+    .task {
+      for await newHistory in paperTrader.history {
+        history = newHistory
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in

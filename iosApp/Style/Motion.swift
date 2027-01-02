@@ -18,6 +18,8 @@ enum Motion {
   }
   static let spinner = Animation.linear(duration: 0.8).repeatForever(autoreverses: false)
   static let placingDelay = Duration.milliseconds(300)
+  static let filter = Animation.easeOut(duration: 0.2)
+  static let historyCard = Animation.easeOut(duration: 0.3)
   static let banner = Animation.easeOut(duration: 0.3)
   static let bannerStay = Duration.seconds(4)
 

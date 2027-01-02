@@ -1,0 +1,291 @@
+import Shared
+import SwiftUI
+
+struct OrderHistoryPage: View {
+  let history: HistoryScreen
+  let trader: PaperTrader?
+  let openRunning: (Side) -> Void
+  @State private var opened: OrderCard?
+  @State private var top: Int64?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  init(
+    history: HistoryScreen, trader: PaperTrader?, opened: OrderCard? = nil,
+    openRunning: @escaping (Side) -> Void
+  ) {
+    self.history = history
+    self.trader = trader
+    self.openRunning = openRunning
+    _opened = State(initialValue: opened)
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if hasFilters {
+        HistoryFilters(chosen: history.filter) { trader?.chooseFilter(filter: $0) }
+      }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: Layout.largeTabGap) {
+          ForEach(rows) { row($0) }
+          underRows
+        }
+        .scrollTargetLayout()
+        .contentWidth()
+        .padding(.bottom, Layout.cardPadding)
+      }
+      .scrollPosition(id: $top, anchor: .top)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.chartBackground)
+    .overlay { message }
+    .onChange(of: firstRow) { old, new in
+      if top == nil || top == old { top = new }
+    }
+    .animation(reduceMotion ? nil : Motion.historyCard, value: firstRow)
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .principal) {
+        Text(HistoryWords.title)
+          .textSize(.row)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.mainText)
+          .oneLineNumber()
+          .accessibilityAddTraits(.isHeader)
+      }
+    }
+    .sheet(item: $opened) { OrderDetails(card: $0) }
+  }
+
+  private var hasFilters: Bool {
+    switch onEnum(of: history.list) {
+    case .loading, .orders: true
+    case .empty(let empty): empty.hasAnyOrder
+    case .failed: false
+    }
+  }
+
+  private var cards: [OrderCard] {
+    if case .orders(let orders) = onEnum(of: history.list) { orders.cards } else { [] }
+  }
+
+  // The running order has the number that it gets when it is saved, so the same row becomes its card.
+  private var rows: [HistoryRow] {
+    let saved = cards.enumerated().map { index, card in
+      HistoryRow(id: card.number, content: .saved(card, below: cards.count - index - 1))
+    }
+    guard let running = history.running else { return saved }
+    return [HistoryRow(id: (cards.first?.number ?? 0) + 1, content: .running(running))] + saved
+  }
+
+  private var firstRow: Int64? { rows.first?.id }
+
+  private func row(_ row: HistoryRow) -> some View {
+    VStack(alignment: .leading, spacing: Layout.largeTabGap) {
+      switch row.content {
+      case .running(let running):
+        HistoryHeading(word: HistoryWords.inProgress)
+        Button {
+          openRunning(running.side)
+        } label: {
+          RunningCardView(running: running, spins: trader != nil)
+        }
+      case .saved(let card, let below):
+        if let heading = card.heading {
+          HistoryHeading(word: word(of: heading))
+        }
+        Button {
+          opened = card
+        } label: {
+          OrderCardView(card: card)
+        }
+        .onAppear { trader?.rowsLeftBelow(count: Int32(below)) }
+      }
+    }
+    .buttonStyle(.plain)
+    .transition(.opacity)
+  }
+
+  @ViewBuilder private var underRows: some View {
+    switch onEnum(of: history.list) {
+    case .loading:
+      VStack(spacing: Layout.largeTabGap) {
+        ForEach(0..<5, id: \.self) { _ in LoadingCard() }
+      }
+      .padding(.top, Layout.largeTabGap)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(HistoryWords.loading)
+    case .orders(let orders):
+      end(orders.end)
+    case .empty, .failed:
+      EmptyView()
+    }
+  }
+
+  private func word(of heading: DayHeading) -> String {
+    switch onEnum(of: heading) {
+    case .today: HistoryWords.today
+    case .yesterday: HistoryWords.yesterday
+    case .on(let day): day.date
+    }
+  }
+
+  @ViewBuilder private func end(_ end: ListEnd) -> some View {
+    switch end {
+    case .nothing:
+      EmptyView()
+    case .loadingMore:
+      ProgressView()
+        .frame(maxWidth: .infinity, minHeight: Layout.controlHeight)
+        .accessibilityLabel(HistoryWords.loading)
+    case .couldNotLoad:
+      HStack {
+        Text(HistoryWords.couldNotLoadMore).foregroundStyle(Color.quietText)
+        Spacer(minLength: Layout.sheetGap)
+        Button {
+          trader?.retryHistory()
+        } label: {
+          Text(HistoryWords.retry)
+            .fontWeight(.semibold)
+            .foregroundStyle(Color.mainText)
+            .frame(minWidth: Layout.controlHeight, minHeight: Layout.controlHeight)
+            .contentShape(.rect)
+        }
+      }
+      .textSize(.small)
+      .padding(.horizontal, Layout.tightGap)
+    }
+  }
+
+  @ViewBuilder private var message: some View {
+    switch onEnum(of: history.list) {
+    case .loading, .orders:
+      EmptyView()
+    case .empty(let empty):
+      if history.running == nil {
+        if empty.hasAnyOrder {
+          Text(noMatch).textSize(.row).foregroundStyle(Color.quietText)
+        } else {
+          HistoryMessage(title: HistoryWords.noOrders, line: HistoryWords.noOrdersLine)
+        }
+      }
+    case .failed:
+      HistoryMessage(
+        title: HistoryWords.couldNotLoad, line: HistoryWords.stillSaved,
+        retry: { trader?.retryHistory() })
+    }
+  }
+
+  private var noMatch: String {
+    switch history.filter {
+    case .buys: HistoryWords.noBuys
+    case .sells: HistoryWords.noSells
+    case .all, .notFilled: HistoryWords.everyFilled
+    }
+  }
+}
+
+private struct HistoryRow: Identifiable {
+  enum Content {
+    case running(RunningOrder)
+    case saved(OrderCard, below: Int)
+  }
+
+  let id: Int64
+  let content: Content
+}
+
+private struct HistoryHeading: View {
+  let word: String
+
+  var body: some View {
+    Text(word)
+      .textSize(.small)
+      .fontWeight(.semibold)
+      .foregroundStyle(Color.quietText)
+      .padding(.top, Layout.cardPadding)
+      .padding(.leading, Layout.tightGap)
+      .accessibilityAddTraits(.isHeader)
+  }
+}
+
+private struct HistoryMessage: View {
+  let title: String
+  let line: String
+  var retry: (() -> Void)?
+
+  var body: some View {
+    VStack(spacing: Layout.largeTabGap) {
+      Image(systemName: "receipt")
+        .textSize(.total)
+        .foregroundStyle(Color.quietText)
+        .padding(.bottom, Layout.largeTabGap)
+        .accessibilityHidden(true)
+      Text(title).textSize(.row).fontWeight(.semibold).foregroundStyle(Color.mainText)
+      Text(line).textSize(.small).foregroundStyle(Color.quietText)
+      if let retry {
+        Button(action: retry) {
+          Text(HistoryWords.retry)
+            .textSize(.small)
+            .fontWeight(.semibold)
+            .foregroundStyle(Color.chartBackground)
+            .padding(.horizontal, Layout.historyRetryPad)
+            .frame(minHeight: Layout.controlHeight)
+            .background(Color.mainText, in: .rect(cornerRadius: Layout.corner))
+        }
+        .padding(.top, Layout.largeTabGap)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .contentWidth()
+  }
+}
+
+private struct HistoryFilters: View {
+  let chosen: OrderFilter
+  let choose: (OrderFilter) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 0) {
+        ForEach(OrderFilter.allCases, id: \.self) { filter in
+          button(filter)
+        }
+      }
+      .padding(.horizontal, -Layout.filterGap / 2)
+      .contentWidth()
+    }
+    .scrollIndicators(.hidden)
+    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    .background(alignment: .bottom) { Color.line.frame(height: Layout.stroke) }
+    .animation(reduceMotion ? nil : Motion.filter, value: chosen)
+  }
+
+  private func button(_ filter: OrderFilter) -> some View {
+    Button {
+      choose(filter)
+    } label: {
+      Text(word(of: filter))
+        .textSize(.small)
+        .fontWeight(.semibold)
+        .foregroundStyle(filter == chosen ? Color.mainText : .quietText)
+        .frame(minHeight: Layout.controlHeight)
+        .overlay(alignment: .bottom) {
+          Color.mainText.frame(height: Layout.underline).opacity(filter == chosen ? 1 : 0)
+        }
+        .padding(.horizontal, Layout.filterGap / 2)
+        .frame(minWidth: Layout.controlHeight)
+        .contentShape(.rect)
+    }
+    .accessibilityAddTraits(filter == chosen ? .isSelected : [])
+  }
+
+  private func word(of filter: OrderFilter) -> String {
+    switch filter {
+    case .all: HistoryWords.all
+    case .buys: HistoryWords.buys
+    case .sells: HistoryWords.sells
+    case .notFilled: HistoryWords.notFilled
+    }
+  }
+}

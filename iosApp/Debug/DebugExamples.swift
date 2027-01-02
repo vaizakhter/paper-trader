@@ -6,11 +6,13 @@
     let screen: DebugScreen
     @State private var isQuestionOpen: Bool
     @State private var isBitcoinOpen: Bool
+    @State private var isHistoryOpen: Bool
 
     init(screen: DebugScreen) {
       self.screen = screen
       _isQuestionOpen = State(initialValue: screen == .question)
       _isBitcoinOpen = State(initialValue: screen.isBitcoin)
+      _isHistoryOpen = State(initialValue: screen.isHistory)
     }
 
     /// The buttons of an example do nothing (F-89), so an alert can close but not open.
@@ -21,13 +23,18 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
+        isHistoryOpen: Binding(
+          get: { isHistoryOpen }, set: { isHistoryOpen = screen.isHistory && $0 }),
         ticket: ticket, order: orderStep, banner: banner,
         placingFixed: screen == .confirmPlacing
           ? false
-          : screen == .confirmPlacingHide ? true : nil
+          : screen == .confirmPlacingHide ? true : nil,
+        history: screen.history,
+        openedOrder: screen.openedOrder
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
+      .onChange(of: isHistoryOpen) { isHistoryOpen = screen.isHistory }
     }
 
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
@@ -37,7 +44,10 @@
         .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
         .confirmPlacing, .confirmPlacingHide, .confirmMinimum, .filledBuy, .filledSell,
         .rejectedMinimum, .rejectedSmall, .rejectedSave, .unknown, .bannerBuy, .bannerSell,
-        .bannerFailed, .bannerUnknown:
+        .bannerFailed, .bannerUnknown, .historyAll, .historyBuys, .historySells,
+        .historyNotFilled, .historyLoading, .historyNoOrders, .historyNoBuys, .historyNoSells,
+        .historyEveryFilled, .historyLoadingMore, .historyMoreFailed, .historyFailed,
+        .historyFilledDetails, .historyNotFilledDetails:
         example(portfolio: fresh, card: live)
       case .confirmMoved, .rejectedMoved:
         example(portfolio: fresh, card: moved)

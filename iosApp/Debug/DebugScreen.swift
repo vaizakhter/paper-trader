@@ -49,6 +49,20 @@
     case bannerSell = "Banner, sell filled"
     case bannerFailed = "Banner, not filled"
     case bannerUnknown = "Banner, unknown"
+    case historyAll = "Order history, in progress"
+    case historyBuys = "Order history, Buys"
+    case historySells = "Order history, Sells"
+    case historyNotFilled = "Order history, Not filled"
+    case historyLoading = "Order history, loading"
+    case historyNoOrders = "Order history, no orders"
+    case historyNoBuys = "Order history, no buys"
+    case historyNoSells = "Order history, no sells"
+    case historyEveryFilled = "Order history, every order filled"
+    case historyLoadingMore = "Order history, loading more"
+    case historyMoreFailed = "Order history, could not load more"
+    case historyFailed = "Order history, could not load"
+    case historyFilledDetails = "Order details, filled"
+    case historyNotFilledDetails = "Order details, not filled"
 
     static let launchArgument = "debugScreen"
 
@@ -73,6 +87,15 @@
     static let bannerCases: [Self] = [.bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown]
 
     var isBanner: Bool { Self.bannerCases.contains(self) }
+
+    static let historyCases: [Self] = [
+      .historyAll, .historyBuys, .historySells, .historyNotFilled, .historyLoading,
+      .historyNoOrders, .historyNoBuys, .historyNoSells, .historyEveryFilled,
+      .historyLoadingMore, .historyMoreFailed, .historyFailed, .historyFilledDetails,
+      .historyNotFilledDetails,
+    ]
+
+    var isHistory: Bool { Self.historyCases.contains(self) }
 
     var isTicket: Bool {
       [

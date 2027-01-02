@@ -89,7 +89,7 @@ struct BitcoinScreen: View {
         case .confirm(let step):
           ConfirmSheet(step: step, trader: trader, placingFixed: placingFixed)
             .transition(reduceMotion ? .identity : Motion.asymmetricConfirm)
-        case .filled(let step): FilledSheet(step: step, trader: trader)
+        case .filled(let step): FilledSheet(step: step) { trader?.closeOrder() }
         case .failed(let step): FailedSheet(step: step, trader: trader)
         }
       }.sheetChrome()

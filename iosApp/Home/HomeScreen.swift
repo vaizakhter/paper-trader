@@ -7,6 +7,7 @@ struct HomeScreen: View {
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
   var openBitcoin: () -> Void = {}
+  var openHistory: () -> Void = {}
 
   var body: some View {
     ScrollView {
@@ -14,6 +15,8 @@ struct HomeScreen: View {
         portfolio
         PriceCardView(card: state.card, open: openBitcoin)
           .padding(.top, 14)
+        historyRow
+          .padding(.top, Layout.tradeButtonGap)
         #if DEBUG_TOOLS
           DebugRow()
         #endif
@@ -31,6 +34,22 @@ struct HomeScreen: View {
     } message: {
       Text(DataProblemWords.oldDataIsKept)
     }
+  }
+
+  private var historyRow: some View {
+    Button(action: openHistory) {
+      HStack {
+        Text(HistoryWords.title).textSize(.row).fontWeight(.semibold)
+          .foregroundStyle(Color.mainText)
+        Spacer(minLength: Layout.sheetGap)
+        Image(systemName: "chevron.right").textSize(.small).foregroundStyle(Color.quietText)
+          .accessibilityHidden(true)
+      }
+      .padding(.horizontal, Layout.cardPadding)
+      .frame(minHeight: Layout.mainButtonHeight)
+      .background(Color.sheet, in: .rect(cornerRadius: Layout.corner))
+    }
+    .buttonStyle(.plain)
   }
 
   @ViewBuilder private var portfolio: some View {

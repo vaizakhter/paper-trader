@@ -181,18 +181,22 @@ struct ConfirmSheet: View {
 
 struct FilledSheet: View {
   let step: OrderStepFilled
-  let trader: PaperTrader?
+  /// Only the details of a past order have it. Those open still, without a haptic.
+  var orderNumber: String?
+  let done: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var animate = false
   var body: some View {
     VStack(spacing: 0) {
       FittedScroll { parts }
       Spacer(minLength: Layout.cardPadding)
-      OrderButton(word: OrderWords.done) { trader?.closeOrder() }
+      OrderButton(word: OrderWords.done, action: done)
     }
     .frame(maxHeight: Layout.resultHeight)
-    .sensoryFeedback(.success, trigger: animate)
-    .task(id: spoken) { AccessibilityNotification.Announcement(spoken).post() }
+    .sensoryFeedback(.success, trigger: animate) { _, _ in orderNumber == nil }
+    .task(id: spoken) {
+      if orderNumber == nil { AccessibilityNotification.Announcement(spoken).post() }
+    }
     .onAppear { animate = true }
   }
   private var parts: some View {
@@ -205,10 +209,13 @@ struct FilledSheet: View {
       detailsCard.padding(.top, Layout.cardPadding + Layout.sheetGap)
         .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
         .animation(animation(Motion.receiptRise(1)), value: animate)
-      BalancesCard(title: OrderWords.newBalances, usd: step.usd, btc: step.btc)
-        .padding(.top, Layout.sheetGap)
-        .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
-        .animation(animation(Motion.receiptRise(2)), value: animate)
+      BalancesCard(
+        title: orderNumber == nil ? OrderWords.newBalances : HistoryWords.balancesAfter,
+        usd: step.usd, btc: step.btc
+      )
+      .padding(.top, Layout.sheetGap)
+      .opacity(animate ? 1 : 0).offset(y: animate ? 0 : Motion.warningRise)
+      .animation(animation(Motion.receiptRise(2)), value: animate)
     }
   }
   private var filledIcon: some View {
@@ -243,6 +250,9 @@ struct FilledSheet: View {
       OrderRow(name: TicketWords.total, value: step.total, height: Layout.resultRow)
       OrderRow(name: OrderWords.fees, value: OrderWords.noFees, height: Layout.resultRow)
       OrderRow(name: OrderWords.time, value: step.time, height: Layout.resultRow)
+      if let orderNumber {
+        OrderRow(name: HistoryWords.orderNumber, value: orderNumber, height: Layout.resultRow)
+      }
     }
     .padding(.horizontal, Layout.cardPadding).padding(.vertical, Layout.sheetGap)
     .background(Color.field, in: .rect(cornerRadius: Layout.corner))
@@ -250,7 +260,9 @@ struct FilledSheet: View {
   private var spoken: String {
     SpokenWords.item(title, step.quantity, OrderWords.atPrice(step.price))
   }
-  private func animation(_ motion: Animation) -> Animation? { reduceMotion ? nil : motion }
+  private func animation(_ motion: Animation) -> Animation? {
+    reduceMotion || orderNumber != nil ? nil : motion
+  }
 }
 
 struct FailedSheet: View {
@@ -276,7 +288,10 @@ struct FailedSheet: View {
   }
   private var parts: some View {
     VStack(spacing: 0) {
-      failureIcon.padding(.top, Layout.failureTop)
+      FailureIcon()
+        .scaleEffect(animate ? 1 : 0.01)
+        .animation(reduceMotion ? nil : Motion.failure, value: animate)
+        .padding(.top, Layout.failureTop)
       Text(words.title).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
         .padding(.top, Layout.cardPadding + Layout.largeTabGap)
       Text(words.line).textSize(.row).foregroundStyle(Color.quietText)
@@ -287,20 +302,6 @@ struct FailedSheet: View {
       }
     }
   }
-  private var failureIcon: some View {
-    ZStack {
-      Circle().stroke(Color.waiting, lineWidth: Layout.tightGap)
-      RoundedRectangle(cornerRadius: Layout.underline).fill(Color.waiting)
-        .frame(width: Layout.tightGap + 1, height: Layout.iconSize * 0.3)
-        .offset(y: -Layout.tightGap)
-      Circle().fill(Color.waiting).frame(width: Layout.tightGap + 1, height: Layout.tightGap + 1)
-        .offset(y: Layout.iconSize * 0.22)
-    }
-    .frame(width: Layout.iconSize, height: Layout.iconSize)
-    .scaleEffect(animate ? 1 : 0.01)
-    .animation(reduceMotion ? nil : Motion.failure, value: animate)
-    .accessibilityHidden(true)
-  }
   private var words: (title: String, line: String, primary: String, checks: Bool) {
     let (title, line) = (step.problem.title, step.problem.line)
     return switch onEnum(of: step.problem) {
@@ -310,6 +311,21 @@ struct FailedSheet: View {
     }
   }
   private var spoken: String { SpokenWords.item(words.title, words.line) }
+}
+
+struct FailureIcon: View {
+  var body: some View {
+    ZStack {
+      Circle().stroke(Color.waiting, lineWidth: Layout.tightGap)
+      RoundedRectangle(cornerRadius: Layout.underline).fill(Color.waiting)
+        .frame(width: Layout.tightGap + 1, height: Layout.iconSize * 0.3)
+        .offset(y: -Layout.tightGap)
+      Circle().fill(Color.waiting).frame(width: Layout.tightGap + 1, height: Layout.tightGap + 1)
+        .offset(y: Layout.iconSize * 0.22)
+    }
+    .frame(width: Layout.iconSize, height: Layout.iconSize)
+    .accessibilityHidden(true)
+  }
 }
 
 private struct BalancesCard: View {
@@ -341,7 +357,7 @@ private struct TickShape: Shape {
   }
 }
 
-private struct OrderRow: View {
+struct OrderRow: View {
   let name: String
   let value: String
   var height = Layout.orderRow
@@ -376,7 +392,7 @@ private struct OrderRow: View {
   }
 }
 
-private struct OrderButton: View {
+struct OrderButton: View {
   let word: String
   var isPrimary = true
   let action: () -> Void
