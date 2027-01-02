@@ -34,7 +34,8 @@ internal fun timeUntilMidnight(
 ): Duration {
     val offset = region.offsetAt(now)
     val left = (localDay(now, region) + 1).days - (now + offset - Instant.fromEpochSeconds(0))
-    return left - (region.offsetAt(now + left) - offset)
+    val moved = left - (region.offsetAt(now + left) - offset)
+    return if (localDay(now + moved, region) > localDay(now, region)) moved else left
 }
 
 private fun localDay(

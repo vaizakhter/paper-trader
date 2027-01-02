@@ -101,7 +101,7 @@ class PaperTrader internal constructor(
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
     val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
     private val mutableHistory =
-        MutableStateFlow(HistoryScreen(OrderFilter.All, null, HistoryList.Loading))
+        MutableStateFlow(OPENING_HISTORY)
     val history: StateFlow<HistoryScreen> = mutableHistory.asStateFlow()
     private val orderHistory = OrderHistory(pages, scope)
     private var isHistoryOpen = false
@@ -299,6 +299,7 @@ class PaperTrader internal constructor(
     }
 
     fun openHistory() {
+        mutableHistory.value = OPENING_HISTORY
         scope.launch {
             isHistoryOpen = true
             orderHistory.open()
@@ -390,6 +391,8 @@ class PaperTrader internal constructor(
             entered = entered?.changeRegion(this@PaperTrader.region, region)
             this@PaperTrader.region = region
             update()
+            if (isHistoryOpen) watchMidnight()
+            updateHistory()
         }
     }
 

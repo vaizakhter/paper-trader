@@ -73,6 +73,8 @@ sealed interface CardOutcome {
 
 enum class NotFilledReason { PriceMoved, ConnectionDropped, DidNotGoThrough }
 
+internal val OPENING_HISTORY = HistoryScreen(OrderFilter.All, null, HistoryList.Loading)
+
 internal fun runningOrder(
     state: OrderState,
     since: Instant,

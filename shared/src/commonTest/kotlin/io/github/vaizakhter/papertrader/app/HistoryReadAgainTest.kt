@@ -1,11 +1,14 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.orders.DayHeading
+import io.github.vaizakhter.papertrader.storage.OpenResult
 import io.github.vaizakhter.papertrader.storage.OrderFilter
 import io.github.vaizakhter.papertrader.storage.Reason
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
 
 class HistoryReadAgainTest {
     @Test
@@ -34,5 +37,46 @@ class HistoryReadAgainTest {
             assertNull(running)
             assertNumbers(listOf(3, 2, 1))
             assertIs<CardOutcome.NotFilled>(cards.first().outcome)
+        }
+
+    @Test
+    fun `F-44 an unknown order shows no old rows when the database cannot be opened`() =
+        historyTest(seed = { givenBuys(2) }) {
+            act { openHistory() }
+            ledger.saveMode = { SaveMode.UnknownSaved }
+            trade()
+            assertNumbers(listOf(2, 1))
+            ledger.nextOpen = OpenResult.CannotOpen
+
+            act { checkNow() }
+
+            assertEquals(HistoryList.Failed, history.list)
+        }
+
+    @Test
+    fun `F-72 an open page follows a new time zone at once and its new midnight`() =
+        historyTest(seed = { given(at = "2026-12-31T14:00:00Z") }) {
+            act { openHistory() }
+            assertEquals("14:00", cards.single().time)
+
+            act { changeRegion(STEP_REGION.copy(offsetAt = { (-5).hours })) }
+
+            assertEquals("09:00", cards.single().time)
+            waitUntil("2027-01-01T00:00:01Z")
+            assertEquals(DayHeading.Today, cards.single().heading)
+            waitUntil("2027-01-01T05:00:01Z")
+            assertEquals(DayHeading.Yesterday, cards.single().heading)
+        }
+
+    @Test
+    fun `F-64 a page that opens again never starts with the old rows`() =
+        historyTest(seed = { givenBuys(2) }) {
+            act { openHistory() }
+            act { chooseFilter(OrderFilter.Buys) }
+            act { closeHistory() }
+
+            app.openHistory()
+
+            assertEquals(HistoryScreen(OrderFilter.All, null, HistoryList.Loading), history)
         }
 }
