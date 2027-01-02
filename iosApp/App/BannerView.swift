@@ -105,7 +105,7 @@ struct BannerView: View {
       let isUp =
         value.translation.height < -Layout.swipeDistance
         && abs(value.translation.height) > abs(value.translation.width)
-      if isUp, !BannerRules.swipeLeaves(banner.kind) { dismiss() }
+      if isUp, BannerRules.swipeLeaves(banner.kind) { dismiss() }
     }
   }
 

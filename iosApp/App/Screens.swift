@@ -44,7 +44,7 @@ struct Screens: View {
           open: {
             if trader != nil {
               isBitcoinOpen = true
-              trader?.openResult()
+              trader?.bannerSeen()
             }
           },
           dismiss: { trader?.bannerSeen() }
