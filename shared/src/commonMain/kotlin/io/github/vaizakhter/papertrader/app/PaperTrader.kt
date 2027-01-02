@@ -96,6 +96,8 @@ class PaperTrader internal constructor(
     val endStep: StateFlow<OrderEnd?> = mutableEnd.asStateFlow()
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
     internal val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
+    private val mutableOrderBanner = MutableStateFlow<OrderBanner?>(null)
+    val bannerStep: StateFlow<OrderBanner?> = mutableOrderBanner.asStateFlow()
     private var sheetOpen = false
     private var lastOrderState: OrderState = OrderState.Empty
 
@@ -250,7 +252,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun openResult() {
+    fun openResult() {
         scope.launch {
             if (mutableBanner.value == null) return@launch
             sheetOpen = true
@@ -258,7 +260,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun bannerSeen() {
+    fun bannerSeen() {
         scope.launch {
             if (mutableBanner.value != null) dismissResult()
         }
@@ -403,7 +405,7 @@ class PaperTrader internal constructor(
 
             OrderState.Empty, is OrderState.Invalid, is OrderState.Blocked, is OrderState.Ready -> {
                 mutableOrder.value = null
-                mutableBanner.value = null
+                setBanner(null)
                 mutableConfirm.value = null
                 mutableEnd.value = null
             }
@@ -424,7 +426,7 @@ class PaperTrader internal constructor(
                 card
             }
         val stepBalances = if (isPlacing) engine.balancesAtConfirm else balances()
-        mutableBanner.value = null
+        setBanner(null)
         mutableOrder.value =
             if (isPlacing && !sheetOpen) {
                 null
@@ -448,9 +450,14 @@ class PaperTrader internal constructor(
         val result =
             resultStep(state, balances(), engine.priceAtConfirm, market(), region) ?: return
         mutableOrder.value = if (sheetOpen) result else null
-        mutableBanner.value = if (sheetOpen) null else result
+        setBanner(if (sheetOpen) null else result)
         mutableConfirm.value = null
         mutableEnd.value = if (sheetOpen) orderEnd(result) else null
+    }
+
+    private fun setBanner(step: OrderStep?) {
+        mutableBanner.value = step
+        mutableOrderBanner.value = orderBanner(step)
     }
 
     private fun livePriceNow(): Price? = shown.lastPrice.takeIf { shown.status == PriceStatus.Live }

@@ -183,6 +183,27 @@ final class DebugPageTests: XCTestCase {
     case .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
       .confirmPlacing:
       ["Confirm order", "Market"]
+    case .bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown:
+      ["BTC USD", title(of: screen), line(of: screen)]
+    }
+  }
+
+  /// The rows of "Banner words and times" and the states table for F-56.
+  private func title(of screen: DebugScreen) -> String {
+    switch screen {
+    case .bannerBuy: "Buy order filled"
+    case .bannerSell: "Sell order filled"
+    case .bannerFailed: "Price just moved"
+    default: "Let’s check this order"
+    }
+  }
+
+  private func line(of screen: DebugScreen) -> String {
+    switch screen {
+    case .bannerBuy: "+0.00978951 BTC at $51,075.05"
+    case .bannerSell: "-0.00500000 BTC at $51,075.05"
+    case .bannerFailed: "You’re $0.10 short. Nothing was traded."
+    default: "We’re not sure it was saved."
     }
   }
 }

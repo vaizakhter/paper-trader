@@ -21,7 +21,7 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket, confirm: confirmStep
+        ticket: ticket, confirm: confirmStep, banner: banner
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
@@ -32,7 +32,7 @@
       switch screen {
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
         .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
-        .confirmPlacing:
+        .confirmPlacing, .bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown:
         example(portfolio: fresh, card: live)
       case .confirmMoved:
         example(portfolio: fresh, card: moved)
@@ -149,6 +149,27 @@
       default: nil
       }
     }
+    /// The rows of "Banner words and times" and the states table for F-56.
+    private var banner: OrderBanner? {
+      switch screen {
+      case .bannerBuy:
+        OrderBanner(
+          isFilled: true, side: .buy, quantity: "+0.00978951 BTC", price: "$51,075.05",
+          problem: nil, missing: "")
+      case .bannerSell:
+        OrderBanner(
+          isFilled: true, side: .sell, quantity: "-0.00500000 BTC", price: "$51,075.05",
+          problem: nil, missing: "")
+      case .bannerFailed:
+        OrderBanner(
+          isFilled: false, side: nil, quantity: "", price: "", problem: .short, missing: "$0.10")
+      case .bannerUnknown:
+        OrderBanner(
+          isFilled: false, side: nil, quantity: "", price: "", problem: .notSure, missing: "")
+      default: nil
+      }
+    }
+
     private func exact(_ text: String) -> TicketNumber { TicketNumberExact(text: text) }
     private func about(_ text: String) -> TicketNumber { TicketNumberAbout(text: text) }
     private var moved: PriceCard {

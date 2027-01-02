@@ -21,6 +21,9 @@
           Picker("Database", selection: $scenarios.database) {
             ForEach(DatabaseChoice.allCases, id: \.self) { Text(text(of: $0)) }
           }
+          Picker("Saving an order", selection: $scenarios.saving) {
+            ForEach(SavingChoice.allCases, id: \.self) { Text(text(of: $0)) }
+          }
         }
       }
       .debugLabel(isShown: scenarios.areOn)
@@ -49,6 +52,15 @@
       case .opens: "Opens"
       case .doesNotOpen: "Does not open"
       case .doesNotMatch: "Does not match the history"
+      }
+    }
+
+    private func text(of choice: SavingChoice) -> String {
+      switch choice {
+      case .real: "Real"
+      case .takes4Seconds: "Takes 4 s"
+      case .fails: "Fails"
+      case .resultUnknown: "Result unknown"
       }
     }
   }

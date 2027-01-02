@@ -36,6 +36,10 @@
     case confirmMinimum = "Confirm, under $5"
     case confirmNotLive = "Confirm, price not live"
     case confirmPlacing = "Confirm, placing order"
+    case bannerBuy = "Banner, buy filled"
+    case bannerSell = "Banner, sell filled"
+    case bannerFailed = "Banner, not filled"
+    case bannerUnknown = "Banner, unknown"
 
     static let launchArgument = "debugScreen"
 
@@ -46,7 +50,7 @@
         .bitcoinLive, .bitcoinFalling, .bitcoinNotLive, .bitcoinNoPrice, .bitcoinBusy,
         .bitcoinNoData,
       ]
-      .contains(self) || isTicket || isOrder
+      .contains(self) || isTicket || isOrder || isBanner
     }
 
     static let orderCases: [Self] = [
@@ -55,6 +59,10 @@
     ]
 
     var isOrder: Bool { Self.orderCases.contains(self) }
+
+    static let bannerCases: [Self] = [.bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown]
+
+    var isBanner: Bool { Self.bannerCases.contains(self) }
 
     var isTicket: Bool {
       [

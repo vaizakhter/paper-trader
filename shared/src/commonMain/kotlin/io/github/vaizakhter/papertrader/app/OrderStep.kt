@@ -288,6 +288,15 @@ data class OrderEnd(
     val side: Side?,
 )
 
+data class OrderBanner(
+    val isFilled: Boolean,
+    val side: Side?,
+    val quantity: String,
+    val price: String,
+    val problem: ConfirmProblemKind?,
+    val missing: String,
+)
+
 internal fun confirmView(step: OrderStep.Confirm): ConfirmView =
     ConfirmView(
         side = step.side,
@@ -300,37 +309,52 @@ internal fun confirmView(step: OrderStep.Confirm): ConfirmView =
         isPlacing = step.isPlacing,
         problem =
             step.problem?.let {
-                when (it) {
-                    is OrderProblem.Short -> {
-                        ConfirmProblem(ConfirmProblemKind.Short, it.missing)
-                    }
-
-                    OrderProblem.UnderMinimum -> {
-                        ConfirmProblem(ConfirmProblemKind.UnderMinimum, "")
-                    }
-
-                    OrderProblem.TooSmall -> {
-                        ConfirmProblem(ConfirmProblemKind.TooSmall, "")
-                    }
-
-                    OrderProblem.PriceNotLive -> {
-                        ConfirmProblem(ConfirmProblemKind.PriceNotLive, "")
-                    }
-
-                    OrderProblem.SaveFailed -> {
-                        ConfirmProblem(ConfirmProblemKind.SaveFailed, "")
-                    }
-
-                    OrderProblem.NotSure -> {
-                        ConfirmProblem(ConfirmProblemKind.NotSure, "")
-                    }
-                }
+                ConfirmProblem(problemKind(it), (it as? OrderProblem.Short)?.missing ?: "")
             },
     )
+
+private fun problemKind(problem: OrderProblem): ConfirmProblemKind =
+    when (problem) {
+        is OrderProblem.Short -> ConfirmProblemKind.Short
+        OrderProblem.UnderMinimum -> ConfirmProblemKind.UnderMinimum
+        OrderProblem.TooSmall -> ConfirmProblemKind.TooSmall
+        OrderProblem.PriceNotLive -> ConfirmProblemKind.PriceNotLive
+        OrderProblem.SaveFailed -> ConfirmProblemKind.SaveFailed
+        OrderProblem.NotSure -> ConfirmProblemKind.NotSure
+    }
 
 internal fun orderEnd(step: OrderStep): OrderEnd? =
     when (step) {
         is OrderStep.Filled -> OrderEnd(isFilled = true, side = step.side)
         is OrderStep.Failed -> OrderEnd(isFilled = false, side = null)
         is OrderStep.Confirm -> null
+    }
+
+internal fun orderBanner(step: OrderStep?): OrderBanner? =
+    when (step) {
+        is OrderStep.Filled -> {
+            OrderBanner(
+                isFilled = true,
+                side = step.side,
+                quantity = step.quantity,
+                price = step.price,
+                problem = null,
+                missing = "",
+            )
+        }
+
+        is OrderStep.Failed -> {
+            OrderBanner(
+                isFilled = false,
+                side = null,
+                quantity = "",
+                price = "",
+                problem = problemKind(step.problem),
+                missing = (step.problem as? OrderProblem.Short)?.missing ?: "",
+            )
+        }
+
+        is OrderStep.Confirm, null -> {
+            null
+        }
     }

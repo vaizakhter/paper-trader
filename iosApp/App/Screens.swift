@@ -11,22 +11,52 @@ struct Screens: View {
   var ticket: TicketState?
   var confirm: ConfirmView?
   var end: OrderEnd? = nil
+  var banner: OrderBanner?
   var trader: PaperTrader?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     NavigationStack {
-      HomeScreen(
-        state: state, isQuestionOpen: $isQuestionOpen,
-        tryAgain: tryAgain, startFresh: startFresh, openBitcoin: { isBitcoinOpen = true }
+      withBanner(
+        HomeScreen(
+          state: state, isQuestionOpen: $isQuestionOpen,
+          tryAgain: tryAgain, startFresh: startFresh, openBitcoin: { isBitcoinOpen = true }
+        )
       )
       .toolbar(.hidden, for: .navigationBar)
       // A flag, and not a path, so that a second tap cannot push a second screen (F-83).
       .navigationDestination(isPresented: $isBitcoinOpen) {
-        BitcoinScreen(
-          card: state.card, chart: state.chart, chooseTab: chooseTab,
-          canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, confirm: confirm,
-          end: end, trader: trader)
+        withBanner(
+          BitcoinScreen(
+            card: state.card, chart: state.chart, chooseTab: chooseTab,
+            canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, confirm: confirm,
+            end: end, trader: trader)
+        )
       }
     }
+  }
+
+  private func withBanner<Content: View>(_ content: Content) -> some View {
+    content.safeAreaInset(edge: .top, spacing: 0) {
+      if let banner {
+        BannerView(
+          banner: banner, isLive: trader != nil,
+          open: {
+            if trader != nil {
+              isBitcoinOpen = true
+              trader?.openResult()
+            }
+          },
+          dismiss: { trader?.bannerSeen() }
+        )
+        .transition(reduceMotion ? .identity : .move(edge: .top))
+      }
+    }
+    .animation(reduceMotion ? nil : Motion.banner, value: bannerKey)
+  }
+
+  private var bannerKey: String {
+    guard let banner else { return "" }
+    return "\(banner.title)|\(banner.line)"
   }
 }

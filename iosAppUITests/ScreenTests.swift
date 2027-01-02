@@ -101,7 +101,8 @@ final class ScreenTests: XCTestCase {
     let question = ["Start again with $10,000?", "Your old data is kept on this phone."]
     // The card is the one button among the items of Home (F-83), with its texts inside it.
     let read = NSPredicate(
-      format: "elementType == %d OR (elementType == %d AND label BEGINSWITH 'BTC USD')",
+      format:
+        "elementType == %d OR (elementType == %d AND label BEGINSWITH 'BTC USD') OR identifier == 'orderBanner'",
       XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.button.rawValue)
     let all = app.descendants(matching: .any).matching(read).allElementsBoundByIndex
       .map { (label: $0.label, frame: $0.frame) }
@@ -225,6 +226,17 @@ final class ScreenTests: XCTestCase {
         "Fees, No fees", "USD after, $9,500.00", "BTC after, about 0.00978951 BTC",
         "Price set when you confirmed.",
       ]
+    case .bannerBuy:
+      ["BTC USD", "Buy order filled, +0.00978951 BTC at $51,075.05", "51,075 dollars, live"]
+    case .bannerSell:
+      ["BTC USD", "Sell order filled, -0.00500000 BTC at $51,075.05", "51,075 dollars, live"]
+    case .bannerFailed:
+      [
+        "BTC USD", "Price just moved, You’re $0.10 short. Nothing was traded.",
+        "51,075 dollars, live",
+      ]
+    case .bannerUnknown:
+      ["BTC USD", "Let’s check this order, We’re not sure it was saved.", "51,075 dollars, live"]
     }
   }
 
@@ -326,6 +338,14 @@ final class ScreenTests: XCTestCase {
         "≈ +0.00978951 BTC", "Total", "-$500.00", "Fees", "No fees", "USD after", "$9,500.00",
         "BTC after", "≈ 0.00978951 BTC",
       ]
+    case .bannerBuy:
+      ["Buy order filled", "✓", "+0.00978951 BTC at $51,075.05", "$51,075.05 ▲", "Live"]
+    case .bannerSell:
+      ["Sell order filled", "✓", "-0.00500000 BTC at $51,075.05", "$51,075.05 ▲", "Live"]
+    case .bannerFailed:
+      ["Price just moved", "!", "You’re $0.10 short. Nothing was traded.", "$51,075.05 ▲", "Live"]
+    case .bannerUnknown:
+      ["Let’s check this order", "!", "We’re not sure it was saved.", "$51,075.05 ▲", "Live"]
     }
   }
 
@@ -354,6 +374,12 @@ final class ScreenTests: XCTestCase {
       // XCTest lists the button outside the scroll view before the buttons inside it.
       return [
         orderWords(of: screen), "Buy", "Sell", "Close", "USD", "BTC", "25%", "50%", "75%", "Max",
+      ]
+    }
+    if screen.isBanner {
+      let banner = spokenTexts(of: screen)[1]
+      return [
+        "Back", banner, "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell",
       ]
     }
     if screen.isBitcoin {
@@ -418,7 +444,9 @@ final class ScreenTests: XCTestCase {
   }
 
   private func folder(of screen: DebugScreen) -> String {
-    screen.isTicket || screen.isOrder ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
+    if screen.isBanner { return "banner" }
+    return screen.isTicket || screen.isOrder
+      ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
   }
 
   /// Saved at 2 pixels per point (R-18).

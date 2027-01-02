@@ -29,6 +29,7 @@ enum Layout {
   static let swipeDistance: CGFloat = 60
   static let stroke: CGFloat = 1
   static let spinnerSize: CGFloat = 18
+  static let bannerIcon: CGFloat = 24
 }
 
 extension View {
