@@ -192,6 +192,7 @@ final class TicketTests: XCTestCase {
   func testF53F54ScrollingBackUpKeepsTheTicketAndThenASwipeClosesIt() {
     let app = openedTicket("Buy", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
     let close = app.buttons["Close"]
+    settle(app)
     let top = close.frame.minY
 
     drag(from: 0.7, to: 0.45, in: app)

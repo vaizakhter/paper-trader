@@ -70,7 +70,7 @@ struct RunningApp: View {
   }
 
   /// The three together, so that the sheet hardly ever closes for a moment between the ticket and the
-  /// order. The banner first: when it opens, Kotlin clears it before it sets the order.
+  /// order. The banner first: when it opens, Kotlin sets the order before it clears the banner.
   private func readSteps() {
     ticket = paperTrader.ticket.value
     banner = paperTrader.banner.value
