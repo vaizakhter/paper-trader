@@ -34,6 +34,11 @@
 			path = Bitcoin;
 			sourceTree = "<group>";
 		};
+		0000000000000000A0000031 /* OrderHistory */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OrderHistory;
+			sourceTree = "<group>";
+		};
 		0000000000000000A0000020 /* Style */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Style;
@@ -70,6 +75,7 @@
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
 				0000000000000000A0000023 /* Bitcoin */,
+				0000000000000000A0000031 /* OrderHistory */,
 				0000000000000000A0000020 /* Style */,
 				0000000000000000A0000021 /* Debug */,
 				0000000000000000A0000008 /* Config */,
@@ -157,6 +163,7 @@
 				0000000000000000A0000006 /* App */,
 				0000000000000000A0000007 /* Home */,
 				0000000000000000A0000023 /* Bitcoin */,
+				0000000000000000A0000031 /* OrderHistory */,
 				0000000000000000A0000020 /* Style */,
 				0000000000000000A0000021 /* Debug */,
 			);
