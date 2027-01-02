@@ -26,6 +26,8 @@ import io.github.vaizakhter.papertrader.price.ShownPrice
 import io.github.vaizakhter.papertrader.storage.LastPrice
 import io.github.vaizakhter.papertrader.storage.Ledger
 import io.github.vaizakhter.papertrader.storage.OpenResult
+import io.github.vaizakhter.papertrader.storage.OrderFilter
+import io.github.vaizakhter.papertrader.storage.OrderPages
 import io.github.vaizakhter.papertrader.storage.OrderRequest
 import io.github.vaizakhter.papertrader.storage.Reason
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +54,7 @@ class PaperTrader internal constructor(
     private var region: Region,
     dispatcher: CoroutineDispatcher,
     private val network: AutoCloseable = AutoCloseable {},
+    private val pages: OrderPages = OrderPages { _, _ -> null },
     private val keepAwakeFor: (Job) -> Unit = {},
 ) {
     internal constructor(
@@ -62,7 +65,7 @@ class PaperTrader internal constructor(
         dispatcher: CoroutineDispatcher,
         keepAwake: (Job) -> Unit,
         connections: AutoCloseable,
-    ) : this(ledger, livePrice, clock, region, dispatcher, connections, keepAwake)
+    ) : this(ledger, livePrice, clock, region, dispatcher, connections, keepAwakeFor = keepAwake)
 
     private val scope = CoroutineScope(dispatcher.limitedParallelism(1))
     private val engine =
@@ -92,6 +95,9 @@ class PaperTrader internal constructor(
     val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
     val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
+    private val mutableHistory =
+        MutableStateFlow(HistoryScreen(OrderFilter.All, null, HistoryList.Loading))
+    val history: StateFlow<HistoryScreen> = mutableHistory.asStateFlow()
     private var sheetOpen = false
     private var lastOrderState: OrderState = OrderState.Empty
 
@@ -274,6 +280,16 @@ class PaperTrader internal constructor(
             update()
         }
     }
+
+    fun openHistory() = Unit
+
+    fun closeHistory() = Unit
+
+    fun chooseFilter(filter: OrderFilter) = Unit
+
+    fun rowsLeftBelow(count: Int) = Unit
+
+    fun retryHistory() = Unit
 
     private fun dismissResult() {
         engine.handle(TicketEvent.Dismiss(keepsAmount = false, market = market()))

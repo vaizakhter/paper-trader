@@ -5,7 +5,7 @@ import io.github.vaizakhter.papertrader.money.dateText
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-internal sealed interface DayHeading {
+sealed interface DayHeading {
     data object Today : DayHeading
 
     data object Yesterday : DayHeading

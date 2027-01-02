@@ -4,7 +4,7 @@ import io.github.vaizakhter.papertrader.money.Side
 
 internal const val ORDERS_PER_PAGE = 50
 
-internal enum class OrderFilter { All, Buys, Sells, NotFilled }
+enum class OrderFilter { All, Buys, Sells, NotFilled }
 
 internal data class OrderPage(
     val orders: List<SavedOrder>,
@@ -12,7 +12,7 @@ internal data class OrderPage(
     val hasAnyOrder: Boolean,
 )
 
-internal interface OrderPages {
+internal fun interface OrderPages {
     suspend fun page(
         filter: OrderFilter,
         before: Long?,
