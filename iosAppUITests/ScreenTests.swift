@@ -279,16 +279,16 @@ final class ScreenTests: XCTestCase {
         "We’re not sure it was saved.",
       ]
     case .bannerBuy:
-      ["BTC USD", "Buy order filled, +0.00978951 BTC at $51,075.05", "51,075 dollars, live"]
+      ["Buy order filled, +0.00978951 BTC at $51,075.05", "51,075 dollars, live"]
     case .bannerSell:
-      ["BTC USD", "Sell order filled, -0.00500000 BTC at $51,075.05", "51,075 dollars, live"]
+      ["Sell order filled, -0.00500000 BTC at $51,075.05", "51,075 dollars, live"]
     case .bannerFailed:
       [
-        "BTC USD", "Price just moved, You’re $0.10 short. Nothing was traded.",
+        "Price just moved, You’re $0.10 short. Nothing was traded.",
         "51,075 dollars, live",
       ]
     case .bannerUnknown:
-      ["BTC USD", "Let’s check this order, We’re not sure it was saved.", "51,075 dollars, live"]
+      ["Let’s check this order, We’re not sure it was saved.", "51,075 dollars, live"]
     }
   }
 
@@ -406,14 +406,24 @@ final class ScreenTests: XCTestCase {
       ["$51,075.05 ▲", "Live"]
     case .rejectedNotLive:
       ["$51,075.05", "Reconnecting"]
+    // The banner lies over the title (F-62).
     case .bannerBuy:
-      ["Buy order filled", "✓", "+0.00978951 BTC at $51,075.05", "$51,075.05 ▲", "Live"]
+      ["BTC USD", "Buy order filled", "✓", "+0.00978951 BTC at $51,075.05", "$51,075.05 ▲", "Live"]
     case .bannerSell:
-      ["Sell order filled", "✓", "-0.00500000 BTC at $51,075.05", "$51,075.05 ▲", "Live"]
+      [
+        "BTC USD", "Sell order filled", "✓", "-0.00500000 BTC at $51,075.05", "$51,075.05 ▲",
+        "Live",
+      ]
     case .bannerFailed:
-      ["Price just moved", "!", "You’re $0.10 short. Nothing was traded.", "$51,075.05 ▲", "Live"]
+      [
+        "BTC USD", "Price just moved", "!", "You’re $0.10 short. Nothing was traded.",
+        "$51,075.05 ▲", "Live",
+      ]
     case .bannerUnknown:
-      ["Let’s check this order", "!", "We’re not sure it was saved.", "$51,075.05 ▲", "Live"]
+      [
+        "BTC USD", "Let’s check this order", "!", "We’re not sure it was saved.", "$51,075.05 ▲",
+        "Live",
+      ]
     }
   }
 
@@ -448,9 +458,9 @@ final class ScreenTests: XCTestCase {
       ]
     }
     if screen.isBanner {
-      let banner = spokenTexts(of: screen)[1]
+      let banner = spokenTexts(of: screen)[0]
       return [
-        "Back", banner, "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell",
+        banner, "Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell",
       ]
     }
     if screen.isBitcoin {

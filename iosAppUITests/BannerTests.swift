@@ -55,6 +55,19 @@ final class BannerTests: XCTestCase {
     XCTAssertFalse(app.buttons["Done"].exists, "the result does not open")
   }
 
+  // F-62: the banner floats, so the price below it does not move.
+  func testF62BannerMovesNothing() {
+    let app = openedBuyHiddenWhileSaving()
+    let price = app.staticTexts["51,075 dollars, live"]
+    XCTAssertTrue(price.waitForExistence(timeout: 2))
+    let before = price.frame
+
+    XCTAssertTrue(app.buttons[banner].waitForExistence(timeout: 10))
+    Thread.sleep(forTimeInterval: 1)
+
+    XCTAssertEqual(price.frame, before)
+  }
+
   // F-62: the 4 s belong to the result, so going back to Home does not start them again.
   func testF62GoingHomeDoesNotRestartTheFourSeconds() {
     let app = openedBuyHiddenWhileSaving()
@@ -64,7 +77,11 @@ final class BannerTests: XCTestCase {
     Thread.sleep(forTimeInterval: 3)
     XCTAssertTrue(banner.exists)
 
-    app.navigationBars.buttons.firstMatch.tap()
+    // The banner lies over the Back button, so this goes back from the left edge.
+    let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+    edge.press(
+      forDuration: 0.05,
+      thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
 
     XCTAssertTrue(banner.waitForNonExistence(timeout: 6))
     // A restart on Home would end 4 s after the tap, so at 7 s or later.
