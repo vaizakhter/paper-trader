@@ -41,7 +41,7 @@ Why: A set and its time must always match.
 
 ### Requirement: C-4 Saved candles first, then fresh ones
 
-MUST: Show saved candles at once, then always fetch fresh ones. Never treat saved candles as current.
+MUST: Show saved candles as soon as they are read from the phone, then always fetch fresh ones. Never treat saved candles as current.
 
 Why: Instant chart, works offline, no expiry rules.
 

@@ -97,7 +97,7 @@ Start: `Loading`
 - `Ready / End`: `Ready` if the 51st order exists (F-40), otherwise `End`.
 - `Reset` is F-44, or a changed filter (F-71). Every count and page uses the current filter.
 - `OrderSaved` during `Loading` starts the first load again, so the new order is included. In other states it is added at the top. It means any order was saved, filled or not filled. An order that does not match the current filter is not an event.
-- A running order shows in "In progress" in every state, instead of "No orders yet". An order refused at once because the price was lost shows no running card. When its result is saved, its card becomes the saved order. If the result could not be saved or is unknown, the card goes away.
+- A running order shows in "In progress" in every state, instead of "No orders yet". When its result is saved, its card becomes the saved order. If the result could not be saved or is unknown, the card goes away. An order refused at once because the price was lost shows no running card.
 
 | State | User sees |
 |---|---|

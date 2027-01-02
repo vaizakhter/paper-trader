@@ -76,7 +76,7 @@ MUST: Volume bars match their candle's colour and are scaled to the largest volu
 
 ### Requirement: C-22 Time labels
 
-MUST: Time labels use the phone's time zone and never overlap. They stand at round times: steps of 5, 10, 15 or 30 minutes, 1, 2, 3, 6 or 12 hours, or 1, 2, 5, 10, 20 or 50 days. Use the smallest step that fits at most 5 times on the screen and leaves room for each label, so about 4 show. If no candle starts at a round time, the next candle has the label. Show the date where the day changes. A time that would touch a date is left out, and so is a label that would be cut off at the side. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
+MUST: Time labels use the phone's time zone and never overlap. They stand at round times: steps of 5, 10, 15 or 30 minutes, 1, 2, 3, 6 or 12 hours, or 1, 2, 5, 10, 20 or 50 days. Use the smallest step that fits at most 5 times on the screen and leaves room for each label, so about 4 show. If no candle starts at a round time, the next candle has the label, with its own time. With steps under a day, show the date where the day changes. With steps of days, every label is a date. A time that would touch a date is left out, and so is a label that would be cut off at the side. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
 
 #### Scenario: Time labels
 
@@ -117,7 +117,7 @@ MUST: Live updates redraw at most 4 times a second. Gestures redraw at full spee
 
 ### Requirement: C-38 The information line
 
-MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars. On 1h and 4h the date stands before the time, such as "3 Jan 2027, 04:00". On 1d only the date shows. The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
+MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars. On 1h and 4h the date stands before the time, such as "3 Jan 2027, 04:00". On 1d only the UTC date shows (C-22). The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
 
 #### Scenario: The information line
 
