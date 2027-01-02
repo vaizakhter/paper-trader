@@ -11,15 +11,13 @@ The chart on the Bitcoin screen works. There is no picture of full screen in `de
 
 **Non-Goals:**
 - Trading from full screen.
-- Building our own indicators or drawing tools.
+- Indicators and drawing tools other than the ruler.
 
 ## Decisions
 
 1. **Full screen shows the same chart object**, so interval, zoom and position cannot differ.
 2. **The ruler's sums are Kotlin**, tested without a screen.
-3. **Drawings are never money data.** They stay in the library's own storage, so a fault there cannot reach balances.
-
-**Only if TradingChart wins the iPhone test in the design of `add-chart-drawing`.** Otherwise do not build C-50 to C-54, and the Tools button is replaced by a Ruler button.
+3. **A Ruler button, no Tools menu.** `Canvas` draws the chart, so there is no library with drawing tools. C-50 to C-54 are removed.
 
 ## Risks / Trade-offs
 

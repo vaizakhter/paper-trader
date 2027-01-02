@@ -80,7 +80,7 @@ The app MUST match everything below.
 | Home | New user, in profit, at a loss, price not live, opening, no price yet, chart loading, chart failed, every row in the table for F-94 |
 | Price status | Every row in 2.3 |
 | Bitcoin screen | Every state in 3.2, crosshair, scrolled back with Latest, older candles loading, older candles failed |
-| Full screen | Normal, ruler up, ruler down, and, if C-50 applies, a drawing selected, RSI and MACD on, Clear drawings question |
+| Full screen | Normal, ruler up, ruler down |
 | Order ticket | Buy and Sell: empty, ready, whole balance, under $5, not enough, too small, nothing to spend, price not live |
 | Confirm | Buy, sell, price moved and not enough, price not live, placing, placing with Hide |
 | Result | Every result in the states table for F-56 |

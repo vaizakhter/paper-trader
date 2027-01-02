@@ -73,7 +73,7 @@ No rule makes code free of bugs. These make bugs harder to write and easier to s
 | 7 | `add-order-history` | 2, 6 |
 | 8 | `add-candle-data`: loading, joining and saving candles | 3 |
 | 9 | `add-chart-drawing`: drawing, gestures, and Home's small candles | 4, 5, 8 |
-| 10 | `add-full-screen-chart`: full screen, ruler and tools | 9 |
+| 10 | `add-full-screen-chart`: full screen and ruler | 9 |
 | 11 | `release-check`: every gate, real iPhone, README | All |
 
 Each feature adds its own states and Scenarios to the debug page. Features 2 and 3 can run at the same time. Until feature 9, the Bitcoin screen shows the chart placeholder and Home's card shows no candles.

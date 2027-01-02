@@ -52,7 +52,7 @@ Why: Close to Binance's own row; 15m shows a trend and still moves.
 
 ### Requirement: C-24 A simple chart here
 
-MUST: On the Bitcoin screen show no indicators, drawings or ruler. They exist only in full screen (3.12). Show no depth chart or order book anywhere.
+MUST: On the Bitcoin screen show no indicators, drawings or ruler. The ruler exists only in full screen (3.12). Show no depth chart or order book anywhere.
 
 #### Scenario: A simple chart here
 

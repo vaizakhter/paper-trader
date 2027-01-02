@@ -35,7 +35,6 @@ model {
       ticket = screen 'Order sheet' { summary 'Ticket, confirm, receipt or failure' }
       history = screen 'Order history' { summary 'Running, filled and not filled orders, 50 a page' }
       chartview = screen 'Chart drawing' {
-        #conditional
         summary 'The one Swift file that draws candles. Uses SwiftUI Canvas (C-35)'
       }
       debug = screen 'Debug page' {
@@ -123,12 +122,6 @@ model {
       }
     }
 
-    drawings = database 'Drawings store' {
-      #conditional
-      summary "The chart library's own storage. Never money"
-      description 'Exists only if TradingChart wins the chart test (C-53).'
-      style { border dashed }
-    }
     fakes = container 'Fakes' {
       #debugOnly
       technology 'Kotlin, fakes/'
@@ -154,7 +147,6 @@ model {
   app.ui.home -> app.ui.debug 'Opens, not in Release'
   app.ui.bitcoin -> app.ui.ticket 'Buy or Sell'
   app.ui.bitcoin -> app.ui.chartview 'Contains'
-  app.ui.chartview -> app.drawings 'Saves lines'
   app.fakes -> app.shared.price.edges 'Replaces'
   app.fakes -> app.shared.storage.ledger 'Replaces'
   app.ui.debug -> app.fakes 'Switches on'
