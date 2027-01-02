@@ -15,11 +15,31 @@ import kotlin.time.Instant
 
 private const val USD = "usd"
 private const val BTC = "btc"
+private const val NOT_FILLED = "not_filled"
 
 internal class SavedOrders(
     private val queries: OrdersQueries,
 ) {
     fun find(id: String): SavedOrder? = queries.find(id).executeAsOneOrNull()?.let(::savedOrderOf)
+
+    fun page(
+        filter: OrderFilter,
+        before: Long?,
+    ): OrderPage {
+        val found =
+            queries
+                .page(
+                    before = before ?: Long.MAX_VALUE,
+                    side = sideOf(filter)?.let(::sideText),
+                    status = if (filter == OrderFilter.NotFilled) NOT_FILLED else null,
+                    count = ORDERS_PER_PAGE + 1L,
+                ).executeAsList()
+        return OrderPage(
+            orders = found.take(ORDERS_PER_PAGE).map(::savedOrderOf),
+            hasMore = found.size > ORDERS_PER_PAGE,
+            hasAnyOrder = found.isNotEmpty() || queries.hasAny().executeAsOne(),
+        )
+    }
 
     // A list of all orders could fill the memory (F-45).
     fun replay(start: Balances): Balances? {
@@ -74,6 +94,13 @@ private fun replayOne(
     val after = balancesAfter(sideOf(row), Quote.Ok(order.usd, order.btc), before)
     return after.takeIf { it == Balances(order.usdAfter, order.btcAfter) }
 }
+
+private fun sideOf(filter: OrderFilter): Side? =
+    when (filter) {
+        OrderFilter.Buys -> Side.Buy
+        OrderFilter.Sells -> Side.Sell
+        OrderFilter.All, OrderFilter.NotFilled -> null
+    }
 
 private fun sideText(side: Side): String =
     when (side) {
