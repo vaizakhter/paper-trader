@@ -34,6 +34,7 @@ internal fun joinParts(
         clock = Clock.System,
         region = phoneRegion(),
         dispatcher = Dispatchers.Default,
+        pages = ledger,
         keepAwakeFor = ::keepPhoneAwakeFor,
         network = connections,
     )

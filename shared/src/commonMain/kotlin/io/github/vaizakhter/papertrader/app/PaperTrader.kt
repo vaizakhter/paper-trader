@@ -9,6 +9,7 @@ import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.timeText
 import io.github.vaizakhter.papertrader.orders.Market
 import io.github.vaizakhter.papertrader.orders.OrderEngine
+import io.github.vaizakhter.papertrader.orders.OrderHistory
 import io.github.vaizakhter.papertrader.orders.OrderState
 import io.github.vaizakhter.papertrader.orders.Share
 import io.github.vaizakhter.papertrader.orders.Ticket
@@ -19,6 +20,7 @@ import io.github.vaizakhter.papertrader.orders.event
 import io.github.vaizakhter.papertrader.orders.paste
 import io.github.vaizakhter.papertrader.orders.switchSide
 import io.github.vaizakhter.papertrader.orders.switchUnit
+import io.github.vaizakhter.papertrader.orders.timeUntilMidnight
 import io.github.vaizakhter.papertrader.orders.type
 import io.github.vaizakhter.papertrader.price.LivePrice
 import io.github.vaizakhter.papertrader.price.PriceStatus
@@ -30,11 +32,14 @@ import io.github.vaizakhter.papertrader.storage.OrderFilter
 import io.github.vaizakhter.papertrader.storage.OrderPages
 import io.github.vaizakhter.papertrader.storage.OrderRequest
 import io.github.vaizakhter.papertrader.storage.Reason
+import io.github.vaizakhter.papertrader.storage.SavedOrder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,6 +103,10 @@ class PaperTrader internal constructor(
     private val mutableHistory =
         MutableStateFlow(HistoryScreen(OrderFilter.All, null, HistoryList.Loading))
     val history: StateFlow<HistoryScreen> = mutableHistory.asStateFlow()
+    private val orderHistory = OrderHistory(pages, scope)
+    private var isHistoryOpen = false
+    private var midnight: Job? = null
+    private var confirmedAt: Instant? = null
     private var sheetOpen = false
     private var lastOrderState: OrderState = OrderState.Empty
 
@@ -121,12 +130,20 @@ class PaperTrader internal constructor(
                     database = next(database, DatabaseEvent.ReadFailed)
                 }
                 lastOrderState = state
+                confirmedAt = if (state is OrderState.Submitting) clock.now() else null
                 update()
+                scope.launch { addToHistory(state) }
             }
         }
+        scope.launch { orderHistory.state.collect { updateHistory() } }
     }
 
     fun enterForeground() {
+        scope.launch {
+            if (!isHistoryOpen) return@launch
+            watchMidnight()
+            updateHistory()
+        }
         scope.launch {
             oneMoveAtATime.withLock { livePrice.enterForeground() }
             if (isOpeningStarted) return@launch
@@ -281,15 +298,75 @@ class PaperTrader internal constructor(
         }
     }
 
-    fun openHistory() = Unit
+    fun openHistory() {
+        scope.launch {
+            isHistoryOpen = true
+            orderHistory.open()
+            watchMidnight()
+            updateHistory()
+        }
+    }
 
-    fun closeHistory() = Unit
+    fun closeHistory() {
+        scope.launch {
+            isHistoryOpen = false
+            midnight?.cancel()
+        }
+    }
 
-    fun chooseFilter(filter: OrderFilter) = Unit
+    fun chooseFilter(filter: OrderFilter) = changeHistory { choose(filter) }
 
-    fun rowsLeftBelow(count: Int) = Unit
+    fun rowsLeftBelow(count: Int) = changeHistory { rowsLeftBelow(count) }
 
-    fun retryHistory() = Unit
+    fun retryHistory() = changeHistory { retry() }
+
+    private fun changeHistory(change: OrderHistory.() -> Unit) {
+        scope.launch {
+            if (!isHistoryOpen) return@launch
+            orderHistory.change()
+            updateHistory()
+        }
+    }
+
+    private fun watchMidnight() {
+        midnight?.cancel()
+        midnight =
+            scope.launch {
+                while (true) {
+                    delay(timeUntilMidnight(clock.now(), region))
+                    updateHistory()
+                }
+            }
+    }
+
+    private suspend fun addToHistory(state: OrderState) {
+        if (!isHistoryOpen) return
+        if (state is OrderState.Filled) orderHistory.orderSaved(state.order)
+        if (state is OrderState.Rejected) savedOrder(state.order.id)?.let(orderHistory::orderSaved)
+        updateHistory()
+    }
+
+    // Each driver throws its own kind of exception (K-6).
+    private suspend fun savedOrder(id: String): SavedOrder? =
+        try {
+            ledger.find(id)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            orderHistory.startOver()
+            null
+        }
+
+    private fun updateHistory() {
+        if (!isHistoryOpen) return
+        val now = clock.now()
+        mutableHistory.value =
+            HistoryScreen(
+                filter = orderHistory.filter.value,
+                running = runningOrder(engine.state.value, confirmedAt ?: now, region),
+                list = historyList(orderHistory.state.value, now, region),
+            )
+    }
 
     private fun dismissResult() {
         engine.handle(TicketEvent.Dismiss(keepsAmount = false, market = market()))
@@ -353,6 +430,7 @@ class PaperTrader internal constructor(
             }
         database = next(database, event)
         update()
+        if (isHistoryOpen) orderHistory.startOver()
     }
 
     // A failed save also counts as a try, so the next one is 5 s later (F-25).

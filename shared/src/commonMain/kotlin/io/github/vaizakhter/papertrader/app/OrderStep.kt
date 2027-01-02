@@ -21,6 +21,7 @@ import io.github.vaizakhter.papertrader.storage.OrderRequest
 import io.github.vaizakhter.papertrader.storage.Outcome
 import io.github.vaizakhter.papertrader.storage.Reason
 import io.github.vaizakhter.papertrader.storage.SavedOrder
+import kotlin.time.Instant
 
 private const val DATE_TIME_SEPARATOR = ", "
 
@@ -179,17 +180,7 @@ private fun filledStep(
 ): OrderStep =
     when (val outcome = saved.outcome) {
         is Outcome.Filled -> {
-            OrderStep.Filled(
-                side = saved.side,
-                quantity = signed(saved.side == Side.Buy, btcText(outcome.btc, region)),
-                price = priceText(outcome.price, region),
-                total = signed(saved.side == Side.Sell, usdText(outcome.usd, region)),
-                time =
-                    dateText(saved.at, region) + DATE_TIME_SEPARATOR +
-                        timeWithSecondsText(saved.at, region),
-                usd = usdText(outcome.usdAfter, region),
-                btc = btcText(outcome.btcAfter, region),
-            )
+            receipt(saved, outcome, region)
         }
 
         is Outcome.NotFilled -> {
@@ -200,6 +191,26 @@ private fun filledStep(
             )
         }
     }
+
+internal fun receipt(
+    saved: SavedOrder,
+    outcome: Outcome.Filled,
+    region: Region,
+): OrderStep.Filled =
+    OrderStep.Filled(
+        side = saved.side,
+        quantity = signed(saved.side == Side.Buy, btcText(outcome.btc, region)),
+        price = priceText(outcome.price, region),
+        total = signed(saved.side == Side.Sell, usdText(outcome.usd, region)),
+        time = fullTimeText(saved.at, region),
+        usd = usdText(outcome.usdAfter, region),
+        btc = btcText(outcome.btcAfter, region),
+    )
+
+internal fun fullTimeText(
+    at: Instant,
+    region: Region,
+): String = dateText(at, region) + DATE_TIME_SEPARATOR + timeWithSecondsText(at, region)
 
 private fun number(
     exact: Boolean,
