@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 
 class OrderBannerTest {
     @Test
-    fun `F-62 a filled step gives the side, quantity and price of the banner`() {
+    fun `F-62 a filled step gives the side quantity and price of the banner`() {
         val step =
             OrderStep.Filled(
                 side = Side.Sell,
