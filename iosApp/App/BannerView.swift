@@ -107,7 +107,10 @@ struct BannerTime: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .sensoryFeedback(trigger: result) { _, new in isLive ? haptic(of: new) : nil }
+      .sensoryFeedback(trigger: result) { old, new in
+        // The same result in the words of a new region is not felt again.
+        isLive && old?.kind != new?.kind ? haptic(of: new) : nil
+      }
       .task(
         id: Showing(banner: banner, voiceOver: voiceOver, isInFront: scenePhase != .background)
       ) { await leaveWhenDue() }

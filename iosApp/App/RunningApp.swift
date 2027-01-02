@@ -69,12 +69,12 @@ struct RunningApp: View {
     .onReceive(changes(of: .NSSystemTimeZoneDidChange)) { _ in paperTrader.readRegion() }
   }
 
-  /// The three together, so that the sheet does not close for a moment between the ticket and the
-  /// order.
+  /// The three together, so that the sheet hardly ever closes for a moment between the ticket and the
+  /// order. The banner first: when it opens, Kotlin clears it before it sets the order.
   private func readSteps() {
     ticket = paperTrader.ticket.value
-    order = paperTrader.order.value
     banner = paperTrader.banner.value
+    order = paperTrader.order.value
   }
 
   private func changes(of name: Notification.Name) -> NotificationCenter.Publisher {

@@ -343,6 +343,7 @@ private struct BalancesCard: View {
         Text(usd).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.usd, usd))
           .frame(maxWidth: .infinity, alignment: .leading)
         Text(btc).oneLineNumber().accessibilityLabel(SpokenWords.item(HomeWords.btc, btc))
+          .layoutPriority(1)
       }.textSize(.row).fontWeight(.semibold).foregroundStyle(Color.mainText)
     }
     .padding(.horizontal, Layout.cardPadding).padding(.vertical, Layout.cardPadding)
@@ -371,21 +372,8 @@ struct OrderRow: View {
     OneOrTwoLines {
       Text(name).textSize(.small).foregroundStyle(Color.quietText).accessibilityHidden(true)
         .frame(maxWidth: .infinity, alignment: .leading)
-      if value.hasSuffix(OrderWords.noValue) {
-        HStack(spacing: Layout.stroke) {
-          if value.hasPrefix(TicketWords.about) { Text(TicketWords.about) }
-          ForEach(0..<2, id: \.self) { _ in
-            RoundedRectangle(cornerRadius: Layout.stroke).fill(colour ?? Color.mainText)
-              .frame(width: Layout.sheetGap - Layout.tightGap, height: Layout.stroke * 2)
-          }
-        }.textSize(.small).fontWeight(.semibold).foregroundStyle(colour ?? Color.mainText)
-      } else if let colour {
-        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(colour)
-          .oneLineNumber()
-      } else {
-        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(Color.mainText)
-          .oneLineNumber()
-      }
+      // The value gets its room first, so that it is never smaller than it must be (F-77).
+      shownValue.layoutPriority(1)
     }
     .frame(minHeight: height)
     .accessibilityElement(children: .ignore)
@@ -396,6 +384,22 @@ struct OrderRow: View {
           of: TicketWords.about, with: TicketWords.spokenAbout))
     )
     .accessibilityAddTraits(.isStaticText)
+  }
+
+  @ViewBuilder private var shownValue: some View {
+    if value.hasSuffix(OrderWords.noValue) {
+      HStack(spacing: Layout.stroke) {
+        if value.hasPrefix(TicketWords.about) { Text(TicketWords.about) }
+        ForEach(0..<2, id: \.self) { _ in
+          RoundedRectangle(cornerRadius: Layout.stroke).fill(colour ?? Color.mainText)
+            .frame(width: Layout.sheetGap - Layout.tightGap, height: Layout.stroke * 2)
+        }
+      }.textSize(.small).fontWeight(.semibold).foregroundStyle(colour ?? Color.mainText)
+    } else {
+      Text(value).textSize(.small).fontWeight(.semibold)
+        .foregroundStyle(colour ?? Color.mainText)
+        .oneLineNumber()
+    }
   }
 }
 
