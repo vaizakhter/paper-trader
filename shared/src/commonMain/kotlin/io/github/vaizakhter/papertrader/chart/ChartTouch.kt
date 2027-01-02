@@ -113,13 +113,29 @@ fun nextView(
 ): ChartView {
     val next = view.after(event, size)
     val isTouched =
-        if (event is TouchEvent.Touched) {
-            event.onChart
-        } else {
-            view.isTouched &&
-                event !is TouchEvent.Lifted &&
-                event != TouchEvent.Cancelled &&
-                event != TouchEvent.Stopped
+        when (event) {
+            is TouchEvent.Touched -> {
+                event.onChart
+            }
+
+            is TouchEvent.Lifted,
+            TouchEvent.Cancelled,
+            TouchEvent.Stopped,
+            -> {
+                false
+            }
+
+            is TouchEvent.Dragged,
+            is TouchEvent.Held,
+            is TouchEvent.Pinched,
+            TouchEvent.PinchEnded,
+            is TouchEvent.Glided,
+            TouchEvent.Latest,
+            TouchEvent.IntervalChanged,
+            is TouchEvent.CandlesChanged,
+            -> {
+                view.isTouched
+            }
         }
     val isBusy = isTouched || next.touch is ChartTouch.Movement
     return next.copy(
