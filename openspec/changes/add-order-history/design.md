@@ -80,6 +80,50 @@ fun dayHeading(at: Instant, now: Instant, region: Region): DayHeading
 
 The running order ("In progress") comes from the order engine and is not part of `HistoryState`.
 
+5. **Kotlin gives the page finished texts, with these names.** `OrderFilter` and `DayHeading` become public, because the screen reads them.
+
+```kotlin
+// app/HistoryScreen.kt
+data class HistoryScreen(val filter: OrderFilter, val running: RunningOrder?, val list: HistoryList)
+
+// The price taken at the tap on Confirm, the amount as it was typed ("$500.00" or "0.17150000 BTC"),
+// and the time of that tap ("14:46").
+data class RunningOrder(val side: Side, val time: String, val price: String, val amount: String)
+
+sealed interface HistoryList {
+    data object Loading
+    data class Empty(val hasAnyOrder: Boolean)
+    data class Orders(val cards: List<OrderCard>, val end: ListEnd)
+    data object Failed
+}
+enum class ListEnd { Nothing, LoadingMore, CouldNotLoad }
+
+// heading is null when the day is the same as on the card above (F-72).
+data class OrderCard(
+    val number: Long, val heading: DayHeading?, val side: Side, val time: String, val outcome: CardOutcome,
+)
+sealed interface CardOutcome {
+    // quantity without "BTC" and without a sign. receipt is the Order filled screen of this order,
+    // with the balances after it.
+    data class Filled(val price: String, val quantity: String, val total: String, val receipt: OrderStep.Filled)
+    // fullTime is "31 Dec 2026, 14:45:08".
+    data class NotFilled(val amount: String, val reason: NotFilledReason, val fullTime: String)
+}
+enum class NotFilledReason { PriceMoved, ConnectionDropped, DidNotGoThrough }
+
+// app/PaperTrader.kt. A new constructor value, before keepAwakeFor: pages: OrderPages
+val history: StateFlow<HistoryScreen>
+fun openHistory()                       // always with All (F-64)
+fun closeHistory()                      // stops the midnight update. Nothing is loaded while it is closed
+fun chooseFilter(filter: OrderFilter)
+fun rowsLeftBelow(count: Int)
+fun retryHistory()
+```
+
+   - Every saved order, filled or not, is added once. A not filled order is read with `Ledger.find`, because its result has no order number.
+   - Each time the database is read again (`tryAgain`, `startFresh`, `checkNow`), the page starts over (F-44).
+   - At midnight, and when the app returns, the headings are worked out again (F-72).
+
 ## Risks / Trade-offs
 
 - [A new order arrives while a page loads] → T-17 plays this at random and compares the rows with the ledger after every event.
