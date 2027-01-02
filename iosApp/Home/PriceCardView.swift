@@ -25,8 +25,7 @@ struct PriceCardView: View {
       card.shownPrice
         .textSize(.row)
         .oneLineNumber()
-        .contentTransition(.interpolate)
-        .animation(reduceMotion ? nil : Motion.step, value: card.direction)
+        .animation(reduceMotion ? nil : Motion.priceArrow, value: card.direction)
     }
     .padding(Layout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
