@@ -181,7 +181,7 @@ final class DebugPageTests: XCTestCase {
       .ticketUnderMinimum, .ticketNotEnough, .ticketTooSmall, .ticketNothing:
       ["BTC USD", "Market order"]
     case .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
-      .confirmPlacing:
+      .confirmPlacing, .confirmPlacingHide:
       ["Confirm order", "Market"]
     case .bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown:
       ["BTC USD", title(of: screen), line(of: screen)]

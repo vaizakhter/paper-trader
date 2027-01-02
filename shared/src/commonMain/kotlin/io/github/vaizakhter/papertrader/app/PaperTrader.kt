@@ -266,7 +266,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun checkNow() {
+    fun checkNow() {
         scope.launch {
             if (engine.state.value !is OrderState.Unknown) return@launch
             database = next(database, DatabaseEvent.Retry)

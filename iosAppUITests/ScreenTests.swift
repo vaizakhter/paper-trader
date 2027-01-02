@@ -70,10 +70,15 @@ final class ScreenTests: XCTestCase {
   }
 
   private func goToNextScreen(in app: XCUIApplication) {
-    let before = app.staticTexts.allElementsBoundByIndex.map(\.label)
+    let before = labels(in: app)
     // No button is in the margin.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).doubleTap()
-    XCTAssertNotEqual(app.staticTexts.allElementsBoundByIndex.map(\.label), before)
+    XCTAssertNotEqual(labels(in: app), before)
+  }
+
+  private func labels(in app: XCUIApplication) -> [String] {
+    app.staticTexts.allElementsBoundByIndex.map(\.label)
+      + app.buttons.allElementsBoundByIndex.map(\.label)
   }
 
   /// The text of the question is drawn by iOS, in its own sizes.
@@ -207,8 +212,8 @@ final class ScreenTests: XCTestCase {
       ]
     case .confirmMinimum:
       [
-        "BTC USD", "51,075 dollars, reconnecting", "Confirm order", "Buy", "Market",
-        "Market price, $51,075.05", "Quantity, about +0.00009789 BTC", "Total, -$5.00",
+        "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
+        "Market price, $51,075.05 ▲", "Quantity, about +0.00009789 BTC", "Total, -$5.00",
         "Fees, No fees", "USD after, --", "BTC after, --", "Price moved",
         "This order is now under $5. Raise the amount.",
       ]
@@ -219,7 +224,7 @@ final class ScreenTests: XCTestCase {
         "USD after, --", "BTC after, --", "Getting the live price…",
         "You can confirm when it’s back.",
       ]
-    case .confirmPlacing:
+    case .confirmPlacing, .confirmPlacingHide:
       [
         "BTC USD", "51,075 dollars, live", "Confirm order", "Buy", "Market",
         "Market price, $51,075.05", "Quantity, about +0.00978951 BTC", "Total, -$500.00",
@@ -324,7 +329,7 @@ final class ScreenTests: XCTestCase {
       ]
     case .confirmMinimum:
       [
-        "$51,075.05", "Reconnecting", "Market price", "$51,075.05", "Quantity",
+        "$51,075.05 ▲", "Live", "Market price", "$51,075.05 ▲", "Quantity",
         "≈ +0.00009789 BTC", "Total", "-$5.00", "Fees", "No fees", "USD after", "BTC after",
       ]
     case .confirmNotLive:
@@ -332,7 +337,7 @@ final class ScreenTests: XCTestCase {
         "$51,075.05", "Reconnecting", "Market price", "$51,075.05", "Quantity", "≈",
         "Total", "-$500.00", "Fees", "No fees", "USD after", "BTC after",
       ]
-    case .confirmPlacing:
+    case .confirmPlacing, .confirmPlacingHide:
       [
         "$51,075.05 ▲", "Live", "Market price", "$51,075.05", "Quantity",
         "≈ +0.00978951 BTC", "Total", "-$500.00", "Fees", "No fees", "USD after", "$9,500.00",
@@ -362,13 +367,12 @@ final class ScreenTests: XCTestCase {
 
   private func buttonLabels(of screen: DebugScreen) -> [String] {
     if screen.isOrder {
-      let word: String =
-        switch screen {
-        case .confirmSell: "Confirm sell"
-        case .confirmPlacing: "Placing order"
-        default: "Confirm buy"
-        }
-      return [word, screen == .confirmPlacing ? "Hide" : "Cancel"]
+      return switch screen {
+      case .confirmSell: ["Confirm sell", "Cancel"]
+      case .confirmPlacing: ["Confirm buy"]
+      case .confirmPlacingHide: ["Placing order", "Hide"]
+      default: ["Confirm buy", "Cancel"]
+      }
     }
     if screen.isTicket {
       // XCTest lists the button outside the scroll view before the buttons inside it.

@@ -26,12 +26,12 @@ extension OrderBanner {
     if isFilled { return OrderWords.bannerLine(quantity: quantity, price: price) }
     guard let problem else { return "" }
     switch problem {
-    case .short: return OrderWords.shortRejected(missing)
+    case .short: return OrderWords.shortFail(missing)
     case .underMinimum: return OrderWords.underMinimumRejected
     case .tooSmall: return OrderWords.tooSmallRejected
-    case .priceNotLive: return OrderWords.notTradedSoon
-    case .saveFailed: return OrderWords.notTradedAgain
-    case .notSure: return OrderWords.notSureSaved
+    case .priceNotLive: return OrderWords.connectionLine
+    case .saveFailed: return OrderWords.saveFailedLine
+    case .notSure: return OrderWords.unknownLine
     }
   }
 }

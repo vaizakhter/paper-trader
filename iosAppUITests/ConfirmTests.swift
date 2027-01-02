@@ -62,9 +62,19 @@ final class ConfirmTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["You’re $0.10 short. Lower the amount or wait."].exists)
   }
 
+  // F-28: before 0.3 s the button is off, Cancel is hidden and neither spinner nor Hide shows.
+  func testF28PlacingStartIsButtonOffAndNoControls() {
+    let app = openedApp(showing: .confirmPlacing)
+    XCTAssertTrue(app.staticTexts["Confirm order"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Confirm buy"].isEnabled)
+    XCTAssertFalse(app.buttons["Cancel"].exists)
+    XCTAssertFalse(app.buttons["Hide"].exists)
+    XCTAssertTrue(app.staticTexts["Price set when you confirmed."].exists)
+  }
+
   // F-28: after 0.3 s the placing button shows a spinner and Hide replaces Cancel.
   func testF28PlacingShowsPlacingOrderAndHide() {
-    let app = openedApp(showing: .confirmPlacing)
+    let app = openedApp(showing: .confirmPlacingHide)
     XCTAssertTrue(app.buttons["Placing order"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Hide"].exists)
     XCTAssertFalse(app.buttons["Cancel"].exists)

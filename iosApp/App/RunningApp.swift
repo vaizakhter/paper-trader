@@ -22,7 +22,7 @@ struct RunningApp: View {
       state: home, isQuestionOpen: $isQuestionOpen, isBitcoinOpen: $isBitcoinOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() },
       chooseTab: { paperTrader.chooseTab(tab: $0) }, ticket: ticket, confirm: confirm, end: end,
-      banner: banner, trader: paperTrader
+      banner: banner, placingFixed: nil, trader: paperTrader
     )
     .task {
       for await newState in paperTrader.home {

@@ -12,6 +12,7 @@ struct Screens: View {
   var confirm: ConfirmView?
   var end: OrderEnd? = nil
   var banner: OrderBanner?
+  var placingFixed: Bool?
   var trader: PaperTrader?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,7 +31,7 @@ struct Screens: View {
           BitcoinScreen(
             card: state.card, chart: state.chart, chooseTab: chooseTab,
             canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, confirm: confirm,
-            end: end, trader: trader)
+            end: end, placingFixed: placingFixed, trader: trader)
         )
       }
     }

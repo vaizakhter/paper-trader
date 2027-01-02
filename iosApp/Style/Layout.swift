@@ -21,14 +21,10 @@ enum Layout {
   static let shareGap: CGFloat = 10
   static let caretRoom: CGFloat = 12
   static let amountLabelPad: CGFloat = 9
-  static let pillPad: CGFloat = 10
-  static let pillCorner: CGFloat = 8
   static let orderRow: CGFloat = 28
-  static let afterRow: CGFloat = 24
   static let tightGap: CGFloat = 4
   static let swipeDistance: CGFloat = 60
   static let stroke: CGFloat = 1
-  static let spinnerSize: CGFloat = 18
   static let bannerIcon: CGFloat = 24
 }
 
@@ -41,7 +37,7 @@ extension View {
 
   func sheetChrome() -> some View {
     padding(.vertical, Layout.cardPadding).contentWidth()
-      .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin).frame(maxWidth: .infinity)
+      .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin)
       .background {
         UnevenRoundedRectangle(
           topLeadingRadius: Layout.sheetCorner, topTrailingRadius: Layout.sheetCorner
@@ -49,5 +45,6 @@ extension View {
         .fill(Color.sheet.shadow(.drop(color: .line, radius: 1)))
         .ignoresSafeArea(edges: .bottom)
       }
+      .frame(maxWidth: .infinity)
   }
 }
