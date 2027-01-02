@@ -51,7 +51,8 @@ fun placeChart(
 ): ChartPlaces? {
     if (candles.isEmpty()) return null
     val shown = window.shown(candles.size)
-    val onScreen = floor(window.first).toInt()..<ceil(window.first + shown).toInt()
+    val first = window.moved(0.0, candles.size).first
+    val onScreen = floor(first).toInt()..<ceil(first + shown).toInt()
     val visible = candles.slice(onScreen)
     val scale = PriceScale(visible, size.height * CANDLES_SHARE)
     val volumeHeight = size.height * VOLUME_SHARE
@@ -72,7 +73,7 @@ fun placeChart(
                 val middle = (open + close) / 2
                 val halfBody = maxOf(maxOf(open, close) - middle, size.pixel / 2)
                 CandlePlace(
-                    x = (index + 0.5 - window.first) * slot,
+                    x = (index + 0.5 - first) * slot,
                     width = maxOf(slot * BODY_SHARE, size.pixel),
                     high = scale.y(candle.high.cents),
                     bodyTop = middle - halfBody,

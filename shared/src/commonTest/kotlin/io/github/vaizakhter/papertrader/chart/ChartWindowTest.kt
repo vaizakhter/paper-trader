@@ -79,6 +79,27 @@ class ChartWindowTest {
     }
 
     @Test
+    fun `C-25 C-29 following new candles keeps the zoom`() {
+        val window = ChartWindow(first = 200.0, zoom = 100.0)
+
+        assertEquals(
+            ChartWindow(first = 201.0, zoom = 100.0),
+            window.afterChange(hours(0..299), hours(0..300)),
+        )
+        assertEquals(
+            ChartWindow(first = 205.0, zoom = 100.0),
+            window.afterChange(hours(0..299), hours(0..304)),
+        )
+    }
+
+    @Test
+    fun `C-25 a pinch starts from the candles on screen when fewer are loaded than the zoom`() {
+        val zoomed = newestWindow(total = 30).zoomed(by = 1.25, at = 0.5, total = 30)
+
+        assertEquals(ChartWindow(first = 3.0, zoom = 24.0), zoomed)
+    }
+
+    @Test
     fun `C-29 a change of the running candle does not move a view scrolled by half a candle`() {
         val candles = hours(0..99)
         val window = ChartWindow(first = 49.5, zoom = 50.0)

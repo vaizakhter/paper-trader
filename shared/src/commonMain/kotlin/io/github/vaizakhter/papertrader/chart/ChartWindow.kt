@@ -35,7 +35,7 @@ fun ChartWindow.zoomed(
     at: Double,
     total: Int,
 ): ChartWindow {
-    val zoomed = copy(zoom = (zoom / by).coerceIn(FEWEST_SHOWN, MOST_SHOWN))
+    val zoomed = copy(zoom = (shown(total) / by).coerceIn(FEWEST_SHOWN, MOST_SHOWN))
     return zoomed.moved(at * (shown(total) - zoomed.shown(total)), total)
 }
 

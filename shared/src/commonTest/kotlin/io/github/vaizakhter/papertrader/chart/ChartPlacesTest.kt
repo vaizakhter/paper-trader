@@ -211,6 +211,16 @@ class ChartPlacesTest {
     }
 
     @Test
+    fun `C-26 C-42 a view past the end of a shorter list shows its newest candles`() {
+        val candles = (0..299).map { candleAt(it) }
+
+        val expected = placed(candles, newestWindow(300))
+
+        assertEquals(expected, placed(candles, ChartWindow(first = 270.0, zoom = 50.0)))
+        assertEquals(expected, placed(candles, ChartWindow(first = 550.0, zoom = 50.0)))
+    }
+
+    @Test
     fun `C-31 no candles place nothing`() {
         assertNull(placeChart(emptyList(), newestWindow(0), size, Price(100_00)))
         assertFalse(newestWindow(0).showsNewest(0))
