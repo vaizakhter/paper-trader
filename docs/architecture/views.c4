@@ -29,7 +29,7 @@ views 'C4' {
   view screens of app.ui {
     title 'Level 3: screens'
     order 4
-    include *, trader, app.drawings
+    include *, trader
     autoLayout TopBottom
   }
   view tradingCode {
