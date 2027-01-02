@@ -164,7 +164,7 @@ MUST: Press and hold for 0.3 s: Show a crosshair with open, high, low, close and
 
 ### Requirement: C-28 The Latest button
 
-MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it. It never appears while a finger is on the chart, only after the finger is lifted. A button that already shows stays.
+MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it. It never appears while a finger is on the chart, only after the finger is lifted. A button that already shows stays while the newest candle is off screen.
 
 #### Scenario: The Latest button
 
