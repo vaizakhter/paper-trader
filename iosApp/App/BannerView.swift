@@ -88,7 +88,6 @@ struct BannerView: View {
   }
 }
 
-/// Above both screens, because Home and the Bitcoin screen each draw the same banner.
 struct BannerTime: ViewModifier {
   let banner: BannerText?
   let isLive: Bool
