@@ -140,17 +140,17 @@ final class BannerRulesTests: XCTestCase {
     XCTAssertEqual(OrderWords.connectionDropped, "Connection dropped")
     XCTAssertEqual(OrderWords.checkOrder, "Let’s check this order")
     XCTAssertEqual(OrderWords.orderFailed, "Order didn’t go through")
-    XCTAssertEqual(OrderWords.notSureSaved, "We’re not sure it was saved.")
+    XCTAssertEqual(OrderWords.unknownLine, "We’re not sure it was saved.")
     XCTAssertEqual(
-      OrderWords.shortRejected("$0.10"), "You’re $0.10 short. Nothing was traded.")
+      OrderWords.shortFail("$0.10"), "You’re $0.10 short. Nothing was traded.")
     XCTAssertEqual(
-      OrderWords.shortRejected("0.00000576 BTC"),
+      OrderWords.shortFail("0.00000576 BTC"),
       "You’re 0.00000576 BTC short. Nothing was traded.")
     XCTAssertEqual(
       OrderWords.underMinimumRejected, "The order fell under $5. Nothing was traded.")
     XCTAssertEqual(OrderWords.tooSmallRejected, "The amount is now too small. Nothing was traded.")
-    XCTAssertEqual(OrderWords.notTradedSoon, "Nothing was traded. Try again soon.")
-    XCTAssertEqual(OrderWords.notTradedAgain, "Nothing was traded. Please try again.")
+    XCTAssertEqual(OrderWords.connectionLine, "Nothing was traded. Try again soon.")
+    XCTAssertEqual(OrderWords.saveFailedLine, "Nothing was traded. Please try again.")
     XCTAssertEqual(
       OrderWords.bannerLine(quantity: "+0.00978951 BTC", price: "$51,075.05"),
       "+0.00978951 BTC at $51,075.05")
