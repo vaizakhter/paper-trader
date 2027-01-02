@@ -511,7 +511,7 @@ The app MUST match everything below.
 | Not filled | Title from the states table (F-56) | Line from the same row | Swiped up. It does not leave by itself. | Opens that result screen |
 | Unknown | Let’s check this order | We’re not sure it was saved. | Tap only | Opens that result screen |
 
-The banner slides down from the top in 0.3 s and leaves the same way. It uses the success colour with a tick, or the Waiting colour with "!". With VoiceOver on, it is read out and stays until dismissed.
+The banner floats over the top of the screen, title included, and nothing below it moves. It slides down from the top in 0.3 s and leaves the same way. It uses the success colour with a tick, or the Waiting colour with "!". With VoiceOver on, it is read out and stays until dismissed.
 
 #### Scenario: Example
 

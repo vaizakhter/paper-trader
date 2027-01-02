@@ -163,12 +163,17 @@ MUST: "Latest" button: Shown only when the newest candle is off screen. Moves ba
 
 ### Requirement: C-29 New candles do not move the view
 
-MUST: If the newest candle is on screen, follow it. If the user has scrolled back, a new candle or a refresh must not move what they are looking at.
+MUST: If the newest candle is on screen, follow it. If the user has scrolled back, a new candle or a refresh must not move what they are looking at. While a finger moves or zooms the chart, or it glides (C-55), a new candle does not move the view either. When that stops, follow again if the view shows the newest candle, or the one that was newest when the movement began.
 
 #### Scenario: New candles do not move the view
 
 - **WHEN** the user has scrolled back and a new candle arrives
 - **THEN** the view does not move
+
+#### Scenario: A new candle during a glide
+
+- **WHEN** the newest candle is on screen, the chart glides, and a new candle arrives
+- **THEN** the view does not jump, and it follows the newest candle again when the glide stops
 
 ### Requirement: C-30 Changing interval resets the view
 

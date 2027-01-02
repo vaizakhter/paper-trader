@@ -110,6 +110,7 @@ Start: `Hidden`.
 | Failed | - | Hidden | - | - | Loading / Refreshing | - | Loading | - |
 
 - `Loading / Refreshing`: `Refreshing` if this interval has saved candles, otherwise `Loading`.
+- After `Shown` or `IntervalChanged`, `Loading` may show briefly while the phone reads its saved candles. `Refreshing` follows if there are any.
 - `Retry` is the button or the automatic retry in C-15.
 - `Shown` is the app coming to the foreground. `Hide` is the app going to background. Moving between Home, the Bitcoin screen and Order history is neither.
 - `LiveCandle` is held in `Loading` and `Refreshing`, applied in `Ready`, and ignored in `Outdated` and `Failed`. The next good fetch already contains it, and holding it there would grow memory.
