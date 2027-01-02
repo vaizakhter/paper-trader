@@ -44,6 +44,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @OptIn(ExperimentalForeignApi::class)
@@ -60,6 +61,130 @@ internal class IosDatabaseFilesTest {
     private val newUser = Wallet(Cents(1_000_000), Satoshis(0), lastPrice = null)
     private val lastPrice =
         LastPrice(Price(5_107_505), Instant.parse("2026-12-31T14:32:08.123Z"))
+
+    private val firstAt = lastPrice.at - 10.minutes
+
+    // Source: the tables of version 1, before version 2 added the candle table.
+    private val version1Tables =
+        listOf(
+            """
+            CREATE TABLE sampleOpening (
+                id INTEGER PRIMARY KEY AUTOINCREMENT
+            )
+            """,
+            """
+            CREATE TABLE orders (
+                number INTEGER PRIMARY KEY,
+                id TEXT NOT NULL UNIQUE CHECK (id != ''),
+                status TEXT NOT NULL,
+                reason TEXT,
+                side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+                asked_unit TEXT NOT NULL CHECK (asked_unit IN ('usd', 'btc')),
+                asked INTEGER NOT NULL CHECK (asked > 0),
+                usd INTEGER,
+                btc INTEGER,
+                price INTEGER,
+                at INTEGER NOT NULL,
+                usd_after INTEGER,
+                btc_after INTEGER,
+                CHECK (
+                    (
+                        status = 'filled' AND reason IS NULL
+                        AND usd IS NOT NULL AND usd > 0
+                        AND btc IS NOT NULL AND btc > 0
+                        AND price IS NOT NULL AND price > 0
+                        AND usd_after IS NOT NULL AND usd_after >= 0
+                        AND btc_after IS NOT NULL AND btc_after >= 0
+                    ) OR (
+                        status = 'not_filled' AND reason IS NOT NULL
+                        AND usd IS NULL AND btc IS NULL AND price IS NULL
+                        AND usd_after IS NULL AND btc_after IS NULL
+                    )
+                )
+            )
+            """,
+            """
+            CREATE TABLE wallet (
+                usd INTEGER NOT NULL CHECK (usd >= 0),
+                btc INTEGER NOT NULL CHECK (btc >= 0),
+                last_price INTEGER,
+                last_price_at INTEGER
+            )
+            """,
+        )
+
+    // Source: Worked money examples at $51,075.05 (F-15) and Fields of a saved order (F-29).
+    private val version1Orders =
+        listOf(
+            SavedOrder(
+                number = 1,
+                id = "first",
+                side = Side.Buy,
+                asked = Amount.Usd(Cents(50_000)),
+                at = firstAt,
+                outcome =
+                    Outcome.Filled(
+                        usd = Cents(50_000),
+                        btc = Satoshis(978_951),
+                        price = Price(5_107_505),
+                        usdAfter = Cents(950_000),
+                        btcAfter = Satoshis(978_951),
+                    ),
+            ),
+            SavedOrder(
+                number = 2,
+                id = "second",
+                side = Side.Buy,
+                asked = Amount.Usd(Cents(499)),
+                at = firstAt + 1.minutes,
+                outcome = Outcome.NotFilled(Reason.UnderMinimum),
+            ),
+            SavedOrder(
+                number = 3,
+                id = "third",
+                side = Side.Sell,
+                asked = Amount.Btc(Satoshis(500_000)),
+                at = firstAt + 2.minutes,
+                outcome =
+                    Outcome.Filled(
+                        usd = Cents(25_537),
+                        btc = Satoshis(500_000),
+                        price = Price(5_107_505),
+                        usdAfter = Cents(975_537),
+                        btcAfter = Satoshis(478_951),
+                    ),
+            ),
+            SavedOrder(
+                number = 4,
+                id = "fourth",
+                side = Side.Buy,
+                asked = Amount.Usd(Cents(60_000)),
+                at = firstAt + 3.minutes,
+                outcome = Outcome.NotFilled(Reason.PriceLost),
+            ),
+            SavedOrder(
+                number = 5,
+                id = "fifth",
+                side = Side.Buy,
+                asked = Amount.Usd(Cents(50_000)),
+                at = firstAt + 4.minutes,
+                outcome =
+                    Outcome.Filled(
+                        usd = Cents(50_000),
+                        btc = Satoshis(978_951),
+                        price = Price(5_107_505),
+                        usdAfter = Cents(925_537),
+                        btcAfter = Satoshis(1_457_902),
+                    ),
+            ),
+        )
+
+    private val version1Wallet =
+        Wallet(
+            Cents(925_537),
+            Satoshis(1_457_902),
+            LastPrice(Price(5_110_000), lastPrice.at),
+        )
 
     private val drivers = mutableListOf<SqlDriver>()
     private val files =
@@ -176,6 +301,30 @@ internal class IosDatabaseFilesTest {
             assertEquals(null, ledger.wallet.value)
             closeApp()
             assertEquals(content, read("paper-trader.db"))
+        }
+
+    @Test
+    fun `X-12 a version 1 file with orders is upgraded and keeps all its data`() =
+        runTest {
+            createVersion1()
+            val ledger = newLedger()
+
+            assertEquals(OpenResult.Ready, ledger.open())
+
+            assertEquals(version1Wallet, ledger.wallet.value)
+            val database = PaperTraderDatabase(drivers.last())
+            val orders = SavedOrders(database.ordersQueries)
+            for (expected in version1Orders) {
+                assertEquals(expected, orders.find(expected.id))
+            }
+            assertEquals("2", setting("user_version"))
+            assertEquals(
+                0,
+                database.candlesQueries
+                    .byInterval("15m")
+                    .executeAsList()
+                    .size,
+            )
         }
 
     @Test
@@ -320,6 +469,51 @@ internal class IosDatabaseFilesTest {
 
     private fun createNewerVersion() =
         createFile(version = PaperTraderDatabase.Schema.version.toInt() + 1)
+
+    private fun createVersion1() {
+        val driver =
+            NativeSqliteDriver(
+                DatabaseConfiguration(
+                    name = "paper-trader.db",
+                    version = 1,
+                    create = { connection ->
+                        version1Tables.forEach { connection.rawExecSql(it.trimIndent()) }
+                    },
+                    journalMode = JournalMode.WAL,
+                    extendedConfig = DatabaseConfiguration.Extended(basePath = folder),
+                ),
+            )
+        driver.execute(
+            null,
+            "INSERT INTO wallet (usd, btc, last_price, last_price_at) " +
+                "VALUES (925537, 1457902, 5110000, " +
+                "${lastPrice.at.toEpochMilliseconds()})",
+            0,
+        )
+        version1OrderInserts.forEach { driver.execute(null, it, 0) }
+        driver.close()
+    }
+
+    private val version1OrderInserts =
+        listOf(
+            "INSERT INTO orders VALUES " +
+                "(1, 'first', 'filled', NULL, 'buy', 'usd', 50000, 50000, 978951, " +
+                "5107505, ${at(0)}, 950000, 978951)",
+            "INSERT INTO orders VALUES " +
+                "(2, 'second', 'not_filled', 'under_minimum', 'buy', 'usd', 499, " +
+                "NULL, NULL, NULL, ${at(1)}, NULL, NULL)",
+            "INSERT INTO orders VALUES " +
+                "(3, 'third', 'filled', NULL, 'sell', 'btc', 500000, 25537, 500000, " +
+                "5107505, ${at(2)}, 975537, 478951)",
+            "INSERT INTO orders VALUES " +
+                "(4, 'fourth', 'not_filled', 'price_lost', 'buy', 'usd', 60000, " +
+                "NULL, NULL, NULL, ${at(3)}, NULL, NULL)",
+            "INSERT INTO orders VALUES " +
+                "(5, 'fifth', 'filled', NULL, 'buy', 'usd', 50000, 50000, 978951, " +
+                "5107505, ${at(4)}, 925537, 1457902)",
+        )
+
+    private fun at(minute: Int): Long = (firstAt + minute.minutes).toEpochMilliseconds()
 
     private fun createFile(version: Int) {
         val driver =
