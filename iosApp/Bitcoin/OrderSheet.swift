@@ -11,6 +11,28 @@ extension TicketNumber {
   }
 }
 
+extension OrderProblem {
+  var title: String {
+    switch onEnum(of: self) {
+    case .short, .underMinimum, .tooSmall: OrderWords.priceJustMoved
+    case .priceNotLive: OrderWords.connectionDropped
+    case .saveFailed: OrderWords.orderFailed
+    case .notSure: OrderWords.checkOrder
+    }
+  }
+
+  var line: String {
+    switch onEnum(of: self) {
+    case .short(let short): OrderWords.shortRejected(short.missing)
+    case .underMinimum: OrderWords.underMinimumRejected
+    case .tooSmall: OrderWords.tooSmallRejected
+    case .priceNotLive: OrderWords.connectionLine
+    case .saveFailed: OrderWords.saveFailedLine
+    case .notSure: OrderWords.unknownLine
+    }
+  }
+}
+
 struct ConfirmSheet: View {
   let step: OrderStepConfirm
   let trader: PaperTrader?
@@ -280,29 +302,11 @@ struct FailedSheet: View {
     .accessibilityHidden(true)
   }
   private var words: (title: String, line: String, primary: String, checks: Bool) {
-    switch onEnum(of: step.problem) {
-    case .short(let short):
-      (
-        OrderWords.priceJustMoved, OrderWords.shortRejected(short.missing),
-        OrderWords.changeAmount, false
-      )
-    case .underMinimum:
-      (
-        OrderWords.priceJustMoved, OrderWords.underMinimumRejected, OrderWords.changeAmount,
-        false
-      )
-    case .tooSmall:
-      (
-        OrderWords.priceJustMoved, OrderWords.tooSmallRejected, OrderWords.changeAmount, false
-      )
-    case .priceNotLive:
-      (
-        OrderWords.connectionDropped, OrderWords.connectionLine, DataProblemWords.tryAgain, false
-      )
-    case .saveFailed:
-      (OrderWords.orderFailed, OrderWords.saveFailedLine, DataProblemWords.tryAgain, false)
-    case .notSure:
-      (OrderWords.checkOrder, OrderWords.unknownLine, OrderWords.checkNow, true)
+    let (title, line) = (step.problem.title, step.problem.line)
+    return switch onEnum(of: step.problem) {
+    case .short, .underMinimum, .tooSmall: (title, line, OrderWords.changeAmount, false)
+    case .priceNotLive, .saveFailed: (title, line, DataProblemWords.tryAgain, false)
+    case .notSure: (title, line, OrderWords.checkNow, true)
     }
   }
   private var spoken: String { SpokenWords.item(words.title, words.line) }

@@ -21,7 +21,7 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket, order: orderStep,
+        ticket: ticket, order: orderStep, banner: banner,
         placingFixed: screen == .confirmPlacing
           ? false
           : screen == .confirmPlacingHide ? true : nil
@@ -36,7 +36,8 @@
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
         .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
         .confirmPlacing, .confirmPlacingHide, .confirmMinimum, .filledBuy, .filledSell,
-        .rejectedMinimum, .rejectedSmall, .rejectedSave, .unknown:
+        .rejectedMinimum, .rejectedSmall, .rejectedSave, .unknown, .bannerBuy, .bannerSell,
+        .bannerFailed, .bannerUnknown:
         example(portfolio: fresh, card: live)
       case .confirmMoved, .rejectedMoved:
         example(portfolio: fresh, card: moved)
@@ -123,7 +124,9 @@
       }
     }
 
-    private var orderStep: OrderStep? {
+    private var orderStep: OrderStep? { orderStep(of: screen) }
+
+    private func orderStep(of screen: DebugScreen) -> OrderStep? {
       switch screen {
       case .confirmBuy:
         confirm(
@@ -177,6 +180,17 @@
       default: nil
       }
     }
+    /// The rows of "Banner words and times" and the states table for F-56.
+    private var banner: OrderStep? {
+      switch screen {
+      case .bannerBuy: orderStep(of: .filledBuy)
+      case .bannerSell: orderStep(of: .filledSell)
+      case .bannerFailed: orderStep(of: .rejectedMoved)
+      case .bannerUnknown: orderStep(of: .unknown)
+      default: nil
+      }
+    }
+
     private var sats: BalanceTexts { BalanceTexts(usd: "$10,000.00", btc: "0.00000000 BTC") }
     private var small: BalanceTexts {
       BalanceTexts(usd: "$10,000.00", btc: "0.00000004 BTC")

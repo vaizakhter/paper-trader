@@ -91,7 +91,7 @@ class PaperTrader internal constructor(
     private val mutableOrder = MutableStateFlow<OrderStep?>(null)
     val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
-    internal val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
+    val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
     private var sheetOpen = false
     private var lastOrderState: OrderState = OrderState.Empty
 
@@ -246,7 +246,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun openResult() {
+    fun openResult() {
         scope.launch {
             if (mutableBanner.value == null) return@launch
             sheetOpen = true
@@ -254,7 +254,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun bannerSeen() {
+    fun bannerSeen() {
         scope.launch {
             if (mutableBanner.value != null) dismissResult()
         }

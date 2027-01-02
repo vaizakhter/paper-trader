@@ -44,6 +44,14 @@ extension XCTestCase {
     app.buttons[choice].tap()
   }
 
+  func chooseSaving(_ choice: String, in app: XCUIApplication) {
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Saving an order'"))
+      .firstMatch
+    scroll(to: row, in: app)
+    row.tap()
+    app.buttons[choice].tap()
+  }
+
   /// Only on the simulator can a test reach the files of the app.
   func appFolder() throws -> URL {
     let files = FileManager.default

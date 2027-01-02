@@ -10,8 +10,10 @@ struct Screens: View {
   var chooseTab: (TimeTab) -> Void = { _ in }
   var ticket: TicketState?
   var order: OrderStep?
+  var banner: OrderStep?
   var placingFixed: Bool? = nil
   var trader: PaperTrader?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     NavigationStack {
@@ -28,5 +30,34 @@ struct Screens: View {
           placingFixed: placingFixed, trader: trader)
       }
     }
+    .overlay(alignment: .top) { floatingBanner }
+    .modifier(
+      BannerTime(
+        banner: bannerShown, isLive: trader != nil, dismiss: { trader?.bannerSeen() }))
   }
+
+  private var floatingBanner: some View {
+    ZStack {
+      if let bannerShown {
+        BannerView(
+          banner: bannerShown,
+          open: {
+            if trader != nil {
+              isBitcoinOpen = true
+              trader?.openResult()
+            }
+          },
+          dismiss: { trader?.bannerSeen() }
+        )
+        .transition(
+          reduceMotion
+            ? .identity
+            : .move(edge: .top).combined(with: .offset(y: -Layout.statusBar)))
+      }
+    }
+    .animation(reduceMotion ? nil : Motion.banner, value: bannerShown)
+    .accessibilitySortPriority(1)
+  }
+
+  private var bannerShown: BannerText? { banner.flatMap(BannerText.init) }
 }

@@ -29,6 +29,8 @@ enum OrderWords {
   static let done = "Done"
   static let buyFilled = "Buy order filled"
   static let sellFilled = "Sell order filled"
+  static let tick = "✓"
+  static let bang = "!"
   static let time = "Time"
   static let newBalances = "New balances"
   static let unchanged = "Balances unchanged"
@@ -43,4 +45,8 @@ enum OrderWords {
   }
 
   static func atPrice(_ price: String) -> String { "at \(price)" }
+
+  static func bannerLine(quantity: String, price: String) -> String {
+    "\(quantity) \(atPrice(price))"
+  }
 }
