@@ -35,7 +35,8 @@
     case confirmMoved = "Confirm, price moved"
     case confirmMinimum = "Confirm, under $5"
     case confirmNotLive = "Confirm, price not live"
-    case confirmPlacing = "Confirm, placing order"
+    case confirmPlacing = "Confirm, placing"
+    case confirmPlacingHide = "Confirm, placing with Hide"
 
     static let launchArgument = "debugScreen"
 
@@ -51,7 +52,7 @@
 
     static let orderCases: [Self] = [
       .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
-      .confirmPlacing,
+      .confirmPlacing, .confirmPlacingHide,
     ]
 
     var isOrder: Bool { Self.orderCases.contains(self) }

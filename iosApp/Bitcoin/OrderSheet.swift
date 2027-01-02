@@ -1,6 +1,5 @@
 import Shared
 import SwiftUI
-
 extension TicketNumber {
   var shown: String {
     switch onEnum(of: self) {
@@ -10,12 +9,13 @@ extension TicketNumber {
     }
   }
 }
-
 struct ConfirmSheet: View {
   let step: ConfirmView
   let trader: PaperTrader?
+  var placingFixed: Bool?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showsPlacing = false
+  private var isPlacingShown: Bool { placingFixed ?? showsPlacing }
   var body: some View {
     VStack(spacing: Layout.cardPadding) {
       FittedScroll {
@@ -33,7 +33,7 @@ struct ConfirmSheet: View {
       }
       VStack(spacing: Layout.tightGap) {
         confirmButton
-        if step.isPlacing && !showsPlacing {
+        if step.isPlacing && !isPlacingShown {
           Color.clear.frame(height: Layout.controlHeight)
         } else if step.isPlacing {
           OrderButton(word: OrderWords.hide, isPrimary: false) { trader?.hide() }
@@ -50,7 +50,7 @@ struct ConfirmSheet: View {
     }
     .task(id: step.isPlacing) {
       showsPlacing = false
-      guard step.isPlacing else { return }
+      guard step.isPlacing, placingFixed == nil else { return }
       do { try await Task.sleep(for: Motion.placingDelay) } catch { return }
       showsPlacing = true
     }
@@ -69,8 +69,8 @@ struct ConfirmSheet: View {
   }
   private func pill(_ word: String, _ fill: Color, _ ink: Color) -> some View {
     Text(word).textSize(.small).fontWeight(.semibold).foregroundStyle(ink)
-      .padding(.horizontal, Layout.pillPad).frame(minHeight: Layout.orderRow)
-      .background(fill, in: .rect(cornerRadius: Layout.pillCorner))
+      .padding(.horizontal, Layout.tradeButtonGap).frame(minHeight: Layout.orderRow)
+      .background(fill, in: .rect(cornerRadius: Layout.largeTabGap))
   }
   private var details: some View {
     VStack(spacing: Layout.sheetGap) {
@@ -93,21 +93,23 @@ struct ConfirmSheet: View {
   }
   private var after: some View {
     VStack(spacing: Layout.tightGap) {
-      afterRow(OrderWords.usdAfter, step.usdAfter)
-      afterRow(OrderWords.btcAfter, step.btcAfter)
+      OrderRow(
+        name: OrderWords.usdAfter, value: step.usdAfter?.shown ?? OrderWords.noValue,
+        height: Layout.orderRow - Layout.tightGap)
+      OrderRow(
+        name: OrderWords.btcAfter, value: step.btcAfter?.shown ?? OrderWords.noValue,
+        height: Layout.orderRow - Layout.tightGap)
     }
-  }
-  private func afterRow(_ name: String, _ number: TicketNumber?) -> some View {
-    OrderRow(name: name, value: number?.shown ?? OrderWords.noValue, height: Layout.afterRow)
   }
   private var problem: (title: String, line: String)? {
     guard let problem = step.problem else { return nil }
     let words: (title: String, line: String) =
       switch problem.kind {
-      case .short: (title: OrderWords.priceMoved, line: OrderWords.shortConfirm(problem.missing))
+      case .short: (title: OrderWords.priceMoved, line: OrderWords.shortAsk(problem.missing))
       case .underMinimum: (title: OrderWords.priceMoved, line: OrderWords.underMinimumConfirm)
       case .tooSmall: (title: OrderWords.priceMoved, line: OrderWords.tooSmallRejected)
-      case .priceNotLive: (title: OrderWords.gettingLive, line: OrderWords.canConfirmWhenBack)
+      case .priceNotLive:
+        (title: PriceStatusText.reconnecting.message ?? "", line: OrderWords.canConfirmWhenBack)
       case .saveFailed, .notSure: (title: "", line: "")
       }
     return words.title.isEmpty ? nil : words
@@ -128,7 +130,7 @@ struct ConfirmSheet: View {
     }
   }
   private var confirmButton: some View {
-    let showing = step.isPlacing && showsPlacing
+    let showing = step.isPlacing && isPlacingShown
     let active = step.isConfirmOn || showing
     return Button {
       trader?.confirm()
@@ -151,26 +153,47 @@ struct ConfirmSheet: View {
   private var sideColour: Color { step.side == .buy ? .buy : .sell }
   private var sideInk: Color { step.side == .buy ? .onBuy : .onSell }
 }
-
 struct ResultFallback: View {
   let end: OrderEnd
   let trader: PaperTrader?
   var body: some View {
     VStack(spacing: Layout.cardPadding) {
-      Text(
-        end.isFilled
-          ? (end.side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled)
-          : OrderWords.orderFailed
-      ).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
       if end.isFilled {
+        Text(end.side == .buy ? OrderWords.buyFilled : OrderWords.sellFilled)
+          .textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
         OrderButton(word: OrderWords.done) { trader?.closeOrder() }
-      } else {
+      } else if let words = failedWords {
+        Text(words.title).textSize(.amount).fontWeight(.bold).foregroundStyle(Color.mainText)
+        Text(words.line).textSize(.row).foregroundStyle(Color.quietText)
+          .multilineTextAlignment(.center)
+        OrderButton(word: words.primary) {
+          if words.checks { trader?.checkNow() } else { trader?.backToTicket() }
+        }
         OrderButton(word: TicketWords.close, isPrimary: false) { trader?.closeOrder() }
       }
     }
   }
+  private var failedWords: (title: String, line: String, primary: String, checks: Bool)? {
+    guard let problem = end.problem else { return nil }
+    return switch problem.kind {
+    case .short:
+      (
+        OrderWords.priceJustMoved, OrderWords.shortFail(problem.missing),
+        OrderWords.changeAmount, false
+      )
+    case .underMinimum:
+      (OrderWords.priceJustMoved, OrderWords.underMinimumRejected, OrderWords.changeAmount, false)
+    case .tooSmall:
+      (OrderWords.priceJustMoved, OrderWords.tooSmallRejected, OrderWords.changeAmount, false)
+    case .priceNotLive:
+      (OrderWords.connectionDropped, OrderWords.connectionLine, DataProblemWords.tryAgain, false)
+    case .saveFailed:
+      (OrderWords.orderFailed, OrderWords.saveFailedLine, DataProblemWords.tryAgain, false)
+    case .notSure:
+      (OrderWords.checkOrder, OrderWords.unknownLine, OrderWords.checkNow, true)
+    }
+  }
 }
-
 private struct OrderRow: View {
   let name: String
   let value: String
@@ -188,12 +211,9 @@ private struct OrderRow: View {
               .frame(width: Layout.sheetGap - Layout.tightGap, height: Layout.stroke * 2)
           }
         }.textSize(.small).fontWeight(.semibold).foregroundStyle(colour ?? Color.mainText)
-      } else if let colour {
-        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(colour)
-          .oneLineNumber()
       } else {
-        Text(value).textSize(.small).fontWeight(.semibold).foregroundStyle(Color.mainText)
-          .oneLineNumber()
+        Text(value).textSize(.small).fontWeight(.semibold)
+          .foregroundStyle(colour ?? Color.mainText).oneLineNumber()
       }
     }
     .frame(minHeight: height)
@@ -205,32 +225,29 @@ private struct OrderRow: View {
     .accessibilityAddTraits(.isStaticText)
   }
 }
-
 private struct OrderButton: View {
   let word: String
   var isPrimary = true
   let action: () -> Void
   var body: some View {
-    Button(action: action) {
+    let height = isPrimary ? Layout.mainButtonHeight : Layout.controlHeight
+    return Button(action: action) {
       Text(word).textSize(.row).fontWeight(isPrimary ? .semibold : .regular)
         .foregroundStyle(isPrimary ? Color.chartBackground : Color.quietText)
-        .frame(
-          maxWidth: .infinity,
-          minHeight: isPrimary ? Layout.mainButtonHeight : Layout.controlHeight
-        )
+        .frame(maxWidth: .infinity, minHeight: height)
         .background(isPrimary ? Color.mainText : .clear, in: .rect(cornerRadius: Layout.corner))
         .contentShape(.rect)
     }
   }
 }
-
 private struct Spinner: View {
   let colour: Color
   let spins: Bool
   @State private var angle = 0.0
+  private var size: CGFloat { Layout.orderRow - Layout.tradeButtonGap }
   var body: some View {
     Circle().trim(from: 0, to: 0.75).stroke(colour, lineWidth: Layout.underline)
-      .frame(width: Layout.spinnerSize, height: Layout.spinnerSize)
+      .frame(width: size, height: size)
       .rotationEffect(.degrees(angle))
       .onAppear { if spins { withAnimation(Motion.spinner) { angle = 360 } } }
   }

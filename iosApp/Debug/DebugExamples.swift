@@ -21,7 +21,10 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket, confirm: confirmStep
+        ticket: ticket, confirm: confirmStep,
+        placingFixed: screen == .confirmPlacing
+          ? false
+          : screen == .confirmPlacingHide ? true : nil
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
@@ -32,12 +35,12 @@
       switch screen {
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
         .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
-        .confirmPlacing:
+        .confirmPlacing, .confirmPlacingHide, .confirmMinimum:
         example(portfolio: fresh, card: live)
       case .confirmMoved:
         example(portfolio: fresh, card: moved)
-      case .ticketNotLive, .ticketNotLiveShare, .confirmMinimum, .confirmNotLive:
-        example(portfolio: saved, card: old)
+      case .ticketNotLive, .ticketNotLiveShare, .confirmNotLive:
+        example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
       case .bitcoinNoData:
         example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
       case .bitcoinFalling:
@@ -135,13 +138,13 @@
           problem: ConfirmProblem(kind: .short, missing: "$0.10"))
       case .confirmMinimum:
         confirm(
-          .buy, about("+0.00009789 BTC"), exact("-$5.00"), market: old, on: false,
+          .buy, about("+0.00009789 BTC"), exact("-$5.00"), market: live, on: false,
           problem: ConfirmProblem(kind: .underMinimum, missing: ""))
       case .confirmNotLive:
         confirm(
           .buy, TicketNumberNoNumber.shared, exact("-$500.00"), market: old, on: false,
           problem: ConfirmProblem(kind: .priceNotLive, missing: ""))
-      case .confirmPlacing:
+      case .confirmPlacing, .confirmPlacingHide:
         confirm(
           .buy, about("+0.00978951 BTC"), exact("-$500.00"),
           usd: exact("$9,500.00"), btc: about("0.00978951 BTC"),

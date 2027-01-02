@@ -14,16 +14,22 @@ enum OrderWords {
   static let hide = "Hide"
   static let priceMoved = "Price moved"
   static let underMinimumConfirm = "This order is now under $5. Raise the amount."
-  static let gettingLive = "Getting the live price…"
   static let canConfirmWhenBack = "You can confirm when it’s back."
+  static let priceJustMoved = "Price just moved"
+  static let underMinimumRejected = "The order fell under $5. Nothing was traded."
   static let tooSmallRejected = "The amount is now too small. Nothing was traded."
+  static let connectionDropped = "Connection dropped"
+  static let connectionLine = "Nothing was traded. Try again soon."
+  static let orderFailed = "Order didn’t go through"
+  static let saveFailedLine = "Nothing was traded. Please try again."
+  static let checkOrder = "Let’s check this order"
+  static let unknownLine = "We’re not sure it was saved."
+  static let changeAmount = "Change amount"
+  static let checkNow = "Check now"
   static let noValue = "--"
   static let done = "Done"
   static let buyFilled = "Buy order filled"
   static let sellFilled = "Sell order filled"
-  static let orderFailed = "Order didn’t go through"
-
-  static func shortConfirm(_ missing: String) -> String {
-    "You’re \(missing) short. Lower the amount or wait."
-  }
+  static func shortAsk(_ m: String) -> String { "You’re \(m) short. Lower the amount or wait." }
+  static func shortFail(_ m: String) -> String { "You’re \(m) short. Nothing was traded." }
 }

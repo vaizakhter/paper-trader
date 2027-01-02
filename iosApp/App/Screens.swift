@@ -11,6 +11,7 @@ struct Screens: View {
   var ticket: TicketState?
   var confirm: ConfirmView?
   var end: OrderEnd? = nil
+  var placingFixed: Bool?
   var trader: PaperTrader?
 
   var body: some View {
@@ -25,7 +26,7 @@ struct Screens: View {
         BitcoinScreen(
           card: state.card, chart: state.chart, chooseTab: chooseTab,
           canTrade: !(state.portfolio is PortfolioFailed), ticket: ticket, confirm: confirm,
-          end: end, trader: trader)
+          end: end, placingFixed: placingFixed, trader: trader)
       }
     }
   }

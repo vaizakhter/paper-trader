@@ -6,6 +6,7 @@ struct TicketSheet: View {
   let trader: PaperTrader?
   @State private var text: String
   @State private var edits = 0
+  @State private var partsHeight = CGFloat.infinity
   @FocusState private var isTyping: Bool
   @Namespace private var highlight
   @Environment(\.dynamicTypeSize) private var textSize
@@ -21,20 +22,18 @@ struct TicketSheet: View {
     VStack(spacing: Layout.sheetGap) {
       // The parts scroll when they do not fit, and the button stays below them (F-54). With
       // ViewThatFits here, Xcode's audit of Dynamic Type fails.
-      FittedScroll { parts }
+      ScrollView {
+        parts.onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          partsHeight = $0
+        }
+      }
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: partsHeight)
       orderButton
     }
-    .padding(.vertical, Layout.cardPadding)
-    .contentWidth()
-    .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin)
-    .background {
-      UnevenRoundedRectangle(
-        topLeadingRadius: Layout.sheetCorner, topTrailingRadius: Layout.sheetCorner
-      )
-      .fill(Color.sheet.shadow(.drop(color: .line, radius: 1)))
-      .ignoresSafeArea(edges: .bottom)
-    }
-    .frame(maxWidth: .infinity)
+    .sheetChrome()
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
     .sensoryFeedback(.impact(weight: .light), trigger: state.share)
     .onChange(of: Self.digits(of: state.field)) { _, new in
@@ -108,8 +107,8 @@ struct TicketSheet: View {
         .frame(minHeight: Layout.controlHeight)
         .background {
           if isChosen {
-            let shape = RoundedRectangle(cornerRadius: Layout.corner).fill(fill)
-            if slide { shape.matchedGeometryEffect(id: "side", in: highlight) } else { shape }
+            RoundedRectangle(cornerRadius: Layout.corner).fill(fill)
+              .matchedGeometryEffect(id: slide ? "side" : word, in: highlight)
           }
         }
         .contentShape(.rect)

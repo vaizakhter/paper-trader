@@ -9,6 +9,7 @@ struct BitcoinScreen: View {
   let ticket: TicketState?
   let confirm: ConfirmView?
   let end: OrderEnd?
+  let placingFixed: Bool?
   let trader: PaperTrader?
   @State private var bottomInset: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,12 +69,11 @@ struct BitcoinScreen: View {
   }
 
   private var hasSheet: Bool { ticket != nil || confirm != nil || end != nil }
-
   private var stepKind: Int { confirm != nil ? 1 : end == nil ? 0 : 2 }
 
   @ViewBuilder private var sheet: some View {
     if let confirm {
-      ConfirmSheet(step: confirm, trader: trader)
+      ConfirmSheet(step: confirm, trader: trader, placingFixed: placingFixed)
         .transition(reduceMotion ? .identity : Motion.asymmetricConfirm)
         .sheetChrome()
     } else if let end {
