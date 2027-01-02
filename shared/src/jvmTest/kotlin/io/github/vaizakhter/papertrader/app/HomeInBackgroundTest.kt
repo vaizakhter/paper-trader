@@ -185,7 +185,16 @@ class HomeInBackgroundTest {
         val region = Region('.', ',', 3, 3, clock24 = true, offsetAt = { 0.hours })
         phone.time = Instant.parse("2026-12-31T14:32:00Z")
         val ledger = testLedger(phone)
-        return PaperTrader(ledger, livePrice, phone.clock, region, dispatcher, awakeFor::add) {}
+        val chart = testChart(livePrice, network, dispatcher, phone.clock)
+        return PaperTrader(
+            ledger,
+            livePrice,
+            chart,
+            phone.clock,
+            region,
+            dispatcher,
+            awakeFor::add,
+        ) {}
     }
 
     // `runTest` never ends while an app keeps retrying, so a failed test must close its app too.

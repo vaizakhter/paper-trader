@@ -15,6 +15,7 @@
     var body: some View {
       HomeScreen(
         state: state,
+        candles: candles,
         isQuestionOpen: Binding(
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }))
     }
@@ -24,7 +25,7 @@
       switch screen {
       case .newUser:
         example(portfolio: fresh, card: live)
-      case .inProfit:
+      case .inProfit, .candlesLoading, .noCandles:
         example(portfolio: profit, card: live)
       case .atALoss:
         example(
@@ -56,6 +57,14 @@
         example(portfolio: saved, card: card(PriceStatusBusy(left: 0), retryTime: "14:35"))
       }
     }
+
+    private var candles: HomeCandles {
+      if screen == .candlesLoading { return HomeCandlesLoading.shared }
+      if screen == .noCandles { return HomeCandlesNothing.shared }
+      return HomeCandlesShown(newest: Self.newest)
+    }
+
+    private static let newest = SteadyCandlesKt.exampleCandles(count: 20)
 
     private func example(portfolio: Portfolio, card: PriceCard) -> HomeState {
       HomeState(portfolio: portfolio, card: card, startingBalance: "$10,000")

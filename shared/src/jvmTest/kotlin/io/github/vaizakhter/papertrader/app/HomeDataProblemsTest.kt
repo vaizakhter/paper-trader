@@ -176,7 +176,9 @@ private class ProblemsApp(
                 override fun now() = START + clockJump + test.testScheduler.currentTime.milliseconds
             }
         val region = Region('.', ',', 3, 3, clock24 = true, offsetAt = { 0.hours })
-        paperTrader = PaperTrader(testLedger(phone), livePrice, clock, region, dispatcher) {}
+        val chart = testChart(livePrice, network, dispatcher, clock)
+        paperTrader =
+            PaperTrader(testLedger(phone), livePrice, chart, clock, region, dispatcher) {}
         test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
             paperTrader.home.collect { if (seen.lastOrNull() != it.portfolio) seen += it.portfolio }
         }

@@ -1,5 +1,7 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.chart.BinanceCandleSource
+import io.github.vaizakhter.papertrader.chart.CandleSource
 import io.github.vaizakhter.papertrader.price.BinanceSocket
 import io.github.vaizakhter.papertrader.price.Network
 import io.github.vaizakhter.papertrader.price.PhoneNetwork
@@ -17,7 +19,13 @@ fun createPaperTrader(): PaperTrader {
             network.close()
             client.close()
         }
-    return joinParts(IosDatabaseFiles(), BinanceSocket(client), network, connections)
+    return joinParts(
+        IosDatabaseFiles(),
+        BinanceSocket(client),
+        network,
+        BinanceCandleSource(client),
+        connections,
+    )
 }
 
 @OptIn(ExperimentalObjCRefinement::class)
@@ -27,6 +35,13 @@ fun createPaperTrader(
     databaseName: String,
     socket: Socket,
     network: Network,
+    candles: CandleSource,
     connections: AutoCloseable,
 ): PaperTrader =
-    joinParts(IosDatabaseFiles(databaseName, databaseFolder), socket, network, connections)
+    joinParts(
+        IosDatabaseFiles(databaseName, databaseFolder),
+        socket,
+        network,
+        candles,
+        connections,
+    )

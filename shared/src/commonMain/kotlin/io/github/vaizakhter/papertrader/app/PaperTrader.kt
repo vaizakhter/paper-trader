@@ -1,5 +1,6 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.chart.ChartData
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.timeText
@@ -13,19 +14,26 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+
+private val TIME_BETWEEN_REDRAWS = 250.milliseconds
 
 class PaperTrader internal constructor(
     private val ledger: Ledger,
     private val livePrice: LivePrice,
+    private val chart: ChartData,
     private val clock: Clock,
     private var region: Region,
     dispatcher: CoroutineDispatcher,
@@ -42,11 +50,21 @@ class PaperTrader internal constructor(
     private var newestPrice: LastPrice? = null
     private var triedToSaveAt: Instant? = null
     private var isOpeningStarted = false
+    private var isOpened = false
+    private var isInForeground = false
     private val mutableHome = MutableStateFlow(homeState())
     val home: StateFlow<HomeState> = mutableHome.asStateFlow()
+    private val mutableCandles = MutableStateFlow<HomeCandles>(HomeCandles.Loading)
+    val homeCandles: StateFlow<HomeCandles> = mutableCandles.asStateFlow()
 
     init {
         scope.launch { livePrice.shown.collect(::take) }
+        scope.launch {
+            combine(chart.state, chart.candles, ::homeCandles).conflate().collect {
+                mutableCandles.value = it
+                delay(TIME_BETWEEN_REDRAWS)
+            }
+        }
         scope.launch {
             ledger.wallet.collect {
                 portfolio = next(portfolio, PortfolioEvent.WalletChanged)
@@ -63,16 +81,22 @@ class PaperTrader internal constructor(
 
     fun enterForeground() {
         scope.launch {
+            isInForeground = true
             oneMoveAtATime.withLock { livePrice.enterForeground() }
+            showChart()
             if (isOpeningStarted) return@launch
             isOpeningStarted = true
             opened(ledger.open())
+            isOpened = true
+            showChart()
         }
     }
 
     fun enterBackground() {
         val leaving =
             scope.launch {
+                isInForeground = false
+                chart.hide()
                 oneMoveAtATime.withLock {
                     save()
                     livePrice.enterBackground()
@@ -97,10 +121,16 @@ class PaperTrader internal constructor(
     }
 
     fun close(): Job {
+        chart.hide()
         livePrice.enterBackground()
         scope.cancel()
         network.close()
         return ledger.close()
+    }
+
+    // The saved candles can only be read once the database is open (C-4).
+    private fun showChart() {
+        if (isOpened && isInForeground) chart.show()
     }
 
     private fun reopen(

@@ -3,6 +3,7 @@ enum HomeWords {
   static let usd = "US dollars"
   static let btc = "Bitcoin"
   static let market = "BTC/USD"
+  static let noPrice = "--"
   static let up = "▲"
   static let down = "▼"
 

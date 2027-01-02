@@ -4,22 +4,29 @@ import SwiftUI
 struct RunningApp: View {
   let paperTrader: PaperTrader
   @State private var home: HomeState
+  @State private var candles: HomeCandles
   @State private var isQuestionOpen = false
   @Environment(\.scenePhase) private var scenePhase
 
   init(paperTrader: PaperTrader) {
     self.paperTrader = paperTrader
     _home = State(initialValue: paperTrader.home.value)
+    _candles = State(initialValue: paperTrader.homeCandles.value)
   }
 
   var body: some View {
     HomeScreen(
-      state: home, isQuestionOpen: $isQuestionOpen,
+      state: home, candles: candles, isQuestionOpen: $isQuestionOpen,
       tryAgain: { paperTrader.tryAgain() }, startFresh: { paperTrader.startFresh() }
     )
     .task {
       for await newState in paperTrader.home {
         home = newState
+      }
+    }
+    .task {
+      for await newCandles in paperTrader.homeCandles {
+        candles = newCandles
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in

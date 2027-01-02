@@ -12,6 +12,9 @@ private const val SPACE_SHARE = 0.06
 private const val FLAT_RANGE_SHARE = 0.001
 private const val MOST_LINES = 5
 private const val CANDLES_BESIDE = 2
+private const val SMALL_WIDTH = 88.0
+private const val SMALL_HEIGHT = 44.0
+internal const val SMALL_CANDLES = 20
 
 data class ChartSize(
     val width: Double,
@@ -89,6 +92,17 @@ fun placeChart(
         volumeBottom = volumeBottom,
     )
 }
+
+fun placeSmallCandles(
+    newest: List<CandleUpdate>,
+    pixel: Double,
+): ChartPlaces? =
+    placeChart(
+        candles = newest,
+        window = ChartWindow(first = 0.0, zoom = SMALL_CANDLES.toDouble()),
+        size = ChartSize(SMALL_WIDTH, SMALL_HEIGHT / CANDLES_SHARE, pixel),
+        live = null,
+    )
 
 private class PriceScale(
     visible: List<CandleUpdate>,

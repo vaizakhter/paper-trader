@@ -14,6 +14,8 @@
     case waiting = "Price status, waiting"
     case offline = "Price status, offline"
     case busy = "Price status, busy"
+    case candlesLoading = "Small candles, loading"
+    case noCandles = "Small candles, failed"
 
     static let launchArgument = "debugScreen"
 

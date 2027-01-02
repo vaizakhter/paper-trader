@@ -16,6 +16,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
+import kotlin.time.Clock
 
 private const val DATABASE = "debug.sqlite"
 
@@ -32,7 +33,14 @@ suspend fun restartApp(
     if (scenario == null) return createPaperTrader()
     withContext(Dispatchers.IO) { prepareDatabase(scenario) }
     val price = SteadyPrice(Dispatchers.Default)
-    return createPaperTrader(folder, DATABASE, price.socket, FakeNetwork(), price)
+    return createPaperTrader(
+        databaseFolder = folder,
+        databaseName = DATABASE,
+        socket = price.socket,
+        network = FakeNetwork(),
+        candles = SteadyCandles(Clock.System),
+        connections = price,
+    )
 }
 
 @OptIn(ExperimentalForeignApi::class)

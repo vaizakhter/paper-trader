@@ -126,7 +126,7 @@ final class ScreenTests: XCTestCase {
     let price = "BTC USD, 51,075 dollars"
     return switch screen {
     case .newUser: new + ["\(price), live"]
-    case .inProfit, .falling: profit + ["\(price), live"]
+    case .inProfit, .falling, .candlesLoading, .noCandles: profit + ["\(price), live"]
     case .atALoss:
       [
         "Practice portfolio, 9,992 dollars 05, down 7 dollars 95 since start", dollars,
@@ -157,7 +157,7 @@ final class ScreenTests: XCTestCase {
     let live = ["BTC/USD", "Live", "$51,075.05 ▲"]
     return switch screen {
     case .newUser: new + live
-    case .inProfit: profit + live
+    case .inProfit, .candlesLoading, .noCandles: profit + live
     case .falling: profit + ["BTC/USD", "Live", "$51,075.05 ▼"]
     case .atALoss:
       [
@@ -165,7 +165,7 @@ final class ScreenTests: XCTestCase {
         "Bitcoin", "0.00963391 BTC",
       ] + live
     case .notLive: saved + ["BTC/USD", "Reconnecting", "$51,075.05"]
-    case .noPriceYet: new + ["BTC/USD", "Connecting", " "]
+    case .noPriceYet: new + ["BTC/USD", "Connecting", "--"]
     case .opening, .cannotOpen, .doesNotMatch, .question: live
     case .waiting: saved + ["BTC/USD", "Waiting", "$51,075.05"]
     case .offline: saved + ["BTC/USD", "Offline", "$51,075.05"]

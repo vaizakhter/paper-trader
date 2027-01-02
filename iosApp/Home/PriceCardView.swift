@@ -3,8 +3,28 @@ import SwiftUI
 
 struct PriceCardView: View {
   let card: PriceCard
+  let candles: HomeCandles
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
+    let layout =
+      textSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+    layout {
+      texts.frame(maxWidth: .infinity, alignment: .leading)
+      SmallCandles(candles: candles)
+        .opacity(card.status is PriceStatusLive ? 1 : Layout.notLiveChartOpacity)
+    }
+    .padding(Layout.cardPadding)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.sheet, in: .rect(cornerRadius: Layout.corner))
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(
+      SpokenWords.item(
+        SpokenWords.market, card.spokenDollars.map { SpokenWords.usd($0) }, status.spoken))
+  }
+
+  private var texts: some View {
     VStack(alignment: .leading, spacing: 2) {
       OneOrTwoLines {
         Text(HomeWords.market).textSize(.row).fontWeight(.semibold)
@@ -19,18 +39,10 @@ struct PriceCardView: View {
         .textSize(.row)
         .oneLineNumber()
     }
-    .padding(Layout.cardPadding)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.sheet, in: .rect(cornerRadius: Layout.corner))
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(
-      SpokenWords.item(
-        SpokenWords.market, card.spokenDollars.map { SpokenWords.usd($0) }, status.spoken))
   }
 
-  /// Without a price, an empty text keeps the card as high as it will be.
   private var price: Text {
-    let price = Text(card.price ?? " ").foregroundStyle(priceColour)
+    let price = Text(card.price ?? HomeWords.noPrice).foregroundStyle(priceColour)
     return switch card.direction {
     case .up: Text("\(price) \(Text(HomeWords.up).foregroundStyle(Color.buy))")
     case .down: Text("\(price) \(Text(HomeWords.down).foregroundStyle(Color.sell))")

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeScreen: View {
   let state: HomeState
+  let candles: HomeCandles
   @Binding var isQuestionOpen: Bool
   var tryAgain: () -> Void = {}
   var startFresh: () -> Void = {}
@@ -11,7 +12,7 @@ struct HomeScreen: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         portfolio
-        PriceCardView(card: state.card)
+        PriceCardView(card: state.card, candles: candles)
           .padding(.top, 14)
         #if DEBUG_TOOLS
           DebugRow()

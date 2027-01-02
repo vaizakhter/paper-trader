@@ -147,13 +147,14 @@ final class DebugPageTests: XCTestCase {
     case .atALoss: ["$9,992.05", "▼ $7.95 since start", "0.00963391 BTC", "Live"]
     case .notLive: ["$10,009.73", "as of 14:32", "$51,075.05", "Reconnecting"]
     case .opening: ["Practice portfolio", "$51,075.05 ▲", "Live"]
-    case .noPriceYet: ["$10,000.00", "$0.00 since start", "Connecting"]
+    case .noPriceYet: ["$10,000.00", "$0.00 since start", "--", "Connecting"]
     case .cannotOpen, .question: ["Couldn’t open your data", "Nothing was deleted.", "Live"]
     case .doesNotMatch: ["Let’s check your data", "Nothing was deleted.", "Live"]
     case .falling: ["$51,075.05 ▼", "Live"]
     case .waiting: ["as of 14:32", "Waiting"]
     case .offline: ["as of 14:32", "Offline"]
     case .busy: ["as of 14:32", "Retry 14:35"]
+    case .candlesLoading, .noCandles: ["BTC/USD", "$51,075.05 ▲", "Live"]
     }
   }
 }

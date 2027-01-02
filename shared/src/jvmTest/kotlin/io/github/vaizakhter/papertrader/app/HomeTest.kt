@@ -483,8 +483,9 @@ private class App(
                 Random(1),
                 "btcusdt",
             )
+        val chart = testChart(livePrice, online, dispatcher, clock)
         paperTrader =
-            PaperTrader(testLedger(phone), livePrice, clock, REGION, dispatcher) {}
+            PaperTrader(testLedger(phone), livePrice, chart, clock, REGION, dispatcher) {}
         test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
             paperTrader.home.collect { seen += it }
         }

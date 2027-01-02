@@ -1,5 +1,7 @@
 package io.github.vaizakhter.papertrader.app
 
+import io.github.vaizakhter.papertrader.chart.CandleReply
+import io.github.vaizakhter.papertrader.chart.CandleSource
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.price.Network
 import io.github.vaizakhter.papertrader.price.Socket
@@ -47,7 +49,7 @@ class LeavingTheAppTest {
     @Test
     fun `F-25 X-8 the newest price is in the file after the app left and disconnected`() =
         runBlocking {
-            val app = joinParts(files, OneSocket(), AlwaysOnline, AutoCloseable {})
+            val app = joinParts(files, OneSocket(), AlwaysOnline, NoCandles, AutoCloseable {})
             app.enterForeground()
             withTimeout(10.seconds) {
                 app.home.first { it.portfolio is Portfolio.Ready }
@@ -94,4 +96,8 @@ class LeavingTheAppTest {
                 }
             }
     }
+}
+
+private object NoCandles : CandleSource {
+    override suspend fun get(address: String): CandleReply = CandleReply.Failed
 }
