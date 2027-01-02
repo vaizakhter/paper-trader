@@ -44,12 +44,17 @@ MUST: The body is 70% of its slot and never under 1 pixel wide or 1 pixel tall, 
 
 ### Requirement: C-19 Round numbers on the price scale
 
-MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), and shows 2 to 5 lines: use the smallest step that gives at most 5. It fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range.
+MUST: The price scale uses round numbers (steps of 1, 2 or 5 times a power of ten, such as 500 or 1,000), and shows 2 to 5 lines: use the smallest step that gives at most 5. It fits the highest and lowest candle on screen, plus 6% space. If all prices are equal, use 0.1% of the price as the range. The labels show cents only when the step is under $1.
 
 #### Scenario: Round numbers on the price scale
 
 - **WHEN** visible prices run from $71,480 to $74,210
 - **THEN** 72,000, 73,000 and 74,000 show, with 6% space, because steps of 500 would give 6 lines
+
+#### Scenario: Steps under $1
+
+- **WHEN** visible prices run from $71,480.10 to $71,481.30
+- **THEN** the labels show cents, such as 71,480.50
 
 ### Requirement: C-20 Live price line
 
@@ -71,12 +76,17 @@ MUST: Volume bars match their candle's colour and are scaled to the largest volu
 
 ### Requirement: C-22 Time labels
 
-MUST: Time labels use the phone's time zone and never overlap. Show the date where the day changes. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
+MUST: Time labels use the phone's time zone and never overlap. They stand at round times: steps of 5, 10, 15 or 30 minutes, 1, 2, 3, 6 or 12 hours, or 1, 2, 5, 10, 20 or 50 days. Use the smallest step that fits at most 5 times on the screen and leaves room for each label, so about 4 show. If no candle starts at a round time, the next candle has the label, with its own time. With steps under a day, show the date where the day changes. With steps of days, every label is a date. A time that would touch a date is left out, and so is a label that would be cut off at the side. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
 
 #### Scenario: Time labels
 
 - **WHEN** the 15m chart crosses midnight
 - **THEN** the date shows there and no labels overlap
+
+#### Scenario: Round times
+
+- **WHEN** the 15m chart shows 50 candles on an iPhone
+- **THEN** the labels are 3 hours apart, such as 06:00, 09:00 and 12:00
 
 ### Requirement: C-23 No blank space for gaps
 
@@ -107,7 +117,7 @@ MUST: Live updates redraw at most 4 times a second. Gestures redraw at full spee
 
 ### Requirement: C-38 The information line
 
-MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars. The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
+MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars. On 1h and 4h the date stands before the time, such as "3 Jan 2027, 04:00". On 1d only the UTC date shows (C-22). The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
 
 #### Scenario: The information line
 
@@ -145,7 +155,7 @@ MUST: Swipe left or right: Move through the candles and stop at both ends. After
 
 ### Requirement: C-27 Hold for the crosshair
 
-MUST: Press and hold for 0.3 s: Show a crosshair with open, high, low, close and time. Moving the finger moves the crosshair. It disappears on release.
+MUST: Press and hold for 0.3 s: Show a crosshair with open, high, low, close and time. Moving the finger moves the crosshair. It disappears on release. While it shows, a new candle does not move the view (C-29).
 
 #### Scenario: Hold for the crosshair
 
@@ -163,12 +173,22 @@ MUST: "Latest" button: Shown only when the newest candle is off screen. Moves ba
 
 ### Requirement: C-29 New candles do not move the view
 
-MUST: If the newest candle is on screen, follow it. If the user has scrolled back, a new candle or a refresh must not move what they are looking at.
+MUST: If the newest candle is on screen, follow it. If the user has scrolled back, a new candle or a refresh must not move what they are looking at. While a finger moves or zooms the chart, holds the crosshair (C-27), or the chart glides (C-55), a new candle does not move the view either. When that stops, follow again if the view shows the newest candle, or the one that was newest when it began.
 
 #### Scenario: New candles do not move the view
 
 - **WHEN** the user has scrolled back and a new candle arrives
 - **THEN** the view does not move
+
+#### Scenario: A new candle during a glide
+
+- **WHEN** the newest candle is on screen, the chart glides, and a new candle arrives
+- **THEN** the view does not jump, and it follows the newest candle again when the glide stops
+
+#### Scenario: A new candle during the crosshair
+
+- **WHEN** the newest candle is on screen, the user holds the crosshair, and a new candle arrives
+- **THEN** the candles stay still under the finger, and the chart follows the newest candle again on release
 
 ### Requirement: C-30 Changing interval resets the view
 

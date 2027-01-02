@@ -20,7 +20,7 @@ This is the **Bitcoin screen**, opened from Home (F-83). From top to bottom. Do 
  | - - - - - - - - - - - -|        |       dashed line at the live price
  |                        | 72,000 |
  | volume bars            |        |
- | 10:00   12:00   14:00  |        |       time labels
+ | 09:00   12:00   15:00  |        |       time labels
  +------------------------+--------+
    1m   15m    1h    4h    1d   [full]     time tabs, chosen one underlined,
         ===                                then the full screen button (C-45)

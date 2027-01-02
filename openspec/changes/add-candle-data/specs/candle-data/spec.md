@@ -41,7 +41,7 @@ Why: A set and its time must always match.
 
 ### Requirement: C-4 Saved candles first, then fresh ones
 
-MUST: Show saved candles at once, then always fetch fresh ones. Never treat saved candles as current.
+MUST: Show saved candles as soon as they are read from the phone, then always fetch fresh ones. Never treat saved candles as current.
 
 Why: Instant chart, works offline, no expiry rules.
 
@@ -110,6 +110,7 @@ Start: `Hidden`.
 | Failed | - | Hidden | - | - | Loading / Refreshing | - | Loading | - |
 
 - `Loading / Refreshing`: `Refreshing` if this interval has saved candles, otherwise `Loading`.
+- After `Shown` or `IntervalChanged`, `Loading` may show briefly while the phone reads its saved candles. `Refreshing` follows if there are any.
 - `Retry` is the button or the automatic retry in C-15.
 - `Shown` is the app coming to the foreground. `Hide` is the app going to background. Moving between Home, the Bitcoin screen and Order history is neither.
 - `LiveCandle` is held in `Loading` and `Refreshing`, applied in `Ready`, and ignored in `Outdated` and `Failed`. The next good fetch already contains it, and holding it there would grow memory.

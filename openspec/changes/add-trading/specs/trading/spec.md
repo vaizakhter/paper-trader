@@ -435,6 +435,7 @@ The app MUST match everything below.
 |---|---|---|---|---|
 | `ConfirmOff` | Balance no longer enough | Price moved | You’re $0.10 short. Lower the amount or wait. | Confirm off, Cancel |
 | `ConfirmOff` | Now under $5 | Price moved | This order is now under $5. Raise the amount. | Confirm off, Cancel |
+| `ConfirmOff` | Would now return less than 1 cent or 1 satoshi | Price moved | The amount is now too small. Nothing was traded. | Confirm off, Cancel |
 | `ConfirmOff` | Price not live | Getting the live price… | You can confirm when it’s back. | Confirm off, Cancel |
 | `Rejected` | Balance not enough at Confirm | Price just moved | You’re $0.10 short. Nothing was traded. | Change amount, Close |
 | `Rejected` | Under $5 at Confirm | Price just moved | The order fell under $5. Nothing was traded. | Change amount, Close |
@@ -510,7 +511,7 @@ The app MUST match everything below.
 | Not filled | Title from the states table (F-56) | Line from the same row | Swiped up. It does not leave by itself. | Opens that result screen |
 | Unknown | Let’s check this order | We’re not sure it was saved. | Tap only | Opens that result screen |
 
-The banner slides down from the top in 0.3 s and leaves the same way. It uses the success colour with a tick, or the Waiting colour with "!". With VoiceOver on, it is read out and stays until dismissed.
+The banner floats over the top of the screen, title included, and nothing below it moves. It slides down from the top in 0.3 s and leaves the same way. It uses the success colour with a tick, or the Waiting colour with "!". With VoiceOver on, it is read out and stays until dismissed.
 
 #### Scenario: Example
 
