@@ -18,10 +18,11 @@ class IosWiringTest {
     @Test
     fun `X-8 the app on iOS asks for time to save when it leaves`() {
         assertContains(codeOf("$iosMain/JoinParts.kt"), " keepAwakeFor = ::keepPhoneAwakeFor,")
-        assertContains(
-            codeOf("$iosMain/KeepPhoneAwake.kt"),
-            " NSProcessInfo.processInfo.performExpiringActivityWithReason(",
-        )
+        val code = codeOf("$iosMain/KeepPhoneAwake.kt")
+        assertContains(code, " NSProcessInfo.processInfo.performExpiringActivityWithReason(")
+        assertContains(code, " if (!isOver) { ")
+        assertContains(code, " job.invokeOnCompletion { dispatch_semaphore_signal(done) } ")
+        assertContains(code, " dispatch_semaphore_wait(done, end) ")
     }
 
     // In iOS, the source behind `TimeSource.Monotonic` also runs during sleep: P1 in
@@ -39,6 +40,10 @@ class IosWiringTest {
         assertContains(
             codeOf("iosApp/App/RunningApp.swift"),
             " case .active: paperTrader.readRegion() paperTrader.enterForeground() case ",
+        )
+        assertContains(
+            codeOf("$iosMain/PhoneRegion.kt"),
+            " NSTimeZone.resetSystemTimeZone() changeRegion(phoneRegion()) ",
         )
     }
 
