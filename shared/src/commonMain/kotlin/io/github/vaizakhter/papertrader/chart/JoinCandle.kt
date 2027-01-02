@@ -6,13 +6,15 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
+internal const val DAY_INTERVAL = "1d"
+
 private val LENGTHS =
     mapOf(
         "1m" to 1.minutes,
         "15m" to 15.minutes,
         "1h" to 1.hours,
         "4h" to 4.hours,
-        "1d" to 1.days,
+        DAY_INTERVAL to 1.days,
     )
 
 /** Null when candles are missing, so that they have to be fetched again. */
