@@ -29,11 +29,11 @@ class CrosshairTest {
     fun `C-27 C-38 the candle under the finger shows its time and prices in whole dollars`() {
         // Hour 75 after 31 Dec 2026 00:00 UTC is 3 Jan 03:00 UTC.
         assertEquals(
-            CrosshairTexts("2 Jan 2027, 10:00 PM", "$50,075", "$60,000", "$1,234", "$51,075"),
+            CrosshairTexts("2 Jan, 10:00 PM", "$50,075", "$60,000", "$1,234", "$51,075"),
             viewAt(50.0).crosshairTexts(size, unitedStates),
         )
         assertEquals(
-            CrosshairTexts("3 Jan 2027, 04:00", "$50.075", "$60.000", "$1.234", "$51.075"),
+            CrosshairTexts("3 Jan, 04:00", "$50.075", "$60.000", "$1.234", "$51.075"),
             viewAt(50.0).crosshairTexts(size, germany),
         )
     }
@@ -63,7 +63,7 @@ class CrosshairTest {
     }
 
     @Test
-    fun `C-38 only 1h and 4h show the date before the time`() {
+    fun `C-38 only 1h and 4h show the day before the time and no year`() {
         fun timeOn(interval: String): String? {
             val view = viewAt(50.0)
             val candles = view.candles.map { it.copy(interval = interval) }
@@ -71,8 +71,8 @@ class CrosshairTest {
         }
 
         assertEquals("04:00", timeOn("15m"))
-        assertEquals("3 Jan 2027, 04:00", timeOn("1h"))
-        assertEquals("3 Jan 2027, 04:00", timeOn("4h"))
+        assertEquals("3 Jan, 04:00", timeOn("1h"))
+        assertEquals("3 Jan, 04:00", timeOn("4h"))
     }
 
     @Test

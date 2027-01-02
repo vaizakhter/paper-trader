@@ -13,6 +13,7 @@ enum Layout {
   static let chartLineOpacity = 0.6
   static let volumeOpacity = 0.4
   static let notLiveChartOpacity = 0.45
+  static let smallestInformationLine = 0.5
 }
 
 extension View {

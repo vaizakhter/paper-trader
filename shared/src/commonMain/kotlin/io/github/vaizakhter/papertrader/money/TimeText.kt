@@ -19,8 +19,16 @@ fun dateText(
     at: Instant,
     region: Region,
 ): String {
-    val (year, month, day) = localIso(at, region).substringBefore('T').split('-')
-    return "${day.toInt()} ${MONTHS[month.toInt() - 1]} $year"
+    val year = localIso(at, region).substringBefore('-')
+    return "${dayText(at, region)} $year"
+}
+
+fun dayText(
+    at: Instant,
+    region: Region,
+): String {
+    val (_, month, day) = localIso(at, region).substringBefore('T').split('-')
+    return "${day.toInt()} ${MONTHS[month.toInt() - 1]}"
 }
 
 private fun onClock(

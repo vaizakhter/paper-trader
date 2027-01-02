@@ -4,6 +4,7 @@ import io.github.vaizakhter.papertrader.money.DOLLAR_SIGN
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.dateText
+import io.github.vaizakhter.papertrader.money.dayText
 import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.spokenUsd
 import io.github.vaizakhter.papertrader.money.timeText
@@ -48,7 +49,7 @@ private fun crosshairTime(
 ): String =
     when (candle.interval) {
         DAY_INTERVAL -> dateText(candle.start, region.copy(offsetAt = { Duration.ZERO }))
-        "1h", "4h" -> "${dateText(candle.start, region)}, ${timeText(candle.start, region)}"
+        "1h", "4h" -> "${dayText(candle.start, region)}, ${timeText(candle.start, region)}"
         else -> timeText(candle.start, region)
     }
 

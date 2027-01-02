@@ -137,7 +137,7 @@ class HomeChartTest {
     }
 
     @Test
-    fun `N-23 a closed app fetches nothing more`() =
+    fun `C-1 a closed app fetches nothing more`() =
         chartTest { app, _ ->
             source.onGet = { _, _ -> CandleReply.Failed }
             app.enterForeground()
