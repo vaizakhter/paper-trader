@@ -7,19 +7,30 @@ struct BitcoinScreen: View {
   let chooseTab: (TimeTab) -> Void
   let canTrade: Bool
   let ticket: TicketState?
+  let confirm: ConfirmView?
+  let end: OrderEnd?
+  let placingFixed: Bool?
   let trader: PaperTrader?
   @State private var bottomInset: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 0) {
-      if let ticket {
-        ticketHeader(ticket.market)
+      if hasSheet {
+        ticketHeader(card)
         // The place of the candles, which is the first thing to get smaller (F-54).
         Spacer(minLength: 0)
-        TicketSheet(state: ticket, trader: trader)
+        sheet
           .layoutPriority(1)
           .transition(.move(edge: .bottom))
+          .simultaneousGesture(
+            DragGesture().onEnded { value in
+              if value.translation.height > Layout.swipeDistance,
+                value.translation.height > abs(value.translation.width)
+              {
+                swipeDown()
+              }
+            })
       } else {
         priceRow
           .contentWidth()
@@ -39,9 +50,10 @@ struct BitcoinScreen: View {
       bottomInset = $0
     }
     .animation(
-      reduceMotion ? nil : .easeOut(duration: ticket == nil ? 0.28 : 0.48), value: ticket != nil
+      reduceMotion ? nil : hasSheet ? Motion.ticketOpen : Motion.ticketClose, value: hasSheet
     )
-    .toolbar(ticket == nil ? .automatic : .hidden, for: .navigationBar)
+    .animation(reduceMotion ? nil : Motion.step, value: stepKind)
+    .toolbar(hasSheet ? .hidden : .automatic, for: .navigationBar)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .principal) {
@@ -53,6 +65,31 @@ struct BitcoinScreen: View {
           .accessibilityLabel(SpokenWords.market)
           .accessibilityAddTraits(.isHeader)
       }
+    }
+  }
+
+  private var hasSheet: Bool { ticket != nil || confirm != nil || end != nil }
+  private var stepKind: Int { confirm != nil ? 1 : end == nil ? 0 : 2 }
+
+  @ViewBuilder private var sheet: some View {
+    if let confirm {
+      ConfirmSheet(step: confirm, trader: trader, placingFixed: placingFixed)
+        .transition(reduceMotion ? .identity : Motion.asymmetricConfirm)
+        .sheetChrome()
+    } else if let end {
+      ResultFallback(end: end, trader: trader).sheetChrome()
+    } else if let ticket {
+      TicketSheet(state: ticket, trader: trader)
+    }
+  }
+
+  private func swipeDown() {
+    if let confirm {
+      if confirm.isPlacing { trader?.hide() }
+    } else if let end {
+      if end.isFilled { trader?.closeOrder() }
+    } else {
+      trader?.closeTicket()
     }
   }
 

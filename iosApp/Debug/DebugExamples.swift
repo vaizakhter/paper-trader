@@ -21,7 +21,10 @@
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
           get: { isBitcoinOpen }, set: { isBitcoinOpen = screen.isBitcoin && $0 }),
-        ticket: ticket
+        ticket: ticket, confirm: confirmStep,
+        placingFixed: screen == .confirmPlacing
+          ? false
+          : screen == .confirmPlacingHide ? true : nil
       )
       // The system's Back button cannot be turned off, so the screen opens again (F-89).
       .onChange(of: isBitcoinOpen) { isBitcoinOpen = screen.isBitcoin }
@@ -31,9 +34,12 @@
     private var state: HomeState {
       switch screen {
       case .bitcoinLive, .ticketBuy, .ticketSell, .ticketReady, .ticketWhole, .ticketUnderMinimum,
-        .ticketNotEnough, .ticketTooSmall, .ticketNothing:
-        example(portfolio: profit, card: live)
-      case .ticketNotLive, .ticketNotLiveShare:
+        .ticketNotEnough, .ticketTooSmall, .ticketNothing, .confirmBuy, .confirmSell,
+        .confirmPlacing, .confirmPlacingHide, .confirmMinimum:
+        example(portfolio: fresh, card: live)
+      case .confirmMoved:
+        example(portfolio: fresh, card: moved)
+      case .ticketNotLive, .ticketNotLiveShare, .confirmNotLive:
         example(portfolio: saved, card: card(PriceStatusReconnecting.shared))
       case .bitcoinNoData:
         example(portfolio: PortfolioFailed(problem: .cannotOpen), card: live)
@@ -116,6 +122,51 @@
       }
     }
 
+    private var confirmStep: ConfirmView? {
+      switch screen {
+      case .confirmBuy:
+        confirm(
+          .buy, about("+0.00978951 BTC"), exact("-$500.00"),
+          usd: exact("$9,500.00"), btc: about("0.00978951 BTC"))
+      case .confirmSell:
+        confirm(
+          .sell, exact("-0.00500000 BTC"), about("+$255.37"),
+          usd: about("$9,755.37"), btc: exact("0.00478951 BTC"))
+      case .confirmMoved:
+        confirm(
+          .buy, exact("+0.01000000 BTC"), about("-$510.90"), market: moved, on: false,
+          problem: ConfirmProblem(kind: .short, missing: "$0.10"))
+      case .confirmMinimum:
+        confirm(
+          .buy, about("+0.00009789 BTC"), exact("-$5.00"), market: live, on: false,
+          problem: ConfirmProblem(kind: .underMinimum, missing: ""))
+      case .confirmNotLive:
+        confirm(
+          .buy, TicketNumberNoNumber.shared, exact("-$500.00"), market: old, on: false,
+          problem: ConfirmProblem(kind: .priceNotLive, missing: ""))
+      case .confirmPlacing, .confirmPlacingHide:
+        confirm(
+          .buy, about("+0.00978951 BTC"), exact("-$500.00"),
+          usd: exact("$9,500.00"), btc: about("0.00978951 BTC"),
+          market: card(PriceStatusLive.shared), on: false, placing: true)
+      default: nil
+      }
+    }
+    private func exact(_ text: String) -> TicketNumber { TicketNumberExact(text: text) }
+    private func about(_ text: String) -> TicketNumber { TicketNumberAbout(text: text) }
+    private var moved: PriceCard {
+      card(PriceStatusLive.shared, direction: .up, price: "$51,090.00")
+    }
+    private var old: PriceCard { card(PriceStatusReconnecting.shared) }
+    private func confirm(
+      _ side: Side, _ quantity: TicketNumber, _ total: TicketNumber,
+      usd: TicketNumber? = nil, btc: TicketNumber? = nil, market: PriceCard? = nil, on: Bool = true,
+      placing: Bool = false, problem: ConfirmProblem? = nil
+    ) -> ConfirmView {
+      ConfirmView(
+        side: side, market: market ?? live, quantity: quantity, total: total,
+        usdAfter: usd, btcAfter: btc, isConfirmOn: on, isPlacing: placing, problem: problem)
+    }
     private func ticket(
       _ side: Side, unit: AmountUnit = .usd, field: TicketNumber, result: TicketNumber,
       share: Share? = nil, isReady: Bool = false, problem: TicketProblem? = nil
@@ -175,9 +226,10 @@
     }
 
     private func card(
-      _ status: PriceStatus, direction: PriceDirection? = nil, retryTime: String? = nil
+      _ status: PriceStatus, direction: PriceDirection? = nil, retryTime: String? = nil,
+      price: String = "$51,075.05"
     ) -> PriceCard {
-      PriceCard(price: "$51,075.05", direction: direction, status: status, retryTime: retryTime)
+      PriceCard(price: price, direction: direction, status: status, retryTime: retryTime)
     }
   }
 #endif

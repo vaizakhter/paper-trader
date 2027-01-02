@@ -19,3 +19,18 @@ extension View {
     lineLimit(1).minimumScaleFactor(0.3)
   }
 }
+
+struct FittedScroll<Content: View>: View {
+  @ViewBuilder let content: Content
+  @State private var height = CGFloat.infinity
+  var body: some View {
+    ScrollView {
+      content.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        height = $0
+      }
+    }
+    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: height)
+  }
+}

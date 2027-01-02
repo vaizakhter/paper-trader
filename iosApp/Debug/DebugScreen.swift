@@ -30,6 +30,13 @@
     case ticketNotEnough = "Order ticket, buy, not enough"
     case ticketTooSmall = "Order ticket, sell, too small"
     case ticketNothing = "Order ticket, sell, nothing to spend"
+    case confirmBuy = "Confirm, buy"
+    case confirmSell = "Confirm, sell"
+    case confirmMoved = "Confirm, price moved"
+    case confirmMinimum = "Confirm, under $5"
+    case confirmNotLive = "Confirm, price not live"
+    case confirmPlacing = "Confirm, placing"
+    case confirmPlacingHide = "Confirm, placing with Hide"
 
     static let launchArgument = "debugScreen"
 
@@ -40,8 +47,15 @@
         .bitcoinLive, .bitcoinFalling, .bitcoinNotLive, .bitcoinNoPrice, .bitcoinBusy,
         .bitcoinNoData,
       ]
-      .contains(self) || isTicket
+      .contains(self) || isTicket || isOrder
     }
+
+    static let orderCases: [Self] = [
+      .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
+      .confirmPlacing, .confirmPlacingHide,
+    ]
+
+    var isOrder: Bool { Self.orderCases.contains(self) }
 
     var isTicket: Bool {
       [

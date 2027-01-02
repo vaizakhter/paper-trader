@@ -180,6 +180,9 @@ final class DebugPageTests: XCTestCase {
     case .ticketBuy, .ticketSell, .ticketReady, .ticketNotLive, .ticketNotLiveShare, .ticketWhole,
       .ticketUnderMinimum, .ticketNotEnough, .ticketTooSmall, .ticketNothing:
       ["BTC USD", "Market order"]
+    case .confirmBuy, .confirmSell, .confirmMoved, .confirmMinimum, .confirmNotLive,
+      .confirmPlacing, .confirmPlacingHide:
+      ["Confirm order", "Market"]
     }
   }
 }

@@ -90,6 +90,10 @@ class PaperTrader internal constructor(
     val ticket: StateFlow<TicketState?> = mutableTicket.asStateFlow()
     private val mutableOrder = MutableStateFlow<OrderStep?>(null)
     internal val order: StateFlow<OrderStep?> = mutableOrder.asStateFlow()
+    private val mutableConfirm = MutableStateFlow<ConfirmView?>(null)
+    val confirmStep: StateFlow<ConfirmView?> = mutableConfirm.asStateFlow()
+    private val mutableEnd = MutableStateFlow<OrderEnd?>(null)
+    val endStep: StateFlow<OrderEnd?> = mutableEnd.asStateFlow()
     private val mutableBanner = MutableStateFlow<OrderStep?>(null)
     internal val banner: StateFlow<OrderStep?> = mutableBanner.asStateFlow()
     private var sheetOpen = false
@@ -197,7 +201,7 @@ class PaperTrader internal constructor(
     fun chooseShare(share: Share) =
         changeTicket { ticket -> market()?.let { ticket?.choose(share, it.balances) } ?: ticket }
 
-    internal fun review() {
+    fun review() {
         scope.launch {
             if (entered == null || engine.state.value !is OrderState.Ready) return@launch
             engine.review()
@@ -206,11 +210,11 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun confirm() {
+    fun confirm() {
         engine.confirm()
     }
 
-    internal fun backToTicket() {
+    fun backToTicket() {
         scope.launch {
             val state = engine.state.value
             if (state is OrderState.Confirming || state is OrderState.ConfirmOff) {
@@ -227,7 +231,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun hide() {
+    fun hide() {
         scope.launch {
             val state = engine.state.value
             if (state is OrderState.Submitting && sheetOpen) {
@@ -240,7 +244,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun closeOrder() {
+    fun closeOrder() {
         scope.launch {
             if (mutableOrder.value != null && engine.state.value.isResult()) dismissResult()
         }
@@ -260,7 +264,7 @@ class PaperTrader internal constructor(
         }
     }
 
-    internal fun checkNow() {
+    fun checkNow() {
         scope.launch {
             if (engine.state.value !is OrderState.Unknown) return@launch
             database = next(database, DatabaseEvent.Retry)
@@ -400,6 +404,8 @@ class PaperTrader internal constructor(
             OrderState.Empty, is OrderState.Invalid, is OrderState.Blocked, is OrderState.Ready -> {
                 mutableOrder.value = null
                 mutableBanner.value = null
+                mutableConfirm.value = null
+                mutableEnd.value = null
             }
         }
     }
@@ -412,7 +418,11 @@ class PaperTrader internal constructor(
     ) {
         val card = home.value.card
         val shown =
-            if (isPlacing && price != null) card.copy(price = priceText(price, region)) else card
+            if (isPlacing && price != null) {
+                card.copy(price = priceText(price, region), direction = null)
+            } else {
+                card
+            }
         val stepBalances = if (isPlacing) engine.balancesAtConfirm else balances()
         mutableBanner.value = null
         mutableOrder.value =
@@ -430,6 +440,8 @@ class PaperTrader internal constructor(
                     region,
                 )
             }
+        mutableConfirm.value = (mutableOrder.value as? OrderStep.Confirm)?.let(::confirmView)
+        mutableEnd.value = null
     }
 
     private fun showResult(state: OrderState) {
@@ -437,6 +449,8 @@ class PaperTrader internal constructor(
             resultStep(state, balances(), engine.priceAtConfirm, market(), region) ?: return
         mutableOrder.value = if (sheetOpen) result else null
         mutableBanner.value = if (sheetOpen) null else result
+        mutableConfirm.value = null
+        mutableEnd.value = if (sheetOpen) orderEnd(result) else null
     }
 
     private fun livePriceNow(): Price? = shown.lastPrice.takeIf { shown.status == PriceStatus.Live }

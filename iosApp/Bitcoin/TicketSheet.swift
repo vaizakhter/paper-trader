@@ -8,7 +8,9 @@ struct TicketSheet: View {
   @State private var edits = 0
   @State private var partsHeight = CGFloat.infinity
   @FocusState private var isTyping: Bool
+  @Namespace private var highlight
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(state: TicketState, trader: PaperTrader?) {
     self.state = state
@@ -31,17 +33,7 @@ struct TicketSheet: View {
       .frame(maxHeight: partsHeight)
       orderButton
     }
-    .padding(.vertical, Layout.cardPadding)
-    .contentWidth()
-    .frame(maxWidth: Layout.contentWidth + 2 * Layout.sideMargin)
-    .background {
-      UnevenRoundedRectangle(
-        topLeadingRadius: Layout.sheetCorner, topTrailingRadius: Layout.sheetCorner
-      )
-      .fill(Color.sheet.shadow(.drop(color: .line, radius: 1)))
-      .ignoresSafeArea(edges: .bottom)
-    }
-    .frame(maxWidth: .infinity)
+    .sheetChrome()
     .sensoryFeedback(.impact(weight: .light), trigger: state.side)
     .sensoryFeedback(.impact(weight: .light), trigger: state.share)
     .onChange(of: Self.digits(of: state.field)) { _, new in
@@ -63,8 +55,12 @@ struct TicketSheet: View {
       if state.problem == nil || state.problem == .priceNotLive {
         row(state.unit == .usd ? TicketWords.quantity : TicketWords.total, result)
       }
-      if let message { warning(message) }
+      if let message {
+        warning(message)
+          .transition(.opacity.combined(with: .offset(y: Motion.warningRise)))
+      }
     }
+    .animation(reduceMotion ? nil : Motion.warning, value: message)
   }
 
   private var topRow: some View {
@@ -75,6 +71,7 @@ struct TicketSheet: View {
       }
       .padding(Layout.segmentInset)
       .background(Color.field, in: .rect(cornerRadius: Layout.corner))
+      .animation(reduceMotion ? nil : Motion.highlight, value: state.side)
       Button {
         trader?.closeTicket()
       } label: {
@@ -90,14 +87,15 @@ struct TicketSheet: View {
   }
 
   private func sideButton(_ word: String, _ side: Side, fill: Color, ink: Color) -> some View {
-    segment(word, isChosen: state.side == side, fill: fill, ink: ink) {
+    segment(word, isChosen: state.side == side, fill: fill, ink: ink, slide: true) {
       send { $0.switchSide(side: side) }
     }
     .frame(maxWidth: .infinity)
   }
 
   private func segment(
-    _ word: String, isChosen: Bool, fill: Color, ink: Color, tap: @escaping () -> Void
+    _ word: String, isChosen: Bool, fill: Color, ink: Color, slide: Bool = false,
+    tap: @escaping () -> Void
   ) -> some View {
     Button(action: tap) {
       Text(word)
@@ -107,7 +105,12 @@ struct TicketSheet: View {
         .foregroundStyle(isChosen ? ink : .quietText)
         .frame(minWidth: Layout.controlHeight, maxWidth: .infinity)
         .frame(minHeight: Layout.controlHeight)
-        .background(isChosen ? fill : .clear, in: .rect(cornerRadius: Layout.corner))
+        .background {
+          if isChosen {
+            RoundedRectangle(cornerRadius: Layout.corner).fill(fill)
+              .matchedGeometryEffect(id: slide ? "side" : word, in: highlight)
+          }
+        }
         .contentShape(.rect)
     }
     .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -222,6 +225,7 @@ struct TicketSheet: View {
   private var orderButton: some View {
     // A tap does nothing until the order can be confirmed.
     Button {
+      trader?.review()
     } label: {
       Text(orderWords)
         .textSize(.row)
