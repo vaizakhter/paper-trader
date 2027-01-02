@@ -76,7 +76,7 @@ MUST: Volume bars match their candle's colour and are scaled to the largest volu
 
 ### Requirement: C-22 Time labels
 
-MUST: Time labels use the phone's time zone and never overlap. They stand at round times: steps of 5, 10, 15 or 30 minutes, 1, 2, 3, 6 or 12 hours, or 1, 2, 5, 10, 20 or 50 days. Use the smallest step that fits at most 5 times on the screen and leaves room for each label, so about 4 show. If no candle starts at a round time, the next candle has the label, with its own time. With steps under a day, show the date where the day changes. With steps of days, every label is a date. A time that would touch a date is left out, and so is a label that would be cut off at the side. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
+MUST: Time labels use the phone's time zone and never overlap. They stand at round times: steps of 5, 10, 15 or 30 minutes, 1, 2, 3, 6 or 12 hours, or 1, 2, 5, 10, 20 or 50 days. Use the smallest step that fits at most 5 times on the screen and leaves room for each label, so about 4 show. If no candle starts at a round time, the next candle has the label, with its own time. With steps under a day, show the date where the day changes. With steps of days, every label is a date, and the steps are counted from 1 January 1970, so a swipe never moves a label to another day. A time that would touch a date is left out, and so is a label that would be cut off at the side. The 1d chart shows UTC dates, because Binance's day starts at 00:00 UTC.
 
 #### Scenario: Time labels
 
@@ -117,7 +117,7 @@ MUST: Live updates redraw at most 4 times a second. Gestures redraw at full spee
 
 ### Requirement: C-38 The information line
 
-MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars. On 1h and 4h the date stands before the time, such as "3 Jan 2027, 04:00". On 1d only the UTC date shows (C-22). The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
+MUST: During a crosshair (C-27), one line at the top of the chart shows that candle's time, open, high, low and close in whole dollars, with the letters O, H, L and C: "14:00  O $50,075  H $60,000  L $49,234  C $51,075". On 1h and 4h the day stands before the time, without the year, such as "3 Jan, 04:00". On 1d only the UTC date shows, with the year (C-22). The text has the size of chart labels, and gets smaller where it does not fit, so nothing is cut. The large price stays live. The same line shows "Updated 14:32" and "Could not refresh" (3.2), only in `Refreshing` and `Outdated`. The crosshair wins if both apply.
 
 #### Scenario: The information line
 
@@ -164,12 +164,17 @@ MUST: Press and hold for 0.3 s: Show a crosshair with open, high, low, close and
 
 ### Requirement: C-28 The Latest button
 
-MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it.
+MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it. A new candle that arrives while a finger is on the chart does not show the button before the finger is lifted.
 
 #### Scenario: The Latest button
 
 - **WHEN** the newest candle is off screen and the user taps "Latest"
 - **THEN** the chart moves back to it and the button goes away
+
+#### Scenario: A new candle while a finger is on the chart
+
+- **WHEN** the newest candle is on screen, the user holds a finger on the chart, and a new candle arrives
+- **THEN** the "Latest" button does not show while the finger is down
 
 ### Requirement: C-29 New candles do not move the view
 

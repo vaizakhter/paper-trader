@@ -48,7 +48,7 @@ Why: Instant chart, works offline, no expiry rules.
 #### Scenario: Saved candles first, then fresh ones
 
 - **WHEN** the app opens with saved candles
-- **THEN** they show at once, marked with their time, and a fetch starts
+- **THEN** they show as soon as they are read, marked with their time, and a fetch starts
 
 ### Requirement: C-12 Late replies are dropped
 
