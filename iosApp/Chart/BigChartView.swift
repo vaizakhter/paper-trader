@@ -75,13 +75,15 @@ private struct ShownChart: View {
         WidestText(texts: drawing?.prices ?? [])
           .padding(.horizontal, Layout.priceGap)
       }
-      .overlay(alignment: .leading) {
+      .overlay {
         if let drawing {
-          CandleChart(places: drawing.places, isFaded: isFaded)
-            .frame(width: size.width)
-          ChartLabels(
-            places: drawing.places, prices: drawing.prices, times: drawing.times,
-            candlesWidth: size.width)
+          ZStack(alignment: .leading) {
+            CandleChart(places: drawing.places, isFaded: isFaded)
+              .frame(width: size.width)
+            ChartLabels(
+              places: drawing.places, prices: drawing.prices, times: drawing.times,
+              candlesWidth: size.width)
+          }
         }
       }
       .background { labelSamples }

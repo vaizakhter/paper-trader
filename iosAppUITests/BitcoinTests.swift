@@ -76,6 +76,43 @@ final class BitcoinTests: XCTestCase {
     }
   }
 
+  // The drawing of 3.3, and N-21: the candles start at the edge of the screen, and no candle is
+  // under the prices, which are at most 8 pt from the right edge.
+  func test33N21TheCandlesReachTheLeftEdgeAndLeaveRoomForThePrices() throws {
+    let app = openedApp(showing: .bitcoinLive)
+    let isDark = ProcessInfo.processInfo.environment["APPEARANCE"] == "dark"
+    // The bytes of a pixel are red, green, blue and opacity, and the last byte is the highest.
+    let candles: Set<UInt32> = isDark ? [0xFFA0_D92B, 0xFF6B_7AFF] : [0xFF58_7A0B, 0xFF2C_36C4]
+    let top = app.staticTexts["$51,075.05 ▲"].frame.maxY
+    let height = app.buttons["15 minutes"].frame.minY - top
+    let screen = XCUIScreen.main.screenshot().image
+    let strip = { (x: CGFloat) in
+      let area = CGRect(x: x, y: top, width: 10, height: height)
+        .applying(CGAffineTransform(scaleX: screen.scale, y: screen.scale))
+      let image = try XCTUnwrap(screen.cgImage?.cropping(to: area))
+      return try self.pixels(of: image, width: image.width, height: image.height)
+    }
+
+    XCTAssertFalse(candles.isDisjoint(with: try strip(0)))
+    XCTAssertTrue(candles.isDisjoint(with: try strip(app.frame.width - 30)))
+  }
+
+  // The "User sees" table of 3.2: Retry is there only when a load failed, and trading still works.
+  func test32EachStateOfTheChartHasItsWordsAndRetry() {
+    let rows: [(DebugScreen, text: String?, hasRetry: Bool)] = [
+      (.bitcoinLive, nil, false), (.chartLoading, nil, false),
+      (.chartRefreshing, "Updated 14:32", false),
+      (.chartOutdated, "Updated 14:32. Could not refresh.", true),
+      (.chartFailed, "Could not load the chart", true),
+    ]
+    for (screen, text, hasRetry) in rows {
+      let app = openedApp(showing: screen)
+      if let text { XCTAssertTrue(app.staticTexts[text].isHittable, text) }
+      XCTAssertEqual(app.buttons["Retry"].exists, hasRetry, screen.rawValue)
+      XCTAssertTrue(app.buttons["Buy"].isEnabled && app.buttons["Sell"].isEnabled)
+    }
+  }
+
   // At the largest text in landscape, the middle cannot fit.
   func test33OnlyTheMiddleScrollsAndPriceBuyAndSellStay() {
     let app = openedApp(
