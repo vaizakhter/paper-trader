@@ -77,6 +77,7 @@ private struct ChartFingers: ViewModifier {
       }
       .onEnded { finger in
         wasLifted = true
+        defer { startedOnChart = nil }
         guard startedOnChart == true else { return }
         glideStart = .now
         send(TouchEventLifted(pointsPerSecond: finger.velocity.width))
