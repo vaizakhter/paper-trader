@@ -34,6 +34,8 @@ sealed interface ChartTouch {
         override val newestAtStart: Instant,
         val newestAtPinch: Instant,
         val from: ChartWindow,
+        val startedBy: Double,
+        val by: Double,
     ) : Movement
 
     data class Gliding(
@@ -72,6 +74,8 @@ sealed interface TouchEvent {
 
     data object Stopped : TouchEvent
 
+    data object Cancelled : TouchEvent
+
     data object Latest : TouchEvent
 
     data object IntervalChanged : TouchEvent
@@ -109,8 +113,9 @@ fun nextView(
         is TouchEvent.Lifted -> view.lifted(event, size)
         is TouchEvent.Glided -> view.glided(event.milliseconds.milliseconds, size)
         TouchEvent.Stopped -> view.stopped()
+        TouchEvent.Cancelled -> if (view.touch is ChartTouch.Pinching) view else view.stopped()
         TouchEvent.Latest -> view.latest()
-        TouchEvent.IntervalChanged -> newestView(view.candles)
+        TouchEvent.IntervalChanged -> view.withNewInterval(view.candles)
         is TouchEvent.CandlesChanged -> view.withCandles(event.candles)
     }
 
@@ -186,9 +191,39 @@ private fun ChartView.pinched(pinch: TouchEvent.Pinched): ChartView {
                 newestAtStart = (touch as? ChartTouch.Movement)?.newestAtStart ?: newest,
                 newestAtPinch = newest,
                 from = window,
+                startedBy = 1.0,
+                by = pinch.by,
             )
     val end = indexOf(pinching.newestAtPinch) + 1
-    return copy(window = pinching.from.zoomed(pinch.by, pinch.startAt, end), touch = pinching)
+    return copy(
+        window = pinching.from.zoomed(pinch.by / pinching.startedBy, pinch.startAt, end),
+        touch = pinching.copy(by = pinch.by),
+    )
+}
+
+private fun ChartView.withNewInterval(after: List<CandleUpdate>): ChartView {
+    val view = newestView(after)
+    return when (touch) {
+        ChartTouch.Idle,
+        is ChartTouch.Gliding,
+        -> {
+            view
+        }
+
+        ChartTouch.Ignored,
+        is ChartTouch.Crosshair,
+        is ChartTouch.Scrolling,
+        -> {
+            view.copy(touch = ChartTouch.Ignored)
+        }
+
+        is ChartTouch.Pinching -> {
+            val newest = after.lastOrNull()?.start ?: return view
+            view.copy(
+                touch = ChartTouch.Pinching(newest, newest, view.window, touch.by, touch.by),
+            )
+        }
+    }
 }
 
 private fun ChartView.pinchEnded(): ChartView =
@@ -245,7 +280,7 @@ private fun ChartView.latest(): ChartView =
 private fun ChartView.withCandles(after: List<CandleUpdate>): ChartView {
     val interval = candles.firstOrNull()?.interval
     if (interval != null && after.isNotEmpty() && after.first().interval != interval) {
-        return newestView(after)
+        return withNewInterval(after)
     }
     if (touch !is ChartTouch.Movement) {
         return ChartView(after, window.afterChange(candles, after), touch)

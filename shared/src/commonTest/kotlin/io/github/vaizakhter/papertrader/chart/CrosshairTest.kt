@@ -47,6 +47,15 @@ class CrosshairTest {
     }
 
     @Test
+    fun `C-27 the finger picks the right candle when the first one is half off screen`() {
+        val view = viewAt(50.0).let { it.copy(window = it.window.copy(first = 49.5)) }
+
+        assertEquals("$50,074", view.crosshairTexts(size, unitedStates)?.open)
+        val right = view.copy(touch = ChartTouch.Crosshair(view.candles.last().start, 51.0))
+        assertEquals("$50,075", right.crosshairTexts(size, unitedStates)?.open)
+    }
+
+    @Test
     fun `C-27 a finger beside the chart picks the first or last candle on screen`() {
         assertEquals("$50,050", openAt(-30.0))
         assertEquals("$50,099", openAt(100.0))

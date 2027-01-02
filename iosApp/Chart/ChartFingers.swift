@@ -2,7 +2,6 @@ import Shared
 import SwiftUI
 
 extension View {
-  /// Reports what the fingers do on a chart inside this page. Kotlin decides what it means (3.3).
   /// It goes on the scroll view: on the chart itself it would stop the page from scrolling.
   func chartFingers(
     touch: ChartTouch, chart: CGRect, send: @escaping (TouchEvent) -> Void
@@ -10,76 +9,97 @@ extension View {
     modifier(ChartFingers(touch: touch, chart: chart, send: send))
   }
 
-  /// The pinch goes on the chart itself.
   func chartPinch(send: @escaping (TouchEvent) -> Void) -> some View {
-    contentShape(.rect)
-      .gesture(
-        MagnifyGesture()
-          .onChanged {
-            send(TouchEventPinched(by: $0.magnification, startAt: $0.startAnchor.x))
-          }
-          .onEnded { _ in send(TouchEventPinchEnded.shared) })
+    modifier(ChartPinch(send: send))
   }
 }
+
+private let holdTime = Duration.seconds(0.3)
 
 private struct ChartFingers: ViewModifier {
   let touch: ChartTouch
   let chart: CGRect
   let send: (TouchEvent) -> Void
-  @GestureState private var heldAt: CGFloat?
+  @GestureState private var isDown = false
+  @State private var startedOnChart = false
+  @State private var fingerX: CGFloat = 0
   @State private var wasLifted = false
-  @State private var glideStart: Date?
+  @State private var glideStart = Date.now
 
   func body(content: Content) -> some View {
     content
       .scrollDisabled(holdsThePage)
       .simultaneousGesture(drag)
-      .task(id: heldAt == nil) {
-        guard heldAt != nil else { return }
-        do { try await Task.sleep(for: .seconds(0.3)) } catch { return }
-        if let heldAt { send(TouchEventHeld(x: heldAt)) }
+      .task(id: isDown) {
+        guard isDown else { return }
+        do { try await Task.sleep(for: holdTime) } catch { return }
+        // The finger can leave at the very moment that the wait ends.
+        if isDown, !wasLifted, startedOnChart { send(TouchEventHeld(x: fingerX)) }
       }
       // The system can take a touch away without an end.
-      .onChange(of: heldAt == nil) { _, isUp in
-        // A new touch stops a glide and ends what was left of the last one (C-55).
-        if !isUp || !wasLifted { send(TouchEventStopped.shared) }
+      .onChange(of: isDown) {
+        if isDown {
+          send(TouchEventStopped.shared)
+        } else if !wasLifted {
+          send(TouchEventCancelled.shared)
+        }
         wasLifted = false
       }
       .background {
         if touch is ChartTouchGliding {
           TimelineView(.animation) { frame in
-            Color.clear.onChange(of: frame.date) { _, now in
-              let start = glideStart ?? now
-              glideStart = start
-              send(TouchEventGlided(milliseconds: now.timeIntervalSince(start) * 1_000))
+            Color.clear.onChange(of: frame.date, initial: true) { _, now in
+              let time = max(now.timeIntervalSince(glideStart), 0)
+              send(TouchEventGlided(milliseconds: time * 1_000))
             }
           }
-          .onAppear { glideStart = nil }
         }
       }
   }
 
-  /// While a finger moves the candles or the crosshair, the page does not scroll (3.3).
   private var holdsThePage: Bool {
     touch is ChartTouchScrolling || touch is ChartTouchPinching || touch is ChartTouchCrosshair
   }
 
   private var drag: some Gesture {
     DragGesture(minimumDistance: 0, coordinateSpace: .global)
-      .updating($heldAt) { finger, start, _ in
-        if chart.contains(finger.startLocation) { start = finger.startLocation.x - chart.minX }
-      }
+      .updating($isDown) { _, isDown, _ in isDown = true }
       .onChanged { finger in
-        guard chart.contains(finger.startLocation), finger.translation != .zero else { return }
+        // The page can move the chart under the finger, so only the first place counts.
+        if finger.translation == .zero { startedOnChart = chart.contains(finger.startLocation) }
+        fingerX = finger.location.x - chart.minX
+        guard startedOnChart, finger.translation != .zero else { return }
         send(
           TouchEventDragged(
-            startFromScreenEdge: finger.startLocation.x, x: finger.location.x - chart.minX,
+            startFromScreenEdge: finger.startLocation.x, x: fingerX,
             right: finger.translation.width, down: finger.translation.height))
       }
       .onEnded { finger in
-        guard chart.contains(finger.startLocation) else { return }
         wasLifted = true
+        guard startedOnChart else { return }
+        glideStart = .now
         send(TouchEventLifted(pointsPerSecond: finger.velocity.width))
+      }
+  }
+}
+
+private struct ChartPinch: ViewModifier {
+  let send: (TouchEvent) -> Void
+  @GestureState private var isPinching = false
+
+  func body(content: Content) -> some View {
+    content
+      .contentShape(.rect)
+      .gesture(
+        MagnifyGesture()
+          .updating($isPinching) { _, isPinching, _ in isPinching = true }
+          .onChanged {
+            send(TouchEventPinched(by: $0.magnification, startAt: $0.startAnchor.x))
+          }
+      )
+      // Also when the system takes the touches away, which gives no end.
+      .onChange(of: isPinching) {
+        if !isPinching { send(TouchEventPinchEnded.shared) }
       }
   }
 }

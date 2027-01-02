@@ -82,7 +82,7 @@ private fun ChartView.roundTimes(
     return onScreen.mapNotNull { index ->
         val at = candles[index].start
         val before = candles[index - 1].start
-        if (zone.stepsUntil(at, step) <= zone.stepsUntil(before, step)) return@mapNotNull null
+        if (zone.stepsUntil(at, step) == zone.stepsUntil(before, step)) return@mapNotNull null
         val isNewDay = zone.stepsUntil(at, 1.days) > zone.stepsUntil(before, 1.days)
         Place(
             at = at,

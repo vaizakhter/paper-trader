@@ -333,6 +333,67 @@ class ChartTouchTest {
     }
 
     @Test
+    fun `C-30 C-40 a finger that stays down does nothing after a new interval`() {
+        val quarters = candlesOf(200..499).map { it.copy(interval = "15m") }
+        for (event in listOf(TouchEvent.CandlesChanged(quarters), TouchEvent.IntervalChanged)) {
+            for (touch in listOf(
+                dragged(right = 0.0, down = 20.0),
+                dragged(20.0),
+                TouchEvent.Held(50.0),
+            )) {
+                val view = scrolledBack.after(touch, event)
+                assertEquals(ChartTouch.Ignored, view.touch)
+
+                val later = view.after(dragged(right = 60.0), TouchEvent.Held(50.0))
+                assertEquals(view, later)
+                assertEquals(ChartTouch.Idle, later.after(TouchEvent.Lifted(900.0)).touch)
+            }
+        }
+    }
+
+    @Test
+    fun `C-25 C-30 a pinch goes on from 50 candles after a new interval`() {
+        val quarters = candlesOf(200..499).map { it.copy(interval = "15m") }
+        val view =
+            scrolledBack.after(
+                TouchEvent.Pinched(by = 2.0, startAt = 0.5),
+                TouchEvent.CandlesChanged(quarters),
+                TouchEvent.Pinched(by = 2.0, startAt = 0.5),
+            )
+        assertEquals(newestView(quarters).window, view.window)
+
+        assertEquals(25.0, view.after(TouchEvent.Pinched(by = 4.0, startAt = 0.5)).window.zoom)
+    }
+
+    @Test
+    fun `C-30 a new interval during a pinch without candles is safe`() {
+        val pinch = TouchEvent.Pinched(by = 2.0, startAt = 0.5)
+        val empty = scrolledBack.after(pinch, TouchEvent.CandlesChanged(emptyList()))
+
+        val view = empty.after(TouchEvent.IntervalChanged)
+
+        assertEquals(newestView(emptyList()).window, view.window)
+    }
+
+    @Test
+    fun `C-25 a pinch goes on when the system takes the drag of its first finger`() {
+        val pinch = TouchEvent.Pinched(by = 2.0, startAt = 0.5)
+
+        val view = scrolledBack.after(pinch, TouchEvent.Cancelled, pinch)
+
+        assertEquals(25.0, view.window.zoom)
+        assertEquals(newest, newest.after(dragged(10.0), TouchEvent.Cancelled))
+    }
+
+    @Test
+    fun `C-29 a hold during a glide goes back to a new candle first`() {
+        val gliding = newest.after(dragged(10.0), TouchEvent.Lifted(300.0), grownTo(0..300))
+        assertIs<ChartTouch.Gliding>(gliding.touch)
+
+        assertEquals(251.0, gliding.after(TouchEvent.Held(50.0)).window.first)
+    }
+
+    @Test
     fun `C-27 the crosshair follows the finger and disappears on release`() {
         val held = newest.after(TouchEvent.Held(50.0))
         assertEquals(ChartTouch.Crosshair(newestStart, 50.0), held.touch)

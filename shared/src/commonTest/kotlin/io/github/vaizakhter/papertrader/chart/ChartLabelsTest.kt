@@ -79,6 +79,17 @@ class ChartLabelsTest {
         assertEquals(listOf("06:30", "12:30", "18:30"), labels.texts())
     }
 
+    // 25 October 2026 in Germany: the clock goes from 03:00 back to 02:00 at 01:00 UTC.
+    @Test
+    fun `C-22 a clock that goes back shows the repeated hour again`() {
+        val night = candles("2026-10-25T00:10:00Z", 150, "1m", 1.minutes)
+
+        assertEquals(
+            listOf("02:30", "02:00", "02:30", "03:00", "03:30"),
+            labels(night, zoom = 150.0, region = germany).texts(),
+        )
+    }
+
     @Test
     fun `C-22 the step is the smallest that fits five times and has room`() {
         val quarters = candles("2026-12-31T00:00:00Z", 20, "15m", 15.minutes)

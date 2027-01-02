@@ -15,7 +15,7 @@ struct CandleChart: View {
             Path(CGRect(x: 0, y: line.y, width: size.width, height: 1)),
             with: .color(.line.opacity(Layout.chartLineOpacity)))
         }
-        if let crosshair {
+        if let crosshair = crosshair.map({ min(max($0, 0), size.width) }) {
           context.stroke(
             Path { $0.addLines([.init(x: crosshair, y: 0), .init(x: crosshair, y: size.height)]) },
             with: .color(.quietText), lineWidth: 1)
