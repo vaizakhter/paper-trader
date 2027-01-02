@@ -13,7 +13,7 @@ struct ChartLabels: View {
         Text(price)
           .position(x: (candlesWidth + area.size.width) / 2, y: line.y)
       }
-      ForEach(times, id: \.x) { label in
+      ForEach(Array(times.enumerated()), id: \.offset) { _, label in
         Text(label.text)
           .position(x: label.x, y: (places.volumeBottom + area.size.height) / 2)
       }

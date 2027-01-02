@@ -33,7 +33,6 @@ struct CandlePicture: View {
   let places: ChartPlaces
   let hasVolume: Bool
   @Environment(\.accessibilityDifferentiateWithoutColor) private var needsShapes
-  @Environment(\.displayScale) private var displayScale
 
   var body: some View {
     Canvas { context, size in

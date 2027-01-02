@@ -15,6 +15,13 @@ import kotlin.time.Instant
 private const val MOST_STEPS = 5
 private const val CENTS_PER_DOLLAR = 100
 
+private const val HOURS_IN_A_DAY = 24
+private const val MONTHS_IN_A_YEAR = 12
+private val LONGEST_MONTH = 31.days
+
+// From here, steps of 31 days reach every month once, on a day with two digits.
+private val SAMPLE_START = Instant.parse("2027-01-12T00:00:00Z")
+
 private val STEPS =
     listOf(5, 10, 15, 30).map { it.minutes } +
         listOf(1, 2, 3, 6, 12).map { it.hours } +
@@ -25,10 +32,22 @@ data class LabelWidths(
     val date: Double,
 )
 
+/** Together they have the widest time and date of this region. */
+data class LabelSamples(
+    val times: List<String>,
+    val dates: List<String>,
+)
+
 data class TimeLabel(
     val text: String,
     val x: Double,
 )
+
+fun labelSamples(region: Region): LabelSamples =
+    LabelSamples(
+        times = (0..<HOURS_IN_A_DAY).map { timeText(SAMPLE_START + it.hours, region) },
+        dates = (0..<MONTHS_IN_A_YEAR).map { dateText(SAMPLE_START + LONGEST_MONTH * it, region) },
+    )
 
 fun ChartView.timeLabels(
     size: ChartSize,

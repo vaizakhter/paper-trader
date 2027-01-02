@@ -1,6 +1,7 @@
 package io.github.vaizakhter.papertrader.app
 
 import io.github.vaizakhter.papertrader.chart.ChartData
+import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.priceText
 import io.github.vaizakhter.papertrader.money.timeText
@@ -57,12 +58,28 @@ class PaperTrader internal constructor(
     val home: StateFlow<HomeState> = mutableHome.asStateFlow()
     private val mutableCandles = MutableStateFlow<HomeCandles>(HomeCandles.Loading)
     val homeCandles: StateFlow<HomeCandles> = mutableCandles.asStateFlow()
+    private val priceLine = MutableStateFlow(newestKnownPrice() to region)
+    private val mutableBigChart = MutableStateFlow<BigChart>(BigChart.Loading)
+    val bigChart: StateFlow<BigChart> = mutableBigChart.asStateFlow()
 
     init {
         scope.launch { livePrice.shown.collect(::take) }
         scope.launch {
             combine(chart.state, chart.candles, ::homeCandles).conflate().collect {
                 mutableCandles.value = it
+                delay(TIME_BETWEEN_REDRAWS)
+            }
+        }
+        scope.launch {
+            combine(chart.state, chart.candles, chart.updatedAt, priceLine) {
+                state,
+                candles,
+                updatedAt,
+                (live, region),
+                ->
+                bigChart(state, candles, updatedAt, live, region)
+            }.conflate().collect {
+                mutableBigChart.value = it
                 delay(TIME_BETWEEN_REDRAWS)
             }
         }
@@ -117,9 +134,12 @@ class PaperTrader internal constructor(
     fun chooseTab(tab: TimeTab) {
         scope.launch {
             this@PaperTrader.tab = tab
+            chart.changeInterval(tab.interval)
             update()
         }
     }
+
+    fun retryChart() = chart.retry()
 
     internal fun changeRegion(region: Region) {
         scope.launch {
@@ -200,12 +220,16 @@ class PaperTrader internal constructor(
             portfolio = next(portfolio, price)
         }
         mutableHome.value = homeState()
+        priceLine.value = newestKnownPrice() to region
     }
+
+    private fun newestKnownPrice(): Price? =
+        shown.lastPrice ?: (newestPrice ?: ledger.wallet.value?.lastPrice)?.price
 
     private fun homeState(): HomeState {
         val wallet = ledger.wallet.value
         val known = newestPrice ?: wallet?.lastPrice
-        val price = shown.lastPrice ?: known?.price
+        val price = newestKnownPrice()
         val shownPortfolio =
             when (val current = database) {
                 DatabaseState.Opening -> {

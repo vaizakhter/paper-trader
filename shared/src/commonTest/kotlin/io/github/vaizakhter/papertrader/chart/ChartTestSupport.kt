@@ -179,6 +179,18 @@ internal class TestPrice(
         deliver(SocketEvent.Text(messageText(update)))
     }
 
+    fun trade(
+        id: Int,
+        cents: Long,
+    ) {
+        deliver(
+            SocketEvent.Text(
+                """{"stream":"btcusdt@aggTrade","data":{"e":"aggTrade","s":"BTCUSDT","a":$id,""" +
+                    """"p":"${money(cents)}"}}""",
+            ),
+        )
+    }
+
     // L-21: three failures in a row.
     fun switchHost() {
         connect()

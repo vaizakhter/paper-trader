@@ -3,6 +3,7 @@ package io.github.vaizakhter.papertrader.chart
 import io.github.vaizakhter.papertrader.money.Price
 import io.github.vaizakhter.papertrader.money.Region
 import io.github.vaizakhter.papertrader.money.germany
+import io.github.vaizakhter.papertrader.money.unitedStates
 import io.github.vaizakhter.papertrader.price.CandleUpdate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -183,5 +184,25 @@ class ChartLabelsTest {
         assertEquals(listOf("72.000", "73.000", "74.000"), priceTexts(71_480_00, 74_210_00))
         assertEquals(listOf("71.480,50", "71.481,00"), priceTexts(71_480_10, 71_481_30))
         assertEquals(listOf("71.481", "71.482", "71.483"), priceTexts(71_480_50, 71_483_20))
+    }
+
+    // A label has a digit in every place, a month and, on a 12-hour clock, AM or PM.
+    @Test
+    fun `C-22 the samples to measure have every month and both halves of the day`() {
+        val zone = unitedStates.copy(offsetAt = { 5.hours + 30.minutes })
+
+        val samples = labelSamples(zone)
+
+        assertEquals(
+            12,
+            samples.dates
+                .map { it.split(" ")[1] }
+                .toSet()
+                .size,
+        )
+        assertTrue(samples.dates.all { it.split(" ")[0].length == 2 })
+        for (half in listOf("AM", "PM")) {
+            assertTrue(samples.times.any { it.endsWith(half) && it.indexOf(':') == 2 })
+        }
     }
 }

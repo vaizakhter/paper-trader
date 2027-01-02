@@ -3,8 +3,10 @@ import SwiftUI
 
 struct BitcoinScreen: View {
   let card: PriceCard
-  let chart: ChartArea
+  let area: ChartArea
+  let chart: BigChart
   let chooseTab: (TimeTab) -> Void
+  let retryChart: () -> Void
   @State private var bottomInset: CGFloat = 0
 
   var body: some View {
@@ -56,13 +58,10 @@ struct BitcoinScreen: View {
 
   private var middle: some View {
     VStack(spacing: 0) {
-      // The place of the candles.
-      Color.clear
-        .frame(
-          minHeight: Layout.chartHeight, idealHeight: Layout.chartHeight, maxHeight: .infinity
-        )
-        .opacity(chart.isFaded ? Layout.notLiveChartOpacity : 1)
-      TimeTabs(chosen: chart.tab, choose: chooseTab)
+      // Each new price draws this screen again, but not the chart (C-32).
+      BigChartView(chart: chart, isFaded: area.isFaded, retry: retryChart)
+        .equatable()
+      TimeTabs(chosen: area.tab, choose: chooseTab)
         .contentWidth()
         .padding(.bottom, Layout.tabsBottom)
     }

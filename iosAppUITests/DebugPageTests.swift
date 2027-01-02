@@ -139,7 +139,7 @@ final class DebugPageTests: XCTestCase {
   }
 
   private func tapOwnButtons(in app: XCUIApplication) {
-    for name in ["Try again", "Start fresh", "Buy", "Sell", "1 hour"] {
+    for name in ["Try again", "Start fresh", "Retry", "Buy", "Sell", "1 hour"] {
       guard let button = inFront(NSPredicate(format: "label == %@", name), in: app) else {
         continue
       }
@@ -187,6 +187,10 @@ final class DebugPageTests: XCTestCase {
     case .bitcoinNotLive: ["BTC USD", "$51,075.05", "Reconnecting"]
     case .bitcoinNoPrice: ["BTC USD", "Connecting"]
     case .bitcoinBusy: ["BTC USD", "$51,075.05", "Retry 14:35"]
+    case .chartRefreshing: ["BTC USD", "Updated 14:32"]
+    case .chartOutdated: ["BTC USD", "Updated 14:32. Could not refresh."]
+    case .chartLoading: ["BTC USD", "$51,075.05 ▲", "Live"]
+    case .chartFailed: ["BTC USD", "Could not load the chart"]
     }
   }
 }

@@ -76,8 +76,11 @@ final class ScreenTests: XCTestCase {
 
   /// The other states have the same layout, only with other values.
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
-    [nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive]
-      .contains(screen)
+    [
+      nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive,
+      .chartOutdated, .chartFailed,
+    ]
+    .contains(screen)
   }
 
   private func goToNextScreen(in app: XCUIApplication) {
@@ -163,7 +166,11 @@ final class ScreenTests: XCTestCase {
     case .waiting: saved + ["\(price), waiting"]
     case .offline: saved + ["\(price), offline"]
     case .busy: saved + ["\(price), retry 14:35"]
-    case .bitcoinLive, .bitcoinFalling: bitcoin("51,075 dollars, live")
+    case .bitcoinLive, .bitcoinFalling, .chartLoading: bitcoin("51,075 dollars, live")
+    case .chartRefreshing: bitcoin("51,075 dollars, live") + ["Updated 14:32"]
+    case .chartOutdated:
+      bitcoin("51,075 dollars, live") + ["Updated 14:32. Could not refresh."]
+    case .chartFailed: bitcoin("51,075 dollars, live") + ["Could not load the chart"]
     case .bitcoinNotLive: bitcoin("51,075 dollars, reconnecting")
     case .bitcoinNoPrice: bitcoin("connecting")
     case .bitcoinBusy: bitcoin("51,075 dollars, retry 14:35")
@@ -198,7 +205,8 @@ final class ScreenTests: XCTestCase {
     case .waiting: saved + ["BTC/USD", "Waiting", "$51,075.05"]
     case .offline: saved + ["BTC/USD", "Offline", "$51,075.05"]
     case .busy: saved + ["BTC/USD", "Retry 14:35", "$51,075.05"]
-    case .bitcoinLive: ["$51,075.05 ▲", "Live"]
+    case .bitcoinLive, .chartRefreshing, .chartOutdated, .chartLoading, .chartFailed:
+      ["$51,075.05 ▲", "Live"]
     case .bitcoinFalling: ["$51,075.05 ▼", "Live"]
     case .bitcoinNotLive: ["$51,075.05", "Reconnecting"]
     case .bitcoinNoPrice: [" ", "Connecting"]
@@ -219,7 +227,10 @@ final class ScreenTests: XCTestCase {
 
   private func buttonLabels(of screen: DebugScreen) -> [String] {
     if screen.isBitcoin {
-      return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]
+      let retry = [.chartOutdated, .chartFailed].contains(screen) ? ["Retry"] : []
+      return ["Back"] + retry + [
+        "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell",
+      ]
     }
     // The card is the one other button of Home (F-83).
     let card = spokenTexts(of: screen).suffix(1)

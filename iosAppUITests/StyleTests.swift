@@ -109,6 +109,13 @@ final class StyleTests: XCTestCase {
     }
   }
 
+  // 3.9 and C-39.
+  func test39C39TheChartHasTheOpacitiesOfTheSpec() {
+    XCTAssertEqual(Layout.volumeOpacity, 0.5)
+    XCTAssertEqual(Layout.notLiveChartOpacity, 0.45)
+    XCTAssertEqual(Layout.chartLineOpacity, 0.6)
+  }
+
   func testControlHeightsAreThoseOfTheSpec() {
     XCTAssertTrue((54...56).contains(Layout.mainButtonHeight))
     XCTAssertEqual(Layout.controlHeight, 44)

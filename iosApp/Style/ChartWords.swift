@@ -1,4 +1,7 @@
 enum ChartWords {
+  static let couldNotLoad = "Could not load the chart"
+  static let retry = "Retry"
+
   static func updated(_ time: String) -> String { "Updated \(time)" }
   static func couldNotRefresh(_ time: String) -> String {
     "\(updated(time)). Could not refresh."

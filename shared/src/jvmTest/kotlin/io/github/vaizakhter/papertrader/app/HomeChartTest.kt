@@ -1,6 +1,7 @@
 package io.github.vaizakhter.papertrader.app
 
 import io.github.vaizakhter.papertrader.chart.CandleReply
+import io.github.vaizakhter.papertrader.chart.ChartState
 import io.github.vaizakhter.papertrader.chart.SavedCandles
 import io.github.vaizakhter.papertrader.chart.TestNetwork
 import io.github.vaizakhter.papertrader.chart.TestPrice
@@ -204,6 +205,117 @@ class HomeChartTest {
             assertEquals(listOf(0L, 250L, 500L, 750L), redraws.drop(1).filter { it < 1_000 })
             val newest = (app.homeCandles.value as HomeCandles.Shown).newest.last()
             assertEquals(candles.last().close.cents + 20, newest.close.cents)
+        }
+
+    // Source: the intervals of Binance, in the order of the tabs of C-2.
+    @Test
+    fun `C-2 C-30 each time tab loads its own interval`() =
+        chartTest { app, _ ->
+            app.enterForeground()
+            pass()
+
+            for (tab in TimeTab.entries) {
+                app.chooseTab(tab)
+                pass()
+            }
+
+            val intervals =
+                source.addresses.map {
+                    it
+                        .substringAfter(
+                            "interval=",
+                        ).substringBefore('&')
+                }
+            assertEquals(listOf("15m", "1m", "15m", "1h", "4h", "1d"), intervals)
+        }
+
+    @Test
+    fun `3_2 the big chart has the placeholder until the candles of the new tab are there`() =
+        chartTest { app, _ ->
+            assertEquals(BigChart.Loading, app.bigChart.value)
+            app.enterForeground()
+            pass()
+            assertEquals(candles, (app.bigChart.value as BigChart.Shown).candles)
+            val reply = source.hold(2)
+
+            app.chooseTab(TimeTab.OneHour)
+            pass()
+            assertEquals(BigChart.Loading, app.bigChart.value)
+
+            reply.complete(CandleReply.Ok(klinesText(300, intervalMinutes = 60)))
+            pass()
+            val shown = app.bigChart.value as BigChart.Shown
+            assertEquals(ChartState.Ready, shown.state)
+            assertEquals("1h", shown.candles.first().interval)
+        }
+
+    @Test
+    fun `C-15 Retry after a failed load fetches at once`() =
+        chartTest { app, _ ->
+            source.onGet = { _, _ -> CandleReply.Failed }
+            app.enterForeground()
+            advanceTimeBy(300.milliseconds)
+            runCurrent()
+            assertEquals(BigChart.Failed, app.bigChart.value)
+            source.onGet = { _, _ -> CandleReply.Ok(klinesText(300)) }
+            val fetches = source.addresses.size
+
+            app.retryChart()
+            runCurrent()
+
+            assertEquals(fetches + 1, source.addresses.size)
+            pass()
+            assertEquals(candles, (app.bigChart.value as BigChart.Shown).candles)
+        }
+
+    @Test
+    fun `C-32 prices and candles together redraw the big chart at most 4 times a second`() =
+        chartTest { app, price ->
+            app.enterForeground()
+            price.connect()
+            pass()
+            val start = testScheduler.currentTime
+            val redraws = mutableListOf<Long>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                app.bigChart.collect { redraws += testScheduler.currentTime - start }
+            }
+
+            repeat(20) { number ->
+                price.send(
+                    candles.last().copy(close = Price(candles.last().close.cents + number + 1)),
+                )
+                price.trade(number + 1, 5_100_000L + number)
+                advanceTimeBy(50.milliseconds)
+                runCurrent()
+            }
+            pass()
+
+            // The first entry is what already showed.
+            assertEquals(listOf(0L, 250L, 500L, 750L), redraws.drop(1).filter { it < 1_000 })
+            val shown = app.bigChart.value as BigChart.Shown
+            assertEquals(
+                candles.last().close.cents + 20,
+                shown.candles
+                    .last()
+                    .close.cents,
+            )
+            assertEquals(Price(5_100_019), shown.live)
+        }
+
+    // F-85: the card keeps the last known price, so the line has to stay at it too.
+    @Test
+    fun `C-20 C-39 the line stays at the last price while the price is not live`() =
+        chartTest { app, price ->
+            app.enterForeground()
+            price.connect()
+            price.trade(1, 5_107_505)
+            pass()
+
+            price.disconnect()
+            pass()
+
+            assertEquals(Price(5_107_505), (app.bigChart.value as BigChart.Shown).live)
+            assertEquals("$51,075.05", app.home.value.card.price)
         }
 
     private fun TestScope.pass() {

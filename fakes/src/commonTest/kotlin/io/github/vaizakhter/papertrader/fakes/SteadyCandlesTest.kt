@@ -1,5 +1,6 @@
 package io.github.vaizakhter.papertrader.fakes
 
+import io.github.vaizakhter.papertrader.chart.CandleReply
 import io.github.vaizakhter.papertrader.chart.CandleStore
 import io.github.vaizakhter.papertrader.chart.ChartData
 import io.github.vaizakhter.papertrader.chart.ChartState
@@ -63,6 +64,27 @@ class SteadyCandlesTest {
             )
             chart.hide()
             runCurrent()
+        }
+
+    @Test
+    fun `F-91 a scenario has candles of the interval that the chart asks for`() =
+        runTest {
+            val clock =
+                object : Clock {
+                    override fun now() = Instant.parse("2026-12-31T14:32:08Z")
+                }
+
+            val reply = SteadyCandles(clock).get("klines?symbol=BTCUSDT&interval=1h&limit=300")
+
+            // 14:00 and 13:00 on 31 December 2026 (UTC).
+            val starts =
+                (reply as CandleReply.Ok)
+                    .text
+                    .removePrefix("[")
+                    .split(", [")
+                    .takeLast(2)
+                    .map { it.removePrefix("[").substringBefore(',') }
+            assertEquals(listOf("1798722000000", "1798725600000"), starts)
         }
 }
 

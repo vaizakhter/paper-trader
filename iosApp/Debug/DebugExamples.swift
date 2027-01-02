@@ -18,6 +18,7 @@
       Screens(
         state: state,
         candles: candles,
+        bigChart: bigChart,
         isQuestionOpen: Binding(
           get: { isQuestionOpen }, set: { isQuestionOpen = isQuestionOpen && $0 }),
         isBitcoinOpen: Binding(
@@ -30,7 +31,7 @@
     /// The numbers are the examples of B-7, F-73, F-75 and 2.3.
     private var state: HomeState {
       switch screen {
-      case .bitcoinLive:
+      case .bitcoinLive, .chartRefreshing, .chartOutdated, .chartLoading, .chartFailed:
         example(portfolio: profit, card: live)
       case .bitcoinFalling:
         example(portfolio: profit, card: card(PriceStatusLive.shared, direction: .down))
@@ -76,6 +77,20 @@
       if screen == .candlesLoading { return HomeCandlesLoading.shared }
       if screen == .noCandles { return HomeCandlesNothing.shared }
       return HomeCandlesShown(newest: Self.newest)
+    }
+
+    private var bigChart: BigChart {
+      switch screen {
+      case .chartLoading: BigChartLoading.shared
+      case .chartFailed: BigChartFailed.shared
+      case .chartRefreshing: example(ChartStateRefreshing.shared)
+      case .chartOutdated: example(ChartStateOutdated.shared)
+      default: example(ChartStateReady.shared)
+      }
+    }
+
+    private func example(_ state: ChartState) -> BigChartShown {
+      SteadyCandlesKt.exampleChart(state: state)
     }
 
     private static let newest = SteadyCandlesKt.exampleCandles(count: 20)
