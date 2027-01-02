@@ -21,6 +21,7 @@ final class ScreenTests: XCTestCase {
           try check(screen, in: app, size: size)
         }
         if screen == .question { app.alerts.buttons["Cancel"].tap() }
+        if screen.isDetails { closeDetails(in: app) }
       }
     }
   }
@@ -36,16 +37,20 @@ final class ScreenTests: XCTestCase {
       ? [UIDeviceOrientation.portrait, .landscapeLeft] : [.portrait]
     {
       XCUIDevice.shared.orientation = orientation
-      // The system's alert makes everything behind it darker, and the ticket covers the bottom.
-      let background =
-        screen == .question || screen?.isTicket == true || screen?.isOrder == true ? nil : expected
+      // The system's alert makes everything behind it darker, and the ticket and the details cover
+      // the bottom.
+      let isCovered =
+        screen == .question || screen?.isTicket == true || screen?.isOrder == true
+        || screen?.isDetails == true
+      let background = isCovered ? nil : expected
       try waitUntilSettled(
         app, landscape: orientation == .landscapeLeft, background: background,
-        isMoving: screen == nil)
+        // The system's spinner in the last row never stops.
+        isMoving: screen == nil || screen == .historyLoadingMore)
       let name = "\(screen?.rawValue ?? "Home"), \(size), \(orientation.rawValue)"
       if let screen, orientation == .portrait {
-        checkSpokenTexts(of: screen, in: app)
-        checkButtons(of: screen, in: app)
+        checkSpokenTexts(of: screen, size: size, in: app)
+        checkButtons(of: screen, size: size, in: app)
         checkCardDoesNotJump(screen, size: size, in: app)
         try checkPicture(of: screen, size: size, mode: mode, in: app)
         if size == largestSize && screen == .cannotOpen { checkItScrolls(app) }
@@ -65,8 +70,14 @@ final class ScreenTests: XCTestCase {
   private func hasOwnLayout(_ screen: DebugScreen?) -> Bool {
     [
       nil, .inProfit, .notLive, .opening, .cannotOpen, .bitcoinLive, .bitcoinNotLive,
-      .ticketReady,
+      .ticketReady, .historyAll, .historyFailed, .historyFilledDetails, .historyNotFilledDetails,
     ].contains(screen)
+  }
+
+  /// The details cover the place where a double tap opens the next screen.
+  private func closeDetails(in app: XCUIApplication) {
+    app.buttons["Done"].tap()
+    XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
   }
 
   private func goToNextScreen(in app: XCUIApplication) {
@@ -91,7 +102,7 @@ final class ScreenTests: XCTestCase {
   private func checkCardDoesNotJump(
     _ screen: DebugScreen, size: String, in app: XCUIApplication
   ) {
-    guard !screen.isBitcoin else { return }
+    guard screen.isHome else { return }
     let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'BTC USD'"))
     let top = card.firstMatch.frame.minY
     if screen == .notLive { cardTops[size] = top }
@@ -102,14 +113,19 @@ final class ScreenTests: XCTestCase {
   }
 
   /// The tree also has the texts inside an item, after the items, and VoiceOver skips those.
-  private func checkSpokenTexts(of screen: DebugScreen, in app: XCUIApplication) {
+  private func checkSpokenTexts(of screen: DebugScreen, size: String, in app: XCUIApplication) {
     let question = ["Start again with $10,000?", "Your old data is kept on this phone."]
-    // The card is the one button among the items of Home (F-83), with its texts inside it.
+    // The card and "Order history" are the buttons among the items of Home (F-80), and each order is
+    // one button (F-32), with its texts inside it.
     let read = NSPredicate(
-      format:
-        "elementType == %d OR (elementType == %d AND label BEGINSWITH 'BTC USD') OR identifier == 'orderBanner'",
+      format: """
+        elementType == %d OR identifier == 'orderBanner' OR (elementType == %d AND \
+        (label BEGINSWITH 'BTC USD' OR label == 'Order history' OR label BEGINSWITH 'Buy BTC, ' \
+        OR label BEGINSWITH 'Sell BTC, '))
+        """,
       XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.button.rawValue)
-    let all = app.descendants(matching: .any).matching(read).allElementsBoundByIndex
+    let found = app.descendants(matching: .any).matching(read).allElementsBoundByIndex
+    let all = (screen.isDetails ? inDetails(of: screen, found) : found)
       .map { (label: $0.label, frame: $0.frame) }
       .filter { !question.contains($0.label) }
     var items: [(label: String, frame: CGRect)] = []
@@ -121,16 +137,46 @@ final class ScreenTests: XCTestCase {
         items.append(text)
       }
     }
-    XCTAssertEqual(inside, textsInsideItems(of: screen), screen.rawValue)
+    expect(inside, textsInsideItems(of: screen), atLeast: 1, on: screen, size: size)
     XCTAssertEqual(app.images.allElementsBoundByIndex.map(\.label), [], screen.rawValue)
-    XCTAssertEqual(items.map(\.label), spokenTexts(of: screen), screen.rawValue)
+    // The title, a heading and a card.
+    expect(items.map(\.label), spokenTexts(of: screen), atLeast: 3, on: screen, size: size)
+    if [.historyLoading, .historyLoadingMore].contains(screen) {
+      let loading = app.descendants(matching: .any).matching(
+        NSPredicate(format: "label == 'Loading'"))
+      XCTAssertTrue(loading.firstMatch.exists, screen.rawValue)
+    }
     let tops = items.map(\.frame.minY)
     XCTAssertEqual(tops, tops.sorted(), screen.rawValue)
   }
 
-  /// All that VoiceOver reads, in its order. From F-80, with the values of "What Home shows in each
-  /// state", F-94 and the "Beside the price" column of 2.3.
+  /// The page behind the details is still in the tree, before them.
+  private func inDetails(of screen: DebugScreen, _ found: [XCUIElement]) -> [XCUIElement] {
+    let title = spokenTexts(of: screen)[0]
+    return Array(found.drop { $0.label != title || !$0.isHittable })
+  }
+
+  /// A list has only the rows near the screen in its tree. At the largest text, the orders in
+  /// progress do not all fit.
+  private func expect(
+    _ found: [String], _ all: [String], atLeast: Int, on screen: DebugScreen, size: String
+  ) {
+    guard screen == .historyAll, size == largestSize else {
+      return XCTAssertEqual(found, all, screen.rawValue)
+    }
+    XCTAssertGreaterThanOrEqual(found.count, atLeast, screen.rawValue)
+    XCTAssertEqual(found, Array(all.prefix(found.count)), screen.rawValue)
+  }
+
+  /// F-80: "Order history" is the last item of Home, in every state.
   private func spokenTexts(of screen: DebugScreen) -> [String] {
+    ownSpokenTexts(of: screen) + (screen.isHome ? ["Order history"] : [])
+  }
+
+  /// All that VoiceOver reads, in its order. From F-80, with the values of "What Home shows in each
+  /// state", F-94 and the "Beside the price" column of 2.3. For the orders, from SM-7 and "Order
+  /// history layout and details".
+  private func ownSpokenTexts(of screen: DebugScreen) -> [String] {
     let dollars = "US dollars, 9,500 dollars"
     let holding = [dollars, "Bitcoin, 0.00998003"]
     let new = [
@@ -287,7 +333,48 @@ final class ScreenTests: XCTestCase {
       ["Price just moved, You’re $0.10 short. Nothing was traded."]
     case .bannerUnknown:
       ["Let’s check this order, We’re not sure it was saved.", "51,075 dollars, live"]
+    case .historyAll:
+      [
+        "Order history", "In progress",
+        "Buy BTC, Market, 14:46, Placing, Price $51,075.05, Amount $500.00",
+      ] + allOrders
+    case .historyLoadingMore: ["Order history"] + allOrders
+    case .historyMoreFailed: ["Order history"] + allOrders + ["Couldn’t load more"]
+    case .historyBuys: ["Order history", "Today", movedBuy, "Yesterday", filledBuy, droppedBuy]
+    case .historySells: ["Order history", "Today", filledSell]
+    case .historyNotFilled: ["Order history", "Today", movedBuy, "Yesterday", droppedBuy]
+    case .historyLoading: ["Order history"]
+    case .historyNoOrders:
+      ["Order history", "No orders yet", "Your buys and sells will show here."]
+    case .historyNoBuys: ["Order history", "No buys yet"]
+    case .historyNoSells: ["Order history", "No sells yet"]
+    case .historyEveryFilled: ["Order history", "Every order filled"]
+    case .historyFailed:
+      ["Order history", "Couldn’t load your orders", "They’re still saved on this phone."]
+    case .historyFilledDetails:
+      [
+        "Buy order filled", "+0.01974715 BTC", "at $50,640.20", "Total, -$1,000.00",
+        "Fees, No fees", "Time, 30 Dec 2026, 16:48:08", "Order number, 2", "Balances after",
+        "US dollars, $9,000.00", "Bitcoin, 0.01974715 BTC",
+      ]
+    case .historyNotFilledDetails:
+      [
+        "Price just moved", "Nothing was traded.", "Amount, 0.17150000 BTC",
+        "Time, 31 Dec 2026, 14:45:08", "Order number, 4",
+      ]
     }
+  }
+
+  private let movedBuy =
+    "Buy BTC, Market, 14:45, Not filled, Amount 0.17150000 BTC, Reason Price just moved"
+  private let filledSell =
+    "Sell BTC, Market, 10:21, Filled, Price $51,210.00, Quantity 0.00500000 BTC, Total $256.05"
+  private let filledBuy =
+    "Buy BTC, Market, 16:48, Filled, Price $50,640.20, Quantity 0.01974715 BTC, Total $1,000.00"
+  private let droppedBuy =
+    "Buy BTC, Market, 11:05, Not filled, Amount $500.00, Reason Connection dropped"
+  private var allOrders: [String] {
+    ["Today", movedBuy, filledSell, "Yesterday", filledBuy, droppedBuy]
   }
 
   /// F-80: the title, then the price and status. The tabs and Buy and Sell are buttons.
@@ -313,6 +400,22 @@ final class ScreenTests: XCTestCase {
     let profit = ["Practice portfolio", "$10,009.73", "▲ $9.73 since start"] + balances
     let saved = ["Practice portfolio", "$10,009.73", "as of 14:32"] + balances
     let live = ["BTC/USD", "Live", "$51,075.05 ▲"]
+    let moved = [
+      "Buy BTC", "Market · 14:45", "Not filled", "Amount", "0.17150000 BTC", "Reason",
+      "Price just moved",
+    ]
+    let sold = [
+      "Sell BTC", "Market · 10:21", "Filled", "Price", "$51,210.00", "Quantity", "0.00500000",
+      "Total", "$256.05",
+    ]
+    let bought = [
+      "Buy BTC", "Market · 16:48", "Filled", "Price", "$50,640.20", "Quantity", "0.01974715",
+      "Total", "$1,000.00",
+    ]
+    let dropped = [
+      "Buy BTC", "Market · 11:05", "Not filled", "Amount", "$500.00", "Reason",
+      "Connection dropped",
+    ]
     return switch screen {
     case .newUser: new + live
     case .inProfit: profit + live
@@ -423,14 +526,37 @@ final class ScreenTests: XCTestCase {
         "BTC USD", "Let’s check this order", "!", "We’re not sure it was saved.", "$51,075.05 ▲",
         "Live",
       ]
+    case .historyAll:
+      ["Buy BTC", "Market · 14:46", "Placing", "Price", "$51,075.05", "Amount", "$500.00"]
+        + moved + sold + bought + dropped
+    case .historyLoadingMore, .historyMoreFailed: moved + sold + bought + dropped
+    case .historyBuys: moved + bought + dropped
+    case .historySells: sold
+    case .historyNotFilled: moved + dropped
+    case .historyLoading, .historyNoOrders, .historyNoBuys, .historyNoSells, .historyEveryFilled,
+      .historyFailed:
+      []
+    case .historyFilledDetails:
+      [
+        "Total", "-$1,000.00", "Fees", "No fees", "Time", "30 Dec 2026, 16:48:08", "Order number",
+        "2",
+      ]
+    case .historyNotFilledDetails:
+      ["Amount", "0.17150000 BTC", "Time", "31 Dec 2026, 14:45:08", "Order number", "4"]
     }
   }
 
   /// F-81 asks for 44 by 44 pt.
-  private func checkButtons(of screen: DebugScreen, in app: XCUIApplication) {
+  private func checkButtons(of screen: DebugScreen, size: String, in app: XCUIApplication) {
     guard screen != .question else { return }
-    let buttons = app.buttons.allElementsBoundByIndex
-    XCTAssertEqual(buttons.map(\.label), buttonLabels(of: screen), screen.rawValue)
+    let all = app.buttons.allElementsBoundByIndex
+    let buttons = screen.isDetails ? all.filter(\.isHittable) : all
+    // Back, the four filters and a card.
+    expect(buttons.map(\.label), buttonLabels(of: screen), atLeast: 6, on: screen, size: size)
+    if screen.isHistory {
+      let chosen = buttons.filter(\.isSelected).map(\.label)
+      XCTAssertEqual(chosen, chosenFilter(of: screen).map { [$0] } ?? [], screen.rawValue)
+    }
     for button in buttons {
       XCTAssertGreaterThanOrEqual(button.frame.height, 44, button.label)
       XCTAssertGreaterThanOrEqual(button.frame.width, 44, button.label)
@@ -465,10 +591,28 @@ final class ScreenTests: XCTestCase {
     if screen.isBitcoin {
       return ["Back", "1 minute", "15 minutes", "1 hour", "4 hours", "1 day", "Buy", "Sell"]
     }
-    // The card is the one other button of Home (F-83).
-    let card = spokenTexts(of: screen).suffix(1)
+    if screen.isDetails { return ["Done"] }
+    if screen.isHistory {
+      let filters = chosenFilter(of: screen) == nil ? [] : ["All", "Buys", "Sells", "Not filled"]
+      let orders = spokenTexts(of: screen).filter { $0.contains(" BTC, Market, ") }
+      let retry = [.historyMoreFailed, .historyFailed].contains(screen) ? ["Retry"] : []
+      return ["Back"] + filters + orders + retry
+    }
+    // The card and "Order history" are the other buttons of Home (F-80).
+    let cards = spokenTexts(of: screen).suffix(2)
     let isProblem = [.cannotOpen, .doesNotMatch].contains(screen)
-    return (isProblem ? ["Try again", "Start fresh"] : []) + card
+    return (isProblem ? ["Try again", "Start fresh"] : []) + cards
+  }
+
+  /// SM-7: without any order, and when the orders did not load, there are no filters.
+  private func chosenFilter(of screen: DebugScreen) -> String? {
+    switch screen {
+    case .historyNoOrders, .historyFailed, .historyFilledDetails, .historyNotFilledDetails: nil
+    case .historyBuys, .historyNoBuys: "Buys"
+    case .historySells, .historyNoSells: "Sells"
+    case .historyNotFilled, .historyEveryFilled: "Not filled"
+    default: "All"
+    }
   }
 
   private func orderWords(of screen: DebugScreen) -> String {
@@ -481,12 +625,13 @@ final class ScreenTests: XCTestCase {
     }
   }
 
-  /// F-78. The card is last, and on this screen it is below the edge.
+  /// F-78. The card and "Order history" are last, and on this screen they are below the edge.
   private func checkItScrolls(_ app: XCUIApplication) {
     let card = app.buttons["BTC USD, 51,075 dollars, live"]
     XCTAssertGreaterThan(card.frame.maxY, app.frame.maxY)
     app.swipeUp()
     XCTAssertLessThanOrEqual(card.frame.maxY, app.frame.maxY)
+    XCTAssertLessThanOrEqual(app.buttons["Order history"].frame.maxY, app.frame.maxY)
     app.swipeDown()
   }
 
@@ -525,6 +670,7 @@ final class ScreenTests: XCTestCase {
 
   private func folder(of screen: DebugScreen) -> String {
     if screen.isBanner { return "banner" }
+    if screen.isHistory { return "order-history" }
     return screen.isTicket || screen.isOrder
       ? "ticket" : screen.isBitcoin ? "bitcoin-screen" : "home"
   }

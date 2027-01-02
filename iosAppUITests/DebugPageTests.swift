@@ -7,6 +7,7 @@ final class DebugPageTests: XCTestCase {
 
     let row = app.buttons["Debug"]
     XCTAssertGreaterThan(row.frame.minY, app.staticTexts["BTC/USD"].frame.maxY)
+    XCTAssertGreaterThanOrEqual(row.frame.minY, app.buttons["Order history"].frame.maxY)
     XCTAssertGreaterThanOrEqual(row.frame.height, 44)
     // F-81: the row can be tapped where it has no letters too.
     row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
@@ -27,9 +28,15 @@ final class DebugPageTests: XCTestCase {
       let close = app.buttons["Close debug"]
       XCTAssertTrue(close.waitForExistence(timeout: 5), screen.rawValue)
       if screen == .question { app.alerts.buttons["Cancel"].tap() }
-      tapOwnButtons(in: app)
-      for text in texts(of: screen) {
-        XCTAssertTrue(showsInFront(text, in: app), "\(screen.rawValue): \(text)")
+      if screen.isDetails {
+        // The details cover the page and "Close debug", and only Done takes them away.
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), screen.rawValue)
+        checkTexts(of: screen, in: app)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5), screen.rawValue)
+      } else {
+        tapOwnButtons(of: screen, in: app)
+        checkTexts(of: screen, in: app)
       }
       XCTAssertGreaterThanOrEqual(close.frame.height, Layout.controlHeight)
       XCTAssertLessThan(close.frame.midX, app.frame.midX)
@@ -37,6 +44,16 @@ final class DebugPageTests: XCTestCase {
       close.tap()
       XCTAssertTrue(app.buttons[screen.rawValue].waitForExistence(timeout: 5))
     }
+  }
+
+  func testF89ACardOfAHistoryExampleOpensNothing() {
+    let app = openedApp(showing: .historyAll)
+
+    app.buttons[
+      "Buy BTC, Market, 14:45, Not filled, Amount 0.17150000 BTC, Reason Price just moved"
+    ].tap()
+
+    XCTAssertFalse(app.buttons["Done"].waitForExistence(timeout: 2))
   }
 
   func testF89LightAndDarkApplyToTheOpenedScreen() throws {
@@ -128,11 +145,21 @@ final class DebugPageTests: XCTestCase {
     }
   }
 
-  private func tapOwnButtons(in app: XCUIApplication) {
-    for name in [
-      "Try again", "Start fresh", "Buy", "Sell", "1 hour", "Change amount", "Check now", "Done",
-      "Close",
-    ] {
+  private func checkTexts(of screen: DebugScreen, in app: XCUIApplication) {
+    for text in texts(of: screen) {
+      XCTAssertTrue(showsInFront(text, in: app), "\(screen.rawValue): \(text)")
+    }
+  }
+
+  private func tapOwnButtons(of screen: DebugScreen, in app: XCUIApplication) {
+    let names =
+      screen.isHistory
+      ? ["Buys", "Sells", "Not filled", "All", "Retry"]
+      : [
+        "Try again", "Start fresh", "Buy", "Sell", "1 hour", "Change amount", "Check now", "Done",
+        "Close",
+      ]
+    for name in names {
       guard let button = inFront(NSPredicate(format: "label == %@", name), in: app) else {
         continue
       }
@@ -143,6 +170,13 @@ final class DebugPageTests: XCTestCase {
       card.tap()
       XCTAssertFalse(app.buttons["Buy"].waitForExistence(timeout: 1), "the card of an example")
     }
+    if screen.isHome,
+      let row = inFront(NSPredicate(format: "label == 'Order history'"), in: app)
+    {
+      row.tap()
+      XCTAssertFalse(app.buttons["Back"].waitForExistence(timeout: 1), "the row of an example")
+    }
+    if screen.isHistory { app.navigationBars.buttons.firstMatch.tap() }
     // F-89: the Back button and the tabs of an example change nothing either.
     if app.buttons["1 hour"].exists {
       XCTAssertFalse(app.buttons["1 hour"].isSelected)
@@ -159,7 +193,8 @@ final class DebugPageTests: XCTestCase {
     XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 20), text)
   }
 
-  /// From "What Home shows in each state", F-94 and the "Beside the price" column of 2.3.
+  /// From "What Home shows in each state", F-94, the "Beside the price" column of 2.3, and the
+  /// "User sees" table of SM-7.
   private func texts(of screen: DebugScreen) -> [String] {
     switch screen {
     case .newUser: ["$10,000.00", "$0.00 since start", "0.00000000 BTC", "Live"]
@@ -197,6 +232,23 @@ final class DebugPageTests: XCTestCase {
     case .unknown: ["Let’s check this order", "We’re not sure it was saved."]
     case .bannerBuy, .bannerSell, .bannerFailed, .bannerUnknown:
       ["BTC USD", title(of: screen), line(of: screen)]
+    case .historyAll: ["Order history", "In progress", "Placing", "Today", "Price just moved"]
+    case .historyBuys: ["Order history", "Today", "Yesterday", "Filled", "Connection dropped"]
+    case .historySells: ["Order history", "Today", "Sell BTC", "$256.05"]
+    case .historyNotFilled: ["Order history", "Price just moved", "Connection dropped"]
+    case .historyLoading: ["Order history"]
+    case .historyNoOrders:
+      ["Order history", "No orders yet", "Your buys and sells will show here."]
+    case .historyNoBuys: ["Order history", "No buys yet"]
+    case .historyNoSells: ["Order history", "No sells yet"]
+    case .historyEveryFilled: ["Order history", "Every order filled"]
+    case .historyLoadingMore: ["Order history", "Today", "Yesterday"]
+    // "Close debug" lies over "Couldn’t load more", which ScreenTests checks.
+    case .historyMoreFailed: ["Order history", "Today", "Yesterday"]
+    case .historyFailed:
+      ["Order history", "Couldn’t load your orders", "They’re still saved on this phone."]
+    case .historyFilledDetails: ["Buy order filled", "Balances after"]
+    case .historyNotFilledDetails: ["Price just moved", "Nothing was traded."]
     }
   }
 

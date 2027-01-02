@@ -1,5 +1,10 @@
 import XCTest
 
+extension DebugScreen {
+  var isDetails: Bool { [.historyFilledDetails, .historyNotFilledDetails].contains(self) }
+  var isHome: Bool { !isBitcoin && !isHistory }
+}
+
 @MainActor
 extension XCTestCase {
   func openedApp(
@@ -15,7 +20,8 @@ extension XCTestCase {
     app.launch()
     // A wait takes a second even when the text is there already, so look first.
     let title = app.staticTexts[
-      screen?.isBitcoin == true ? SpokenWords.market : "Practice portfolio"]
+      screen?.isBitcoin == true
+        ? SpokenWords.market : screen?.isHistory == true ? "Order history" : "Practice portfolio"]
     XCTAssertTrue(title.exists || title.waitForExistence(timeout: 20))
     return app
   }
@@ -73,7 +79,7 @@ extension XCTestCase {
 
   /// A list has only the rows near the screen in its tree.
   func scroll(to row: XCUIElement, in app: XCUIApplication) {
-    for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+    for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
   }
 
   /// Right after turning an iPad, the audit once found low contrast that was not there, and once the
