@@ -61,14 +61,14 @@ final class BannerTests: XCTestCase {
     let banner = app.buttons[self.banner]
     XCTAssertTrue(banner.waitForExistence(timeout: 10))
     let shownAt = Date()
-    Thread.sleep(forTimeInterval: 1.5)
+    Thread.sleep(forTimeInterval: 3)
     XCTAssertTrue(banner.exists)
 
     app.navigationBars.buttons.firstMatch.tap()
 
     XCTAssertTrue(banner.waitForNonExistence(timeout: 6))
-    // A restart on Home would end 4 s after the tap, so at 5.5 s or later.
-    XCTAssertLessThan(Date().timeIntervalSince(shownAt), 5.3)
+    // A restart on Home would end 4 s after the tap, so at 7 s or later.
+    XCTAssertLessThan(Date().timeIntervalSince(shownAt), 6.5)
   }
 
   // F-19 F-62: a tap on the filled banner opens the Order filled screen, never both.
