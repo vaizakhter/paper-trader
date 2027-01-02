@@ -164,17 +164,17 @@ MUST: Press and hold for 0.3 s: Show a crosshair with open, high, low, close and
 
 ### Requirement: C-28 The Latest button
 
-MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it. A new candle that arrives while a finger is on the chart does not show the button before the finger is lifted.
+MUST: "Latest" button: Shown only when the newest candle is off screen. Moves back to it. It never appears while a finger is on the chart, only after the finger is lifted. A button that already shows stays.
 
 #### Scenario: The Latest button
 
 - **WHEN** the newest candle is off screen and the user taps "Latest"
 - **THEN** the chart moves back to it and the button goes away
 
-#### Scenario: A new candle while a finger is on the chart
+#### Scenario: A finger is on the chart
 
-- **WHEN** the newest candle is on screen, the user holds a finger on the chart, and a new candle arrives
-- **THEN** the "Latest" button does not show while the finger is down
+- **WHEN** the newest candle leaves the screen while a finger is on the chart, by a swipe or because a new candle arrives
+- **THEN** the "Latest" button does not appear before the finger is lifted
 
 ### Requirement: C-29 New candles do not move the view
 
