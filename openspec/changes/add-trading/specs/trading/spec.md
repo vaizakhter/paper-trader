@@ -435,6 +435,7 @@ The app MUST match everything below.
 |---|---|---|---|---|
 | `ConfirmOff` | Balance no longer enough | Price moved | You’re $0.10 short. Lower the amount or wait. | Confirm off, Cancel |
 | `ConfirmOff` | Now under $5 | Price moved | This order is now under $5. Raise the amount. | Confirm off, Cancel |
+| `ConfirmOff` | Would now return less than 1 cent or 1 satoshi | Price moved | The amount is now too small. Nothing was traded. | Confirm off, Cancel |
 | `ConfirmOff` | Price not live | Getting the live price… | You can confirm when it’s back. | Confirm off, Cancel |
 | `Rejected` | Balance not enough at Confirm | Price just moved | You’re $0.10 short. Nothing was traded. | Change amount, Close |
 | `Rejected` | Under $5 at Confirm | Price just moved | The order fell under $5. Nothing was traded. | Change amount, Close |
